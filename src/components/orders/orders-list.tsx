@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Banknote, LoaderCircle, X } from "lucide-react";
+import { Ban, Banknote, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,10 +67,11 @@ export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; or
   );
 }
 
-function Order({ slug, o, banks }: { slug: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
+function Order({ slug, o, banks, canUnpay }: { slug: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
   const [panel, setPanel] = useState<"pay" | "cancel" | null>(null);
   const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
   const [reason, setReason] = useState("");
+  const [refunded, setRefunded] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const next = NEXT[o.status];
@@ -86,8 +87,8 @@ function Order({ slug, o, banks }: { slug: string; o: OrderCard; banks: BankAcco
       <header className="flex items-center gap-2">
         <span className="num font-display text-2xl font-bold">#{o.number}</span>
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", TONE[o.status])}>{STATUS_LABEL[o.status]}</span>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", paid ? "bg-good-bg text-good" : "bg-warn-bg text-warn")}>
-          {paid ? `مدفوع · ${PAYMENT_LABEL[o.paymentMethod as PaymentMethod] ?? ""}` : "مش مدفوع"}
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", paid ? "bg-good-bg text-good" : o.paymentStatus === "refunded" ? "bg-muted text-ink-2" : "bg-warn-bg text-warn")}>
+          {paid ? `مدفوع · ${PAYMENT_LABEL[o.paymentMethod as PaymentMethod] ?? ""}` : o.paymentStatus === "refunded" ? "الفلوس اترجعت" : "مش مدفوع"}
         </span>
         <span className="ms-auto text-xs text-ink-3">{time}</span>
       </header>
@@ -118,7 +119,9 @@ function Order({ slug, o, banks }: { slug: string; o: OrderCard; banks: BankAcco
               {pending ? <LoaderCircle className="animate-spin" /> : null} {next.label}
             </Button>
           ) : null}
-          <Button size="icon" variant="ghost" aria-label="إلغاء الطلب" onClick={() => setPanel(panel === "cancel" ? null : "cancel")}><Ban className="text-bad" /></Button>
+          {!paid || canUnpay ? (
+            <Button size="icon" variant="ghost" aria-label="إلغاء الطلب" onClick={() => { setPanel(panel === "cancel" ? null : "cancel"); setRefunded(null); }}><Ban className="text-bad" /></Button>
+          ) : null}
         </div>
       ) : null}
       {next?.to === "delivered" && !paid ? <p className="-mt-1 text-xs text-ink-3">لازم يتدفع الأول قبل التسليم.</p> : null}
@@ -145,10 +148,27 @@ function Order({ slug, o, banks }: { slug: string; o: OrderCard; banks: BankAcco
         </div>
       ) : null}
       {panel === "cancel" ? (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); run(() => cancelOrder(slug, o.id, reason)); }}>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء" autoFocus maxLength={140} aria-label="سبب الإلغاء" />
-          <Button type="submit" variant="destructive" disabled={pending || !reason.trim()}>إلغاء</Button>
-          <Button type="button" size="icon" variant="ghost" aria-label="رجوع" onClick={() => setPanel(null)}><X /></Button>
+        <form className="grid gap-3 rounded-xl bg-bad-bg/60 p-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelOrder(slug, o.id, reason, paid ? refunded : null)); }}>
+          {paid ? (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 font-semibold text-ink">الطلب مدفوع <span className="num">{money(o.total)}</span> ر.س. رجّعت الفلوس للعميل؟</legend>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                {([[true, "أيوه، رجّعتها"], [false, "لأ، ما رجّعتش"]] as const).map(([v, label]) => (
+                  <button key={label} type="button" role="radio" aria-checked={refunded === v} onClick={() => setRefunded(v)}
+                    className={cn("h-12 rounded-xl border-2 bg-card font-semibold", refunded === v ? "border-bad text-bad" : "border-line text-ink-2")}>{label}</button>
+                ))}
+              </div>
+              {refunded === false ? <p className="text-xs text-ink-3">الفلوس هتفضل محسوبة في الدرج وفي سجل العميل.</p> : null}
+              {refunded === true ? <p className="text-xs text-ink-3">الفلوس هتتشال من الدرج ومن سجل العميل.</p> : null}
+            </fieldset>
+          ) : null}
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء (مثلاً: العميل مشي)" autoFocus maxLength={140} aria-label="سبب الإلغاء" className="bg-card" />
+          <div className="flex gap-2">
+            <Button type="submit" variant="destructive" className="flex-1" disabled={pending || !reason.trim() || (paid && refunded === null)}>
+              {pending ? <LoaderCircle className="animate-spin" /> : null} إلغاء الطلب
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setPanel(null)}>رجوع</Button>
+          </div>
         </form>
       ) : null}
       {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}

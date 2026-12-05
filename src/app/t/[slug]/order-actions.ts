@@ -27,6 +27,8 @@ const ORDER_ERRORS: Record<string, string> = {
   only_manager_unpay: "المدير بس يرجّع الدفع.",
   order_closed: "الطلب اتقفل خلاص.",
   kitchen_forbidden: "المطبخ ما يقدرش يعمل كده.",
+  only_manager_refund: "المدير بس يرجّع الفلوس.",
+  refund_requires_cancel: "إرجاع الفلوس بيكون مع الإلغاء بس.",
 };
 const orderError = (msg: string) => Object.entries(ORDER_ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
 
@@ -102,13 +104,23 @@ export async function payOrder(slug: string, id: string, method: PaymentMethod, 
   return { ok: true };
 }
 
-export async function cancelOrder(slug: string, id: string, reason: string): Promise<ActionResult> {
+/**
+ * إلغاء الطلب. لو الطلب مدفوع: المدير بس، ولازم يقول لو الفلوس اترجعت للعميل
+ * (refunded = true ← «اترجّع» وتتشال من سجل العميل، false ← تفضل محسوبة).
+ */
+export async function cancelOrder(slug: string, id: string, reason: string, refunded: boolean | null = null): Promise<ActionResult> {
   const m = await member(slug);
   if (!m) return { error: "سجّل دخولك تاني" };
   const r = reason.trim().slice(0, 140);
   if (!r) return { error: "اكتب سبب الإلغاء" };
   const supabase = await supabaseServer();
-  const { error } = await supabase.from("orders").update({ status: "cancelled", cancel_reason: r }).eq("id", id).eq("tenant_id", m.tenant.id);
+  const { data: cur } = await supabase.from("orders").select("payment_status").eq("id", id).eq("tenant_id", m.tenant.id).maybeSingle();
+  if (!cur) return { error: "الطلب مش موجود" };
+  const wasPaid = cur.payment_status === "paid";
+  if (wasPaid && !isManager(m.role)) return { error: ORDER_ERRORS.runner_cannot_cancel_paid };
+  if (wasPaid && refunded === null) return { error: "قول الأول: الفلوس اترجعت للعميل ولا لأ؟" };
+  const patch = wasPaid && refunded ? { status: "cancelled", cancel_reason: r, payment_status: "refunded" } : { status: "cancelled", cancel_reason: r };
+  const { error } = await supabase.from("orders").update(patch).eq("id", id).eq("tenant_id", m.tenant.id);
   if (error) return { error: orderError(error.message) };
   refresh();
   return { ok: true };
