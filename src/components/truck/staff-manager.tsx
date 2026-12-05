@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { KeyRound, LoaderCircle, Plus, Power, X } from "lucide-react";
+import { KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
+import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
 import { ROLE_LABEL } from "./pin-login";
 
 type Truck = { id: string; name: string };
@@ -29,7 +30,7 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
     <div className="grid gap-4">
       <ul className="grid gap-3">
         {staff.map((s) => (
-          <StaffItem key={s.id} slug={slug} s={s} truck={truckName(s.truckId)} canEdit={s.role !== "owner" && (s.role !== "admin" || canManageAdmins)} />
+          <StaffItem key={s.id} slug={slug} s={s} trucks={trucks} truck={truckName(s.truckId)} canEdit={s.role !== "owner" && (s.role !== "admin" || canManageAdmins)} />
         ))}
       </ul>
 
@@ -48,8 +49,10 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
   );
 }
 
-function StaffItem({ slug, s, truck, canEdit }: { slug: string; s: StaffRow; truck: string; canEdit: boolean }) {
+function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: StaffRow; trucks: Truck[]; truck: string; canEdit: boolean }) {
   const [pinOpen, setPinOpen] = useState(false);
+  const [truckOpen, setTruckOpen] = useState(false);
+  const canMove = canEdit && trucks.length > 1 && (s.role === "runner" || s.role === "kitchen");
   const [pin, setPin] = useState("");
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -64,7 +67,12 @@ function StaffItem({ slug, s, truck, canEdit }: { slug: string; s: StaffRow; tru
         </div>
         {canEdit ? (
           <div className="flex gap-1.5">
-            <Button size="icon" variant="ghost" aria-label="غيّر الرمز" onClick={() => { setPinOpen((v) => !v); setMsg(null); }}>
+            {canMove ? (
+              <Button size="icon" variant="ghost" aria-label="غيّر العربة" onClick={() => { setTruckOpen((v) => !v); setPinOpen(false); setMsg(null); }}>
+                <TruckIcon />
+              </Button>
+            ) : null}
+            <Button size="icon" variant="ghost" aria-label="غيّر الرمز" onClick={() => { setPinOpen((v) => !v); setTruckOpen(false); setMsg(null); }}>
               <KeyRound />
             </Button>
             <Button
@@ -79,6 +87,17 @@ function StaffItem({ slug, s, truck, canEdit }: { slug: string; s: StaffRow; tru
           </div>
         ) : null}
       </div>
+      {truckOpen ? (
+        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="العربة">
+          {trucks.map((t) => (
+            <button key={t.id} type="button" role="radio" aria-checked={s.truckId === t.id} disabled={pending}
+              onClick={() => start(async () => { const r = await setStaffTruck(slug, s.id, t.id); setMsg(r.error ? { text: r.error } : { ok: true, text: `اتنقل لـ ${t.name}` }); if (!r.error) setTruckOpen(false); })}
+              className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", s.truckId === t.id ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line text-ink-2")}>
+              {t.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {pinOpen ? (
         <form
           className="mt-3 flex gap-2"

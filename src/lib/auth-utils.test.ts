@@ -108,3 +108,17 @@ test("أصل الموقع ورا Railway", async () => {
   assert.equal(publicOrigin(h({ host: "localhost:3007" })), "http://localhost:3007");
   assert.equal(publicOrigin(h({ "x-forwarded-host": "a.com, b.com", "x-forwarded-proto": "https,http" })), "https://a.com");
 });
+
+test("المنيو: السعر والأرقام العربية", async () => {
+  const { productSchema, normalizeNumber } = await import("./validation.ts");
+  assert.equal(normalizeNumber("١٢٫٥"), "12.5");
+  assert.equal(normalizeNumber("7,25"), "7.25");
+  assert.equal(normalizeNumber("1.2.3"), "1.23", "فاصلة عشرية وحدة");
+  assert.equal(normalizeNumber("5."), "5.", "يسيب الفاصلة وهو بيكتب");
+  const ok = productSchema.safeParse({ id: null, name: "كرك", price: "3.456", cost: "1", categoryId: null, hasSugar: true, active: true });
+  assert.ok(ok.success);
+  assert.equal(ok.success && ok.data.price, 3.46, "السعر يتقرّب لهللتين");
+  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "-1", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "سعر بالسالب مرفوض");
+  assert.ok(!productSchema.safeParse({ id: null, name: "", price: "3", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "منتج بدون اسم مرفوض");
+  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "abc", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "سعر مش رقم مرفوض");
+});

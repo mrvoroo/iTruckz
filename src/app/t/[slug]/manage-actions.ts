@@ -1,0 +1,133 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { supabaseServer } from "@/lib/supabase/server";
+import { currentMember, isManager } from "@/lib/session";
+import { productSchema, categoryNameSchema, truckNameSchema, firstError } from "@/lib/validation";
+
+export type ActionResult = { ok?: boolean; error?: string };
+
+async function manager(slug: string, ownerOnly = false) {
+  const me = await currentMember();
+  const m = me?.member;
+  if (!m || m.tenant.slug !== slug || !isManager(m.role) || (ownerOnly && m.role !== "owner")) return null;
+  return m;
+}
+
+const done = (error?: { message: string } | null, msg = "ما قدرنا نحفظ. جرّب تاني"): ActionResult => {
+  if (error) return { error: msg };
+  refresh();
+  return { ok: true };
+};
+
+// ---------- المنتجات ----------
+export async function saveProduct(slug: string, input: unknown): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const p = productSchema.safeParse(input);
+  if (!p.success) return { error: firstError(p.error) };
+  const v = p.data;
+  const row = { name: v.name, price: v.price, cost: v.cost, category_id: v.categoryId, has_sugar: v.hasSugar, active: v.active };
+  const supabase = await supabaseServer();
+  const { error } = v.id
+    ? await supabase.from("products").update(row).eq("id", v.id).eq("tenant_id", m.tenant.id)
+    : await supabase.from("products").insert({ ...row, tenant_id: m.tenant.id, sort: Date.now() % 1_000_000 });
+  return done(error);
+}
+
+export async function setProductActive(slug: string, id: string, active: boolean): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("products").update({ active }).eq("id", id).eq("tenant_id", m.tenant.id);
+  return done(error);
+}
+
+export async function deleteProduct(slug: string, id: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("products").delete().eq("id", id).eq("tenant_id", m.tenant.id);
+  // المنتج اللي اتباع قبل كده ما ينحذفش (عشان التقارير)، يتوقف بدل كده
+  return done(error, "المنتج ده اتباع قبل كده، فما ينفع يتحذف. أوقفه بدل كده.");
+}
+
+// ---------- التصنيفات ----------
+export async function saveCategory(slug: string, id: string | null, name: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const n = categoryNameSchema.safeParse(name);
+  if (!n.success) return { error: firstError(n.error) };
+  const supabase = await supabaseServer();
+  if (id) return done((await supabase.from("categories").update({ name: n.data }).eq("id", id).eq("tenant_id", m.tenant.id)).error);
+  const { data: last } = await supabase.from("categories").select("sort").order("sort", { ascending: false }).limit(1).maybeSingle();
+  return done((await supabase.from("categories").insert({ tenant_id: m.tenant.id, name: n.data, sort: (last?.sort ?? 0) + 1 })).error);
+}
+
+export async function moveCategory(slug: string, id: string, dir: -1 | 1): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  const { data: cats } = await supabase.from("categories").select("id, sort").order("sort").order("name");
+  const list = cats ?? [];
+  const i = list.findIndex((c) => c.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return { ok: true };
+  [list[i], list[j]] = [list[j], list[i]];
+  for (const [k, c] of list.entries()) {
+    const { error } = await supabase.from("categories").update({ sort: k + 1 }).eq("id", c.id);
+    if (error) return done(error);
+  }
+  return done(null);
+}
+
+export async function deleteCategory(slug: string, id: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  return done((await supabase.from("categories").delete().eq("id", id).eq("tenant_id", m.tenant.id)).error);
+}
+
+// ---------- العربات (المالك بس) ----------
+export async function addTruck(slug: string, name: string): Promise<ActionResult> {
+  const m = await manager(slug, true);
+  if (!m) return { error: "المالك بس يضيف عربات" };
+  const n = truckNameSchema.safeParse(name);
+  if (!n.success) return { error: firstError(n.error) };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("trucks").insert({ tenant_id: m.tenant.id, name: n.data });
+  if (error?.message.includes("truck_limit")) return { error: "وصلت لحد العربات في باقتك. للأسطول كلّمنا." };
+  return done(error);
+}
+
+export async function renameTruck(slug: string, id: string, name: string): Promise<ActionResult> {
+  const m = await manager(slug, true);
+  if (!m) return { error: "المالك بس يعدّل العربات" };
+  const n = truckNameSchema.safeParse(name);
+  if (!n.success) return { error: firstError(n.error) };
+  const supabase = await supabaseServer();
+  return done((await supabase.from("trucks").update({ name: n.data }).eq("id", id).eq("tenant_id", m.tenant.id)).error);
+}
+
+export async function setTruckActive(slug: string, id: string, active: boolean): Promise<ActionResult> {
+  const m = await manager(slug, true);
+  if (!m) return { error: "المالك بس يوقف العربات" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("trucks").update({ active }).eq("id", id).eq("tenant_id", m.tenant.id);
+  if (error?.message.includes("truck_limit")) return { error: "وصلت لحد العربات في باقتك." };
+  if (error?.message.includes("last_truck")) return { error: "لازم تفضل عربة وحدة شغالة على الأقل." };
+  return done(error);
+}
+
+export async function setStaffTruck(slug: string, membershipId: string, truckId: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يغيّر عربة الموظف" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase
+    .from("memberships")
+    .update({ truck_id: truckId })
+    .eq("id", membershipId)
+    .eq("tenant_id", m.tenant.id)
+    .in("role", ["runner", "kitchen"]);
+  return done(error);
+}

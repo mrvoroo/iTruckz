@@ -39,3 +39,27 @@ export const deviceNameSchema = z.string().trim().min(1, "اكتب اسم للج
 export function firstError(e: z.ZodError): string {
   return e.issues[0]?.message ?? "البيانات ناقصة";
 }
+
+// ---------- المنيو والعربات ----------
+const money = (msg: string) =>
+  z.coerce.number({ message: msg }).min(0, msg).max(100000, msg).transform((n) => Math.round(n * 100) / 100);
+
+export const productSchema = z.object({
+  id: z.guid().nullable(),
+  name: z.string().trim().min(1, "اكتب اسم المنتج").max(80),
+  price: money("السعر لازم يكون رقم"),
+  cost: money("التكلفة لازم تكون رقم"),
+  categoryId: z.guid().nullable(),
+  hasSugar: z.boolean(),
+  active: z.boolean(),
+});
+
+export const categoryNameSchema = z.string().trim().min(1, "اكتب اسم التصنيف").max(40);
+export const truckNameSchema = z.string().trim().min(1, "اكتب اسم العربة").max(60);
+
+/** الأرقام العربية (٠-٩) والفاصلة العربية لأرقام إنجليزية عشان خانة السعر تقبل الاتنين */
+export function normalizeNumber(s: string): string {
+  const clean = s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٫,]/g, ".").replace(/[^\d.]/g, "");
+  const [whole, ...rest] = clean.split(".");
+  return rest.length ? `${whole}.${rest.join("")}` : whole; // فاصلة عشرية وحدة بس
+}
