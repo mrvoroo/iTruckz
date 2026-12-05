@@ -17,17 +17,17 @@ const step = {
 };
 
 // دخول المالك: إيميل ← كود من 6 أرقام. بدون كلمة مرور.
-export function EmailOtpForm({ next }: { next?: string }) {
+export function EmailOtpForm({ next, initialError }: { next?: string; initialError?: string }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
   const [pending, start] = useTransition();
 
   const send = () =>
     start(async () => {
       setError(null);
-      const r = await sendCode(email);
+      const r = await sendCode(email, next);
       if (r.error) setError(r.error);
       else setSent(true);
     });
@@ -73,14 +73,18 @@ export function EmailOtpForm({ next }: { next?: string }) {
           {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
           <Button type="submit" size="xl" disabled={pending || !email}>
             {pending ? <LoaderCircle className="animate-spin" /> : <Mail />}
-            ابعتلي كود الدخول
+            ابعتلي إيميل الدخول
           </Button>
         </motion.form>
       ) : (
         <motion.div key="code" {...step} className="grid gap-4">
-          <p className="text-ink-2">
-            بعتنا كود من 6 أرقام على <b dir="ltr" className="font-semibold">{email}</b>
-          </p>
+          <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-4">
+            <Mail className="mt-0.5 size-5 shrink-0 text-sky-700" />
+            <p className="text-ink-2">
+              بعتنا إيميل على <b dir="ltr" className="font-semibold">{email}</b>. افتحه من نفس الجهاز ده ودوس زرار الدخول.
+            </p>
+          </div>
+          <p className="text-center text-sm text-ink-3">أو اكتب الكود لو وصلك</p>
           <div dir="ltr" className="flex justify-center">
             <InputOTP
               maxLength={6}
@@ -109,7 +113,7 @@ export function EmailOtpForm({ next }: { next?: string }) {
               <ArrowRight className="size-4" /> غيّر الإيميل
             </button>
             <button type="button" className="font-semibold text-sky-700 disabled:opacity-50" disabled={pending} onClick={send}>
-              ابعت كود جديد
+              ابعت إيميل جديد
             </button>
           </div>
           <p className="text-center text-xs text-ink-3">ما وصلك؟ شوف مجلد الرسائل غير المرغوبة (Spam)</p>

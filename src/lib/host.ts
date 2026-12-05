@@ -30,6 +30,8 @@ const isShared = (p: string) => SHARED_PATHS.some((s) => p === s || p.startsWith
 
 /** المسار الداخلي اللي نعيد التوجيه له */
 export function internalPath(target: HostTarget, pathname: string): string | null {
+  // رجوع الدخول من الإيميل يشتغل على أي دومين (صفحة البيع، app، أو رابط العربة)
+  if (pathname === "/auth" || pathname.startsWith("/auth/")) return null;
   const p = pathname === "/" ? "" : pathname;
   if (target.kind === "tenant") return `/t/${target.slug}${p}`;
   if (target.kind === "platform") return isShared(pathname) ? null : `/platform${p}`;
@@ -66,4 +68,10 @@ export function tenantHome(rawHost: string | null | undefined, rootDomain: strin
 /** المسارات الداخلية ما تنفتح مباشرة من صفحة البيع أو العربة (عشان عربة ما تفتح مسار عربة ثانية) */
 export function isInternalPath(pathname: string): boolean {
   return pathname === "/t" || pathname.startsWith("/t/") || pathname === "/platform" || pathname.startsWith("/platform/");
+}
+
+/** مسار داخلي آمن بعد الدخول (ما نسمح بروابط خارجية مثل //evil.com) */
+export function safeNext(next: string | null | undefined): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
+  return next;
 }
