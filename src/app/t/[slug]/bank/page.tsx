@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { ManageShell } from "@/components/truck/manage-shell";
+import { BankAccounts } from "@/components/orders/bank-accounts";
+import { supabaseServer } from "@/lib/supabase/server";
+import { currentMember, baseFor, isManager } from "@/lib/session";
+import { SLUG_RE } from "@/lib/slug";
+
+export const metadata: Metadata = { title: "الحسابات البنكية" };
+
+async function Bank({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!SLUG_RE.test(slug)) notFound();
+  const base = await baseFor(slug);
+  const me = await currentMember();
+  if (!me?.member || me.member.tenant.slug !== slug) redirect(`${base}/login`);
+  if (!isManager(me.member.role)) redirect(base || "/");
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("bank_accounts").select("id, label, account, is_default").order("label");
+  return (
+    <ManageShell tenantName={me.member.tenant.name} base={base} title="الحسابات البنكية" subtitle="لما العميل يدفع بالتحويل، المندوب يختار الحساب اللي اتحوّل عليه.">
+      <BankAccounts slug={slug} banks={(data ?? []).map((b) => ({ id: b.id, label: b.label, account: b.account, isDefault: b.is_default }))} />
+    </ManageShell>
+  );
+}
+
+export default function BankPage(props: PageProps<"/t/[slug]/bank">) {
+  return (
+    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+      <Bank params={props.params} />
+    </Suspense>
+  );
+}

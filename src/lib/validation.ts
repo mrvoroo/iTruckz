@@ -63,3 +63,33 @@ export function normalizeNumber(s: string): string {
   const [whole, ...rest] = clean.split(".");
   return rest.length ? `${whole}.${rest.join("")}` : whole; // فاصلة عشرية وحدة بس
 }
+
+// ---------- الطلبات ----------
+export const SUGAR_LEVELS = ["normal", "extra", "stevia", "none"] as const;
+export type Sugar = (typeof SUGAR_LEVELS)[number];
+export const PAYMENT_METHODS = ["later", "cash", "card", "transfer"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
+
+export const orderSchema = z
+  .object({
+    id: z.guid(),
+    truckId: z.guid(),
+    plate: optText(16),
+    carType: optText(30),
+    carColor: optText(20),
+    phone: z.string().trim().regex(/^\+?\d{7,15}$/, "رقم الجوال أرقام بس").optional().or(z.literal("").transform(() => undefined)),
+    note: optText(140),
+    paymentMethod: z.enum(PAYMENT_METHODS),
+    bankAccountId: z.guid().nullable(),
+    items: z
+      .array(z.object({ productId: z.guid(), qty: z.number().int().min(1).max(99), sugar: z.enum(SUGAR_LEVELS).nullable(), note: optText(80) }))
+      .min(1, "السلة فاضية"),
+  })
+  .refine((o) => o.paymentMethod !== "transfer" || o.bankAccountId !== null, { message: "اختار الحساب اللي اتحوّل عليه", path: ["bankAccountId"] });
+
+export const bankAccountSchema = z.object({
+  label: z.string().trim().min(1, "اكتب اسم البنك").max(40),
+  account: z.string().trim().min(4, "اكتب رقم الحساب أو الآيبان").max(40),
+});

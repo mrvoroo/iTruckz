@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { Ban, Banknote, LoaderCircle, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { advanceOrder, cancelOrder, payOrder } from "@/app/t/[slug]/order-actions";
+import type { PaymentMethod } from "@/lib/validation";
+import { PAYMENT_LABEL, STATUS_LABEL, SUGAR_LABEL, money } from "./labels";
+import type { BankAccount } from "./order-screen";
+
+export type OrderCard = {
+  id: string; number: number; status: string; paymentStatus: string; paymentMethod: string; total: number; createdAt: string;
+  carType: string | null; carColor: string | null; plate: string | null; cancelReason: string | null;
+  items: { name: string; qty: number; sugar: string | null; note: string | null }[];
+};
+
+const NEXT: Record<string, { to: "preparing" | "ready" | "delivered"; label: string } | undefined> = {
+  new: { to: "preparing", label: "يتجهز" },
+  preparing: { to: "ready", label: "جاهز" },
+  ready: { to: "delivered", label: "اتسلّم" },
+};
+const TONE: Record<string, string> = {
+  new: "bg-sky-100 text-sky-800", preparing: "bg-amber-100 text-amber-800", ready: "bg-good-bg text-good",
+  delivered: "bg-muted text-ink-3", cancelled: "bg-bad-bg text-bad",
+};
+
+// قائمة الطلبات: كل طلب عليه الخطوة الجاية بزرار وحد، والدفع قبل التسليم
+export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; orders: OrderCard[]; banks: BankAccount[]; canUnpay: boolean }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<"active" | "done">("active");
+
+  // تحديث كل 15 ثانية لحد ما ييجي التحديث اللحظي في الأسبوع 4
+  useEffect(() => {
+    const t = setInterval(() => router.refresh(), 15_000);
+    return () => clearInterval(t);
+  }, [router]);
+
+  const active = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
+  const done = orders.filter((o) => o.status === "delivered" || o.status === "cancelled");
+  const list = tab === "active" ? active : done;
+
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1" role="tablist">
+        {([["active", `شغّالة (${active.length})`], ["done", `خلصت (${done.length})`]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={cn("h-11 rounded-xl font-semibold", tab === k ? "bg-card text-ink shadow-sm" : "text-ink-3")}>{label}</button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <p className="rounded-2xl bg-sky-50 p-6 text-center text-ink-2">{tab === "active" ? "مفيش طلبات شغّالة دلوقتي." : "مفيش طلبات خلصت النهارده."}</p>
+      ) : null}
+      <ul className="grid gap-3">
+        <AnimatePresence initial={false}>
+          {list.map((o) => (
+            <motion.li key={o.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+              <Order slug={slug} o={o} banks={banks} canUnpay={canUnpay} />
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    </div>
+  );
+}
+
+function Order({ slug, o, banks }: { slug: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
+  const [panel, setPanel] = useState<"pay" | "cancel" | null>(null);
+  const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const next = NEXT[o.status];
+  const paid = o.paymentStatus === "paid";
+  const closed = o.status === "delivered" || o.status === "cancelled";
+  const time = new Date(o.createdAt).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
+  const car = [o.carType, o.carColor, o.plate].filter(Boolean).join(" · ");
+
+  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); else setPanel(null); });
+
+  return (
+    <article className={cn("grid gap-3 rounded-[var(--radius-card)] border border-line bg-card p-4 shadow-[var(--shadow-card)]", closed && "opacity-75")}>
+      <header className="flex items-center gap-2">
+        <span className="num font-display text-2xl font-bold">#{o.number}</span>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", TONE[o.status])}>{STATUS_LABEL[o.status]}</span>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", paid ? "bg-good-bg text-good" : "bg-warn-bg text-warn")}>
+          {paid ? `مدفوع · ${PAYMENT_LABEL[o.paymentMethod as PaymentMethod] ?? ""}` : "مش مدفوع"}
+        </span>
+        <span className="ms-auto text-xs text-ink-3">{time}</span>
+      </header>
+      {car ? <p className="font-semibold text-ink-2">{car}</p> : null}
+      <ul className="grid gap-1 text-sm">
+        {o.items.map((i, k) => (
+          <li key={k} className="flex flex-wrap items-baseline gap-x-2">
+            <span className="num font-bold">{i.qty}×</span>
+            <span className="font-semibold">{i.name}</span>
+            {i.sugar && i.sugar !== "normal" ? <span className="text-amber-700">سكر {SUGAR_LABEL[i.sugar as keyof typeof SUGAR_LABEL]}</span> : null}
+            {i.note ? <span className="text-ink-3">«{i.note}»</span> : null}
+          </li>
+        ))}
+      </ul>
+      {o.status === "cancelled" && o.cancelReason ? <p className="text-sm text-bad">سبب الإلغاء: {o.cancelReason}</p> : null}
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-ink-3">الإجمالي</span>
+        <span className="num font-display text-xl font-bold">{money(o.total)} <small className="text-sm font-normal text-ink-3">ر.س</small></span>
+      </div>
+
+      {!closed ? (
+        <div className="flex gap-2">
+          {!paid ? (
+            <Button variant="secondary" size="lg" className="flex-1" onClick={() => setPanel(panel === "pay" ? null : "pay")}><Banknote /> اتدفع</Button>
+          ) : null}
+          {next ? (
+            <Button size="lg" className="flex-1" disabled={pending || (next.to === "delivered" && !paid)} onClick={() => run(() => advanceOrder(slug, o.id, next.to))}>
+              {pending ? <LoaderCircle className="animate-spin" /> : null} {next.label}
+            </Button>
+          ) : null}
+          <Button size="icon" variant="ghost" aria-label="إلغاء الطلب" onClick={() => setPanel(panel === "cancel" ? null : "cancel")}><Ban className="text-bad" /></Button>
+        </div>
+      ) : null}
+      {next?.to === "delivered" && !paid ? <p className="-mt-1 text-xs text-ink-3">لازم يتدفع الأول قبل التسليم.</p> : null}
+
+      {panel === "pay" ? (
+        <div className="grid gap-2 rounded-xl bg-sky-50 p-3">
+          <div className="grid grid-cols-3 gap-2">
+            {(["cash", "card", "transfer"] as const).map((k) => (
+              <Button key={k} variant="outline" disabled={pending || (k === "transfer" && !bankId)} onClick={() => run(() => payOrder(slug, o.id, k, k === "transfer" ? bankId : null))}>
+                {PAYMENT_LABEL[k]}
+              </Button>
+            ))}
+          </div>
+          {banks.length > 1 ? (
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="حساب التحويل">
+              {banks.map((b) => (
+                <button key={b.id} type="button" role="radio" aria-checked={bankId === b.id} onClick={() => setBankId(b.id)}
+                  className={cn("rounded-full border-2 px-3 py-1.5 text-sm font-semibold", bankId === b.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
+                  تحويل: {b.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {panel === "cancel" ? (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); run(() => cancelOrder(slug, o.id, reason)); }}>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء" autoFocus maxLength={140} aria-label="سبب الإلغاء" />
+          <Button type="submit" variant="destructive" disabled={pending || !reason.trim()}>إلغاء</Button>
+          <Button type="button" size="icon" variant="ghost" aria-label="رجوع" onClick={() => setPanel(null)}><X /></Button>
+        </form>
+      ) : null}
+      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+    </article>
+  );
+}
