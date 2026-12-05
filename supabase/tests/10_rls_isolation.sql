@@ -50,6 +50,11 @@ select tests.ok(not public.slug_available('app'), 'الرابط app محجوز')
 select tests.ok(not public.slug_available('A_b'), 'رابط بحروف غلط مرفوض');
 select public.create_tenant('كرك A', 'karak-a', 'tea_karak', 'أبو أحمد');
 select tests.ok(not public.slug_available('karak-a'), 'الرابط ما عاد متاح بعد التسجيل');
+select tests.throws($$select public.create_tenant('ثاني', 'karak-b2', 'tea_karak', 'x')$$, 'المالك ما يسجّل عميل ثاني بنفس الحساب');
+reset role;
+
+select tests.login('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
 select tests.throws($$select public.create_tenant('ثاني', 'karak-a', 'tea_karak', 'x')$$, 'ما ينفع نفس الرابط مرتين');
 reset role;
 
@@ -83,7 +88,8 @@ select '22222222-2222-2222-2222-222222222222'::uuid, tb, 'لاتيه', 15, 5, fa
 select tests.login('00000000-0000-0000-0000-00000000000b');
 set role authenticated;
 select tests.ok(tests.cnt('select * from public.tenants') = 1, 'مالك B يشوف عميله بس');
-select tests.ok(tests.cnt('select * from public.products') = 1, 'مالك B يشوف منتجاته بس');
+select tests.ok(tests.cnt('select * from public.products') > 1, 'مالك B يشوف منتجاته (القالب + لاتيه)');
+select tests.ok(tests.cnt($$select * from public.products where tenant_id <> (select tb from ids)$$) = 0, 'مالك B يشوف منتجاته بس');
 select tests.ok(tests.cnt($$select * from public.memberships where tenant_id = (select ta from ids)$$) = 0, 'مالك B ما يشوف موظفين A');
 select tests.throws($$insert into public.products (tenant_id, name, price) select ta, 'اختراق', 1 from ids$$, 'مالك B ما يقدر يضيف منتج عند A');
 update public.products set price = 0 where id = '11111111-1111-1111-1111-111111111111';

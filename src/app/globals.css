@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* الوضع الداكن ما يشتغل إلا لو حطينا class="dark" بنفسنا (مش حسب إعدادات الجوال) */
+@custom-variant dark (&:is(.dark *));
 
 /* ============ نظام التصميم: iTruckz (أزرق سماوي) ============ */
 @theme {
@@ -20,13 +25,74 @@
   --color-warn-bg: #fff5dc;
   --color-bad: #a12020;
   --color-bad-bg: #fde8e8;
-  --font-sans: var(--font-arabic), system-ui, sans-serif;
   --font-display: var(--font-display-ar), var(--font-arabic), system-ui, sans-serif;
   --radius-card: 18px;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
 }
 
-html { -webkit-tap-highlight-color: transparent; }
-body { background: #f5f9fc; color: var(--color-ink); }
+/* متغيرات shadcn/ui مربوطة بألوان iTruckz */
+@theme inline {
+  --font-sans: var(--font-arabic), system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f5f9fc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0369a1;
+  --primary-foreground: #ffffff;
+  --secondary: #e0f2fe;
+  --secondary-foreground: #075985;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f0f9ff;
+  --accent-foreground: #075985;
+  --destructive: #a12020;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #0ea5e9;
+  --radius: 0.875rem;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-background text-foreground; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+
 .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid var(--color-sky-500); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { resolveHost, internalPath, isInternalPath } from "@/lib/host";
+import { resolveHost, internalPath, isInternalPath, cookieDomain } from "@/lib/host";
 import { ROOT_DOMAIN, SUPABASE_URL, SUPABASE_ANON_KEY, supabaseConfigured } from "@/lib/env";
 
 export async function proxy(request: NextRequest) {
@@ -19,7 +19,9 @@ export async function proxy(request: NextRequest) {
 
   // تحديث جلسة الدخول (Supabase) مع كل طلب
   if (supabaseConfigured) {
+    const domain = cookieDomain(request.headers.get("host"), ROOT_DOMAIN);
     const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      cookieOptions: domain ? { domain } : undefined,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => list.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),

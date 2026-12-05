@@ -18,4 +18,6 @@ fi
 PSQL=(psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1)
 "${PSQL[@]}" -f supabase/tests/00_supabase_shim.sql
 for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f"; done
-"${PSQL[@]}" -f supabase/tests/10_rls_isolation.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
+for f in supabase/tests/[1-9]*.sql; do
+  "${PSQL[@]}" -f "$f" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
+done

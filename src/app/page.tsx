@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Button, Card } from "@/components/kit";
 
 const PLANS = [
   { name: "أساسي", price: 99, items: ["عربة وحدة و3 موظفين", "كاشير ومطبخ لحظي وحسابات", "يشتغل بدون نت", "تقفيل الوردية"] },
@@ -15,12 +15,12 @@ export default function Home() {
         <div className="mx-auto max-w-5xl">
           <div className="mb-10 flex items-center justify-between">
             <b className="font-display text-xl">iTruckz</b>
-            <Link href="/signup" className="rounded-full border border-white/25 px-4 py-2 text-sm">ابدأ مجاناً</Link>
+            <Link href="/login" className="rounded-full border border-white/25 px-4 py-2 text-sm">ابدأ مجاناً</Link>
           </div>
           <h1 className="font-display max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">نظام الفود ترك اللي يشتغل حتى لو النت قطع</h1>
           <p className="mt-4 max-w-2xl text-lg text-sky-100">طلب السيارة واللوحة بضغطة، المطبخ يستلم في نفس اللحظة، وأنت تشوف كل شي من جوالك. سجّل في 5 دقايق وخذ رابطك الخاص.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/signup"><Button>جرّب 14 يوم مجاناً</Button></Link>
+            <Link href="/login"><Button>جرّب 14 يوم مجاناً</Button></Link>
             <Badge tone="info">بدون بطاقة · بدون أجهزة</Badge>
           </div>
         </div>
