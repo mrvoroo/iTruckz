@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, homeFor } from "@/lib/session";
-import { safeNext } from "@/lib/host";
+import { safeNext, publicOrigin } from "@/lib/host";
 
 // المالك يدوس على زرار الدخول في الإيميل ← Supabase يرجّعه هنا بـ ?code= ← نفتح الجلسة ونوديه لعربته
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
   const code = url.searchParams.get("code");
   const next = safeNext(url.searchParams.get("next"));
-  const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
+  const origin = publicOrigin(request.headers);
+  const to = (path: string) => NextResponse.redirect(new URL(path, origin));
 
   if (!code) return to("/login?error=link");
   const supabase = await supabaseServer();

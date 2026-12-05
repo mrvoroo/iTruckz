@@ -15,7 +15,8 @@ export type Membership = {
 };
 
 export async function requestHost(): Promise<string | null> {
-  return (await headers()).get("host");
+  const h = await headers();
+  return (h.get("x-forwarded-host") ?? h.get("host"))?.split(",")[0].trim() ?? null;
 }
 
 /** المستخدم الحالي وعضويته (لو فيه). كل شي يمر على RLS. */

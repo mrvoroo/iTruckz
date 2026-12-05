@@ -6,7 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, homeFor } from "@/lib/session";
 import { emailSchema, otpSchema, signupSchema, firstError } from "@/lib/validation";
 import { SLUG_RE, slugAlternatives } from "@/lib/slug";
-import { safeNext } from "@/lib/host";
+import { safeNext, publicOrigin } from "@/lib/host";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
@@ -18,11 +18,8 @@ function authError(message: string, status?: number): string {
 
 /** رابط الرجوع من الإيميل على نفس الدومين اللي المالك فاتح منه */
 async function callbackUrl(next?: string): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const n = safeNext(next);
-  return `${proto}://${host}/auth/callback${n ? `?next=${encodeURIComponent(n)}` : ""}`;
+  return `${publicOrigin(await headers())}/auth/callback${n ? `?next=${encodeURIComponent(n)}` : ""}`;
 }
 
 /**
