@@ -1,0 +1,20 @@
+"use client";
+
+import { useEffect } from "react";
+
+/**
+ * تثبيت التطبيق والشغل بدون نت:
+ * - يسجّل الـ service worker (في النسخة المرفوعة بس)
+ * - على روابط التجربة (/t/slug) يخلي التطبيق المثبّت يفتح على العربة مش صفحة البيع
+ */
+export function PwaSetup() {
+  useEffect(() => {
+    const m = location.pathname.match(/^\/t\/([a-z0-9-]+)/);
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (m && link) link.href = `/t/${m[1]}/manifest.webmanifest`;
+
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+  }, []);
+  return null;
+}

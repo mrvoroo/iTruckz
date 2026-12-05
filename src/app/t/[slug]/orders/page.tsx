@@ -5,6 +5,7 @@ import { TruckHeader } from "@/components/truck/truck-header";
 import { OrdersNav } from "@/components/orders/orders-nav";
 import { OrdersList, type OrderCard } from "@/components/orders/orders-list";
 import { LiveAlerts } from "@/components/orders/live-alerts";
+import { OfflineBar } from "@/components/orders/offline-bar";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
@@ -42,6 +43,7 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
       <TruckHeader name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-4 p-5">
         <OrdersNav base={base} active="orders" role={m.role} />
+        <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={orders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.paymentStatus }))} />
         <OrdersList slug={slug} orders={orders} canUnpay={isManager(m.role)}
           banks={(banks ?? []).map((b) => ({ id: b.id, label: b.label, isDefault: b.is_default }))} />

@@ -5,6 +5,7 @@ import { TruckHeader } from "@/components/truck/truck-header";
 import { OrdersNav } from "@/components/orders/orders-nav";
 import { OrderScreen, type MenuProduct } from "@/components/orders/order-screen";
 import { LiveAlerts } from "@/components/orders/live-alerts";
+import { OfflineBar } from "@/components/orders/offline-bar";
 import { SubscriptionEnded } from "@/components/truck/subscription-ended";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, canSell, workingTruck, riyadhToday } from "@/lib/session";
@@ -37,6 +38,7 @@ async function NewOrder({ params }: { params: Promise<{ slug: string }> }) {
       <TruckHeader name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-4 p-5">
         <OrdersNav base={base} active="order" role={m.role} truckName={truck?.name} />
+        <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={(today ?? []).map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />
         {!canSell(m.tenant) ? (
           <SubscriptionEnded status={m.tenant.status} />

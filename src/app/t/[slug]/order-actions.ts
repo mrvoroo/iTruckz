@@ -33,9 +33,10 @@ const ORDER_ERRORS: Record<string, string> = {
 const orderError = (msg: string) => Object.entries(ORDER_ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
 
 /** طلب جديد. الـ id من الجهاز، فلو اتبعت مرتين ما يتكررش. */
-export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: boolean; error?: string; number?: number; total?: number }> {
+export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: boolean; error?: string; retry?: boolean; number?: number; total?: number }> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك تاني" };
+  // retry: الطلب يفضل محفوظ على الجهاز ويترفع بعد ما يسجّل دخوله
+  if (!m) return { error: "سجّل دخولك تاني عشان الطلب يترفع", retry: true };
   const p = orderSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const o = p.data;
@@ -53,11 +54,15 @@ export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: b
       payment_method: o.paymentMethod,
       paid: o.paymentMethod !== "later",
       bank_account_id: o.paymentMethod === "transfer" ? o.bankAccountId : "",
-      device_created_at: new Date().toISOString(),
+      device_created_at: o.deviceCreatedAt ?? new Date().toISOString(),
       items: o.items.map((i) => ({ product_id: i.productId, qty: i.qty, sugar: i.sugar ?? "", note: i.note ?? "" })),
     },
   });
-  if (error) return { error: orderError(error.message) };
+  if (error) {
+    // غلط معروف (منتج اتشال، اشتراك متوقف…) يتعرض للموظف. أي غلط تاني غالباً مؤقت فنحاول تاني
+    const known = Object.keys(ORDER_ERRORS).some((k) => error.message.includes(k));
+    return known ? { error: orderError(error.message) } : { error: "السيرفر مش بيرد. هنحاول تاني", retry: true };
+  }
   const row = data as { number: number; total: number } | null;
   return { ok: true, number: row?.number, total: Number(row?.total ?? 0) };
 }
@@ -75,6 +80,16 @@ export async function lookupCustomer(slug: string, plate: string): Promise<Custo
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("customer_lookup", { p_tenant: m.tenant.id, p_plate: plate });
   return (data as CustomerInfo | null) ?? null;
+}
+
+/** نسخة من آخر العملاء للجهاز، عشان البحث باللوحة يشتغل بدون نت */
+export async function customersSnapshot(slug: string): Promise<CustomerInfo[] | null> {
+  const m = await member(slug);
+  if (!m) return null;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("customers_snapshot", { p_tenant: m.tenant.id, p_limit: 300 });
+  if (error) return null;
+  return (data as CustomerInfo[] | null) ?? [];
 }
 
 // ---------- حالة الطلب ----------

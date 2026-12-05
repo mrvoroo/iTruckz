@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, ChefHat, LoaderCircle, Volume2 } from "lucide-react";
+import { BellRing, ChefHat, CloudOff, LoaderCircle, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { advanceOrder } from "@/app/t/[slug]/order-actions";
@@ -12,7 +12,7 @@ import { SUGAR_LABEL } from "./labels";
 
 export type KitchenOrder = {
   id: string; number: number; status: "new" | "preparing" | "ready"; createdAt: string;
-  carType: string | null; carColor: string | null; note: string | null;
+  carType: string | null; carColor: string | null; note: string | null; offline?: boolean;
   items: { name: string; qty: number; sugar: string | null; note: string | null }[];
 };
 
@@ -129,6 +129,11 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
         ))}
       </ul>
       {o.note ? <p className="rounded-lg bg-sky-50 p-2 text-sm text-ink-2">{o.note}</p> : null}
+      {o.offline ? (
+        <p className="flex items-center gap-1.5 justify-self-start rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+          <CloudOff className="size-3.5" /> اتعمل وقت ما النت كان قاطع · يمكن اتعمل خلاص
+        </p>
+      ) : null}
       {next ? (
         <Button size="xl" variant={o.status === "new" ? "secondary" : "default"} disabled={pending}
           onClick={() => start(async () => { setError(null); const r = await advanceOrder(slug, o.id, next.to); if (r.error) setError(r.error); })}>
