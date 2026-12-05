@@ -24,12 +24,43 @@ export function resolveHost(rawHost: string | null | undefined, rootDomain: stri
   return { kind: "tenant", slug: sub };
 }
 
+// صفحات الدخول والتسجيل مشتركة: تنفتح من صفحة البيع ومن app بنفس المسار
+const SHARED_PATHS = ["/login", "/signup"];
+const isShared = (p: string) => SHARED_PATHS.some((s) => p === s || p.startsWith(`${s}/`));
+
 /** المسار الداخلي اللي نعيد التوجيه له */
 export function internalPath(target: HostTarget, pathname: string): string | null {
   const p = pathname === "/" ? "" : pathname;
   if (target.kind === "tenant") return `/t/${target.slug}${p}`;
-  if (target.kind === "platform") return `/platform${p}`;
+  if (target.kind === "platform") return isShared(pathname) ? null : `/platform${p}`;
   return null;
+}
+
+/**
+ * دومين كوكي الجلسة: على itruckz.com نخليه ‎.itruckz.com عشان المالك يسجّل من صفحة البيع
+ * ويكمل على رابط عربته بنفس الجلسة. على أي دومين ثاني (Railway، localhost) يبقى للدومين نفسه.
+ */
+export function cookieDomain(rawHost: string | null | undefined, rootDomain: string): string | undefined {
+  const host = (rawHost ?? "").toLowerCase().split(":")[0];
+  const root = rootDomain.toLowerCase().split(":")[0];
+  if (!root.includes(".") || /^[\d.]+$/.test(root)) return undefined; // localhost أو IP
+  if (host === root || host.endsWith(`.${root}`)) return `.${root}`;
+  return undefined;
+}
+
+/** بداية روابط العربة: "" على رابطها الخاص (slug.itruckz.com)، و"/t/slug" على أي دومين ثاني */
+export function tenantBase(rawHost: string | null | undefined, rootDomain: string, slug: string): string {
+  const t = resolveHost(rawHost, rootDomain);
+  return t.kind === "tenant" && t.slug === slug ? "" : `/t/${slug}`;
+}
+
+/** رابط العربة الكامل بعد التسجيل أو الدخول من صفحة البيع */
+export function tenantHome(rawHost: string | null | undefined, rootDomain: string, slug: string, protocol = "https"): string {
+  const t = resolveHost(rawHost, rootDomain);
+  if (t.kind === "marketing" || t.kind === "platform" || t.kind === "tenant") {
+    return t.kind === "tenant" && t.slug === slug ? "/" : `${protocol}://${slug}.${rootDomain}/`;
+  }
+  return `/t/${slug}`;
 }
 
 /** المسارات الداخلية ما تنفتح مباشرة من صفحة البيع أو العربة (عشان عربة ما تفتح مسار عربة ثانية) */

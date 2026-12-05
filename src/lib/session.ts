@@ -1,0 +1,66 @@
+import "server-only";
+import { headers } from "next/headers";
+import { supabaseServer } from "@/lib/supabase/server";
+import { ROOT_DOMAIN, supabaseConfigured } from "@/lib/env";
+import { tenantBase, tenantHome } from "@/lib/host";
+
+export type Role = "owner" | "admin" | "runner" | "kitchen";
+
+export type Membership = {
+  id: string;
+  role: Role;
+  displayName: string;
+  truckId: string | null;
+  tenant: { id: string; name: string; slug: string; businessType: string; status: string; trialEndsAt: string };
+};
+
+export async function requestHost(): Promise<string | null> {
+  return (await headers()).get("host");
+}
+
+/** المستخدم الحالي وعضويته (لو فيه). كل شي يمر على RLS. */
+export async function currentMember(): Promise<{ userId: string; member: Membership | null } | null> {
+  if (!supabaseConfigured) return null;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const { data: m } = await supabase
+    .from("memberships")
+    .select("id, role, display_name, truck_id, tenants(id, name, slug, business_type, status, trial_ends_at)")
+    .eq("user_id", data.user.id)
+    .eq("active", true)
+    .maybeSingle();
+  const t = m?.tenants as unknown as { id: string; name: string; slug: string; business_type: string; status: string; trial_ends_at: string } | null;
+  return {
+    userId: data.user.id,
+    member:
+      m && t
+        ? {
+            id: m.id,
+            role: m.role as Role,
+            displayName: m.display_name,
+            truckId: m.truck_id,
+            tenant: { id: t.id, name: t.name, slug: t.slug, businessType: t.business_type, status: t.status, trialEndsAt: t.trial_ends_at },
+          }
+        : null,
+  };
+}
+
+export const isManager = (r: Role) => r === "owner" || r === "admin";
+
+/** الرابط اللي يروح له المستخدم بعد الدخول */
+export async function homeFor(slug: string): Promise<string> {
+  const host = await requestHost();
+  const proto = host?.startsWith("localhost") ? "http" : "https";
+  return tenantHome(host, ROOT_DOMAIN, slug, proto);
+}
+
+/** بداية روابط العربة على الدومين الحالي */
+export async function baseFor(slug: string): Promise<string> {
+  return tenantBase(await requestHost(), ROOT_DOMAIN, slug);
+}
+
+/** أيام التجربة الباقية (0 لو خلصت) */
+export function trialDaysLeft(trialEndsAt: string, now = Date.now()): number {
+  return Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - now) / 86_400_000));
+}

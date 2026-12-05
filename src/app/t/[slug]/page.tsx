@@ -1,31 +1,109 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, Badge } from "@/components/ui";
+import { ChevronLeft, Clock, UtensilsCrossed, Users } from "lucide-react";
+import { Badge } from "@/components/kit";
+import { ROLE_LABEL } from "@/components/truck/pin-login";
+import { TruckLogin } from "@/components/truck/truck-login";
+import { DeviceCard } from "@/components/truck/device-card";
+import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
+import { currentMember, baseFor, isManager, trialDaysLeft, type Membership } from "@/lib/session";
+import { currentDevice } from "@/lib/device";
+import { SLUG_RE } from "@/lib/slug";
 
-// نظام العربة (truckname.itruckz.com). الشاشات الكاملة تنبني من الأسبوع 2.
+// رابط العربة (slug.itruckz.com): لوحة المالك، أو شاشة الموظف، أو الدخول
 async function Truck({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/.test(slug)) notFound();
+  if (!SLUG_RE.test(slug)) notFound();
+  if (!supabaseConfigured) return <p className="p-5 text-ink-3">الداتابيز لسه ما انربطت (متغيرات Supabase).</p>;
 
-  let name: string | null = null;
-  if (supabaseConfigured) {
-    const supabase = await supabaseServer();
-    const { data } = await supabase.from("tenants").select("name").eq("slug", slug).maybeSingle();
-    name = data?.name ?? null; // RLS: يرجع الاسم بس لو المستخدم موظف في هذي العربة
+  const me = await currentMember();
+  const base = await baseFor(slug);
+  if (me?.member && me.member.tenant.slug === slug) {
+    return isManager(me.member.role) ? <OwnerHome m={me.member} base={base} /> : <StaffHome m={me.member} base={base} />;
   }
+  return <TruckLogin slug={slug} base={base} />;
+}
+
+async function OwnerHome({ m, base }: { m: Membership; base: string }) {
+  const supabase = await supabaseServer();
+  const [{ data: products, count }, { data: trucks }, { count: staffCount }, device] = await Promise.all([
+    supabase.from("products").select("id, name, price", { count: "exact" }).eq("active", true).order("sort").limit(6),
+    supabase.from("trucks").select("id, name").eq("active", true).order("created_at"),
+    supabase.from("memberships").select("id", { count: "exact", head: true }).neq("role", "owner").eq("active", true),
+    currentDevice(),
+  ]);
+  const days = trialDaysLeft(m.tenant.trialEndsAt);
+  const linkedTruck = device && device.tenantId === m.tenant.id ? trucks?.find((t) => t.id === device.truckId) : null;
 
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-5">
-      <Card>
-        <Badge>رابط العربة</Badge>
-        <h1 className="mt-3 font-display text-2xl font-bold">{name ?? slug}</h1>
-        <p className="mt-2 text-ink-3">
-          {supabaseConfigured ? (name ? "أهلاً! شاشات الطلب والمطبخ جاية في الأسبوع 2–4." : "سجّل دخولك عشان تفتح نظام العربة.") : "الداتابيز لسه ما انربطت (متغيرات Supabase)."}
-        </p>
-      </Card>
-    </main>
+    <>
+      <TruckHeader name={m.tenant.name} home={base || "/"} right={m.tenant.status === "trial" ? <Badge tone={days > 3 ? "info" : "warn"}><Clock className="size-3.5" /> {days} يوم تجربة</Badge> : null} />
+      <main className="mx-auto grid max-w-3xl gap-4 p-5">
+        <section>
+          <h1 className="font-display text-2xl font-bold">أهلاً {m.displayName} 👋</h1>
+          <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
+        </section>
+
+        {m.tenant.status === "trial" && days === 0 ? (
+          <div role="alert" className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">التجربة خلصت. كلّمنا عشان نفعّل اشتراكك.</div>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] sm:col-span-2">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><UtensilsCrossed className="size-5" /></span>
+              <div>
+                <h2 className="font-display text-lg font-bold">المنيو</h2>
+                <p className="text-sm text-ink-3">{count ? `${count} منتج جاهز للبيع` : "لسه مفيش منتجات"}</p>
+              </div>
+            </div>
+            {products?.length ? (
+              <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {products.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between rounded-xl bg-muted px-3 py-2.5 text-sm">
+                    <span className="truncate font-semibold">{p.name}</span>
+                    <span className="num shrink-0 text-ink-3">{Number(p.price)} ر.س</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="mt-3 text-xs text-ink-3">تعديل المنيو والأسعار جاي قريب.</p>
+          </section>
+
+          <Link href={`${base}/staff`} className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200">
+            <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><Users className="size-5" /></span>
+            <div className="flex-1">
+              <h2 className="font-display text-lg font-bold">الموظفين</h2>
+              <p className="text-sm text-ink-3">{staffCount ? `${staffCount} موظف` : "أضف المندوب والمطبخ"}</p>
+            </div>
+            <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
+          </Link>
+
+          <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+            <DeviceCard slug={m.tenant.slug} trucks={trucks ?? []} linked={linkedTruck && device ? { name: device.name, truckName: linkedTruck.name } : null} />
+          </section>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function StaffHome({ m, base }: { m: Membership; base: string }) {
+  return (
+    <>
+      <TruckHeader name={m.tenant.name} home={base || "/"} />
+      <main className="mx-auto grid max-w-md gap-4 p-5 text-center">
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-gradient-to-br from-sky-500 to-sky-700 font-display text-2xl font-bold text-white">
+          {m.displayName.trim().charAt(0)}
+        </span>
+        <h1 className="font-display text-2xl font-bold">أهلاً {m.displayName}</h1>
+        <Badge>{ROLE_LABEL[m.role]}</Badge>
+        <p className="text-ink-3">{m.role === "kitchen" ? "شاشة المطبخ" : "شاشة الطلبات"} جاية قريب. لما تخلص ورديتك اضغط خروج عشان زميلك يدخل.</p>
+      </main>
+    </>
   );
 }
 

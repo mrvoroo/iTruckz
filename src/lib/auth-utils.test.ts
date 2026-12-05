@@ -1,0 +1,92 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { staffPassword, isValidPin, staffEmail, newDeviceToken, hashDeviceToken } from "./pin.ts";
+import { toSlug, suggestSlug, slugAlternatives, SLUG_RE } from "./slug.ts";
+import { signupSchema, addStaffSchema, otpSchema } from "./validation.ts";
+import { cookieDomain, tenantBase, tenantHome, internalPath } from "./host.ts";
+
+const PEPPER = "x".repeat(32);
+const U1 = "11111111-1111-1111-1111-111111111111";
+const U2 = "22222222-2222-2222-2222-222222222222";
+
+test("كلمة مرور الموظف من الـ PIN", () => {
+  const a = staffPassword(PEPPER, U1, "1234");
+  assert.equal(a, staffPassword(PEPPER, U1, "1234"), "نفس المدخلات = نفس الناتج");
+  assert.notEqual(a, staffPassword(PEPPER, U2, "1234"), "نفس الـ PIN لموظف ثاني = كلمة مرور مختلفة");
+  assert.notEqual(a, staffPassword(PEPPER, U1, "1235"));
+  assert.notEqual(a, staffPassword("y".repeat(32), U1, "1234"), "تغيير السر يغيّر كل كلمات المرور");
+  assert.match(a, /^[0-9a-f]{64}$/, "64 حرف (أقل من حد Supabase 72)");
+  assert.ok(!a.includes("1234"), "الـ PIN ما يظهر في كلمة المرور");
+  assert.throws(() => staffPassword("short", U1, "1234"), "السر القصير مرفوض");
+  assert.throws(() => staffPassword(PEPPER, U1, "12a4"), "PIN غلط مرفوض");
+});
+
+test("صيغة الـ PIN", () => {
+  assert.ok(isValidPin("0000"));
+  assert.ok(isValidPin("9876"));
+  for (const bad of ["123", "12345", "abcd", "12 4", "١٢٣٤", ""]) assert.ok(!isValidPin(bad), bad);
+});
+
+test("إيميل الموظف ومفتاح الجهاز", () => {
+  assert.match(staffEmail(U1), /\.invalid$/, "دومين ما يستقبل رسائل");
+  const t = newDeviceToken();
+  assert.ok(t.length >= 40);
+  assert.notEqual(t, newDeviceToken());
+  assert.equal(hashDeviceToken(t), hashDeviceToken(t));
+  assert.notEqual(hashDeviceToken(t), t);
+});
+
+test("اقتراح الرابط من الاسم", () => {
+  assert.equal(toSlug("Karak Abu Fahad"), "karak-abu-fahad");
+  assert.equal(toSlug("كرك أبو فهد"), "karak-abu-fhd");
+  assert.equal(toSlug("قهوة الصباح"), "coffee-alsbah");
+  assert.equal(toSlug("  Burger   Time!! "), "burger-time");
+  assert.equal(toSlug("عربة ١٢"), "truck-12");
+  for (const n of ["كرك أبو فهد", "Burger Time", "عصير طازج جداً من المزرعة إلى الكوب مباشرة"]) {
+    assert.match(suggestSlug(n, "truck-1"), SLUG_RE, n);
+  }
+  assert.equal(suggestSlug("☕", "coffee-123"), "coffee-123", "اسم بدون حروف = الاقتراح الاحتياطي");
+  for (const s of slugAlternatives("karak")) assert.match(s, SLUG_RE);
+  assert.ok(slugAlternatives("a".repeat(32)).every((s) => SLUG_RE.test(s)));
+});
+
+test("التحقق من نموذج التسجيل", () => {
+  const ok = signupSchema.safeParse({ businessType: "tea_karak", name: "كرك", slug: "Karak-1", displayName: "أبو فهد" });
+  assert.ok(ok.success);
+  assert.equal(ok.success && ok.data.slug, "karak-1", "الرابط يتحول لحروف صغيرة");
+  assert.ok(!signupSchema.safeParse({ businessType: "pizza", name: "كرك", slug: "karak", displayName: "x" }).success);
+  assert.ok(!signupSchema.safeParse({ businessType: "coffee", name: "كرك", slug: "-bad", displayName: "x" }).success);
+  assert.ok(otpSchema.safeParse({ email: " A@B.com ", token: "123456" }).success);
+  assert.ok(!otpSchema.safeParse({ email: "a@b.com", token: "12345" }).success);
+});
+
+test("التحقق من إضافة موظف", () => {
+  assert.ok(addStaffSchema.safeParse({ displayName: "سالم", role: "admin", truckId: null, pin: "1234" }).success, "الأدمن ما يحتاج عربة");
+  assert.ok(!addStaffSchema.safeParse({ displayName: "سالم", role: "runner", truckId: null, pin: "1234" }).success, "المندوب لازم عربة");
+  assert.ok(addStaffSchema.safeParse({ displayName: "سالم", role: "kitchen", truckId: U1, pin: "0000" }).success);
+  assert.ok(!addStaffSchema.safeParse({ displayName: "سالم", role: "owner", truckId: null, pin: "1234" }).success, "ما ينفع نضيف مالك");
+});
+
+test("دومين الكوكي", () => {
+  assert.equal(cookieDomain("itruckz.com", "itruckz.com"), ".itruckz.com");
+  assert.equal(cookieDomain("karak.itruckz.com", "itruckz.com"), ".itruckz.com");
+  assert.equal(cookieDomain("itruckz-production.up.railway.app", "itruckz.com"), undefined);
+  assert.equal(cookieDomain("localhost:3000", "localhost:3000"), undefined);
+  assert.equal(cookieDomain("eviltruckz.com", "itruckz.com"), undefined);
+});
+
+test("روابط العربة حسب الدومين", () => {
+  assert.equal(tenantBase("karak.itruckz.com", "itruckz.com", "karak"), "");
+  assert.equal(tenantBase("itruckz-production.up.railway.app", "itruckz.com", "karak"), "/t/karak");
+  assert.equal(tenantHome("itruckz.com", "itruckz.com", "karak"), "https://karak.itruckz.com/");
+  assert.equal(tenantHome("app.itruckz.com", "itruckz.com", "karak"), "https://karak.itruckz.com/");
+  assert.equal(tenantHome("karak.itruckz.com", "itruckz.com", "karak"), "/");
+  assert.equal(tenantHome("itruckz-production.up.railway.app", "itruckz.com", "karak"), "/t/karak");
+});
+
+test("صفحات الدخول مشتركة على app", () => {
+  assert.equal(internalPath({ kind: "platform" }, "/login"), null);
+  assert.equal(internalPath({ kind: "platform" }, "/signup"), null);
+  assert.equal(internalPath({ kind: "platform" }, "/loginx"), "/platform/loginx");
+  assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/login"), "/t/karak/login", "على رابط العربة: صفحة دخول العربة");
+});

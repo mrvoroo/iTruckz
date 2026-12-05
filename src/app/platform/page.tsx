@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui";
+import { Card } from "@/components/kit";
 
 // لوحة السوبر أدمن (app.itruckz.com) — تنبني في الأسبوع 6
 export default function Platform() {
