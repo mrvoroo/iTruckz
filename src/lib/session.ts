@@ -89,3 +89,8 @@ export async function workingTruck(m: Membership): Promise<{ id: string; name: s
   const device = await currentDevice();
   return list.find((t) => device && t.id === device.truckId) ?? list[0] ?? null;
 }
+
+/** يوم الشغل بتوقيت الرياض (نفس business_day في الداتابيز) */
+export function riyadhToday(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d);
+}

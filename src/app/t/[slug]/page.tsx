@@ -9,7 +9,9 @@ import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, trialDaysLeft, canSell, type Membership } from "@/lib/session";
+import { currentMember, baseFor, isManager, trialDaysLeft, canSell, riyadhToday, type Membership } from "@/lib/session";
+import { LiveAlerts } from "@/components/orders/live-alerts";
+import { money } from "@/components/orders/labels";
 import { SubscriptionEnded } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
@@ -24,7 +26,7 @@ async function Truck({ params }: { params: Promise<{ slug: string }> }) {
   const base = await baseFor(slug);
   if (me?.member && me.member.tenant.slug === slug) {
     if (me.member.role === "runner" && canSell(me.member.tenant)) redirect(`${base}/order`);
-    if (me.member.role === "kitchen" && canSell(me.member.tenant)) redirect(`${base}/orders`);
+    if (me.member.role === "kitchen" && canSell(me.member.tenant)) redirect(`${base}/kitchen`);
     return isManager(me.member.role) ? <OwnerHome m={me.member} base={base} /> : <StaffHome m={me.member} base={base} />;
   }
   return <TruckLogin slug={slug} base={base} />;
@@ -32,12 +34,19 @@ async function Truck({ params }: { params: Promise<{ slug: string }> }) {
 
 async function OwnerHome({ m, base }: { m: Membership; base: string }) {
   const supabase = await supabaseServer();
-  const [{ data: products, count }, { data: trucks }, { count: staffCount }, device] = await Promise.all([
+  const [{ data: products, count }, { data: trucks }, { count: staffCount }, device, { data: today }] = await Promise.all([
     supabase.from("products").select("id, name, price", { count: "exact" }).eq("active", true).order("sort").limit(6),
     supabase.from("trucks").select("id, name").eq("active", true).order("created_at"),
     supabase.from("memberships").select("id", { count: "exact", head: true }).neq("role", "owner").eq("active", true),
     currentDevice(),
+    supabase.from("orders").select("id, status, payment_status, total").eq("business_day", riyadhToday()),
   ]);
+  const todayOrders = today ?? [];
+  const stats = {
+    orders: todayOrders.filter((o) => o.status !== "cancelled").length,
+    sales: todayOrders.filter((o) => o.payment_status === "paid").reduce((s, o) => s + Number(o.total), 0),
+    active: todayOrders.filter((o) => ["new", "preparing", "ready"].includes(o.status)).length,
+  };
   const days = trialDaysLeft(m.tenant.trialEndsAt);
   const linkedTruck = device && device.tenantId === m.tenant.id ? trucks?.find((t) => t.id === device.truckId) : null;
 
@@ -45,6 +54,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} right={m.tenant.status === "trial" ? <Badge tone={days > 3 ? "info" : "warn"}><Clock className="size-3.5" /> {days} يوم تجربة</Badge> : null} />
       <main className="mx-auto grid max-w-3xl gap-4 p-5">
+        <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={todayOrders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />
         <section>
           <h1 className="font-display text-2xl font-bold">أهلاً {m.displayName} 👋</h1>
           <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
@@ -60,6 +70,15 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
             </Link>
           </div>
         )}
+
+        <section aria-label="النهارده" className="grid grid-cols-3 divide-x divide-x-reverse divide-line rounded-[var(--radius-card)] border border-line bg-card py-4 shadow-[var(--shadow-card)]">
+          {[["طلبات النهارده", String(stats.orders)], ["المبيعات", `${money(stats.sales)}`], ["شغّالة دلوقتي", String(stats.active)]].map(([label, value]) => (
+            <div key={label} className="grid place-items-center gap-0.5 px-2 text-center">
+              <span className="num font-display text-2xl font-bold">{value}</span>
+              <span className="text-xs text-ink-3">{label}{label === "المبيعات" ? " (ر.س)" : ""}</span>
+            </div>
+          ))}
+        </section>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Link href={`${base}/menu`} className="group rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200 sm:col-span-2">

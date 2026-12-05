@@ -24,12 +24,25 @@ const onlyDigits = (s: string) => s.replace(/\D/g, "").slice(0, 4);
 
 export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: string; trucks: Truck[]; staff: StaffRow[]; canManageAdmins: boolean }) {
   const [adding, setAdding] = useState(staff.filter((s) => s.role !== "owner").length === 0);
+  const [filter, setFilter] = useState<string>("all");
   const truckName = (id: string | null) => trucks.find((t) => t.id === id)?.name ?? "كل العربات";
+  // الفلتر بالعربة: المالك والأدمن على كل العربات فيظهروا دايماً
+  const shown = filter === "all" ? staff : staff.filter((s) => s.role === "owner" || s.role === "admin" || s.truckId === filter);
 
   return (
     <div className="grid gap-4">
+      {trucks.length > 1 ? (
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist" aria-label="فلتر بالعربة">
+          {[{ id: "all", name: "الكل" }, ...trucks].map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={filter === t.id} onClick={() => setFilter(t.id)}
+              className={cn("h-10 shrink-0 rounded-full border-2 px-4 text-sm font-semibold", filter === t.id ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2")}>
+              {t.name} <span className="num text-ink-3">{t.id === "all" ? staff.length : staff.filter((s) => s.truckId === t.id).length}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <ul className="grid gap-3">
-        {staff.map((s) => (
+        {shown.map((s) => (
           <StaffItem key={s.id} slug={slug} s={s} trucks={trucks} truck={truckName(s.truckId)} canEdit={s.role !== "owner" && (s.role !== "admin" || canManageAdmins)} />
         ))}
       </ul>

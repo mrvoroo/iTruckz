@@ -1,22 +1,37 @@
 import Link from "next/link";
-import { ClipboardList, PlusCircle } from "lucide-react";
+import { ChefHat, ClipboardList, LayoutDashboard, PlusCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// التنقل بين «طلب جديد» و«الطلبات» (المندوب يعيش بين الشاشتين دول)
-export function OrdersNav({ base, active, truckName }: { base: string; active: "order" | "orders"; truckName?: string }) {
-  const item = (href: string, on: boolean, icon: React.ReactNode, label: string) => (
-    <Link href={href} aria-current={on ? "page" : undefined}
-      className={cn("flex h-12 flex-1 items-center justify-center gap-2 rounded-xl font-semibold", on ? "bg-card text-sky-800 shadow-sm" : "text-ink-3")}>
-      {icon} {label}
-    </Link>
-  );
+type Tab = "order" | "orders" | "kitchen";
+
+// التنقل في وضع الشغل. المندوب: طلب جديد/الطلبات · المطبخ: المطبخ بس · المدير: الكل + رجوع للإدارة
+export function OrdersNav({ base, active, role, truckName }: { base: string; active: Tab; role: string; truckName?: string }) {
+  const manager = role === "owner" || role === "admin";
+  const tabs: { key: Tab; href: string; icon: React.ReactNode; label: string }[] = [
+    ...(role !== "kitchen" ? [
+      { key: "order" as const, href: `${base}/order`, icon: <PlusCircle className="size-5" />, label: "طلب جديد" },
+      { key: "orders" as const, href: `${base}/orders`, icon: <ClipboardList className="size-5" />, label: "الطلبات" },
+    ] : []),
+    ...(manager || role === "kitchen" ? [{ key: "kitchen" as const, href: `${base}/kitchen`, icon: <ChefHat className="size-5" />, label: "المطبخ" }] : []),
+  ];
   return (
     <div className="grid gap-1.5">
-      <nav className="flex gap-1 rounded-2xl bg-muted p-1">
-        {item(`${base}/order`, active === "order", <PlusCircle className="size-5" />, "طلب جديد")}
-        {item(`${base}/orders`, active === "orders", <ClipboardList className="size-5" />, "الطلبات")}
-      </nav>
-      {truckName ? <p className="text-center text-xs text-ink-3">{truckName}</p> : null}
+      {tabs.length > 1 ? (
+        <nav className="flex gap-1 rounded-2xl bg-muted p-1">
+          {tabs.map((t) => (
+            <Link key={t.key} href={t.href} aria-current={active === t.key ? "page" : undefined}
+              className={cn("flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold sm:text-base", active === t.key ? "bg-card text-sky-800 shadow-sm" : "text-ink-3")}>
+              {t.icon} {t.label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      <div className="flex items-center justify-center gap-3 text-xs text-ink-3">
+        {truckName ? <span>{truckName}</span> : null}
+        {manager ? (
+          <Link href={base || "/"} className="inline-flex items-center gap-1 font-semibold text-sky-700"><LayoutDashboard className="size-3.5" /> رجوع للإدارة</Link>
+        ) : null}
+      </div>
     </div>
   );
 }
