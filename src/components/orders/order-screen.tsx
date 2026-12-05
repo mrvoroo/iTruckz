@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, History, LoaderCircle, Minus, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, CloudOff, History, LoaderCircle, Minus, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { placeOrder, lookupCustomer, type CustomerInfo } from "@/app/t/[slug]/order-actions";
+import { lookupCustomer, type CustomerInfo } from "@/app/t/[slug]/order-actions";
+import { queueOrder, sendQueued, discardQueued, localCustomer, rememberCustomer } from "@/lib/offline/sync";
 import type { PaymentMethod, Sugar } from "@/lib/validation";
 import { CAR_TYPES, CAR_COLORS, SUGAR_LABEL, PAYMENT_LABEL, money } from "./labels";
 
@@ -32,7 +33,7 @@ export function OrderScreen({ slug, truckId, categories, products, banks }: {
   // رقم الطلب يتعمل أول ما يدوس «أرسل»، ويفضل نفسه لو جرّب تاني بعد خطأ (فما يتكررش)
   const [orderId, setOrderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ number?: number; total?: number } | null>(null);
+  const [done, setDone] = useState<{ number?: number; total?: number; queued?: boolean } | null>(null);
   const [pending, start] = useTransition();
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -47,7 +48,9 @@ export function OrderScreen({ slug, truckId, categories, products, banks }: {
     if (clean.length < 3) return;
     let live = true;
     const t = setTimeout(async () => {
-      const info = await lookupCustomer(slug, plate).catch(() => null);
+      // من السيرفر لو فيه نت، ولو لأ (أو السيرفر ما ردّش) من النسخة اللي على الجهاز
+      const remote = navigator.onLine ? await lookupCustomer(slug, plate).catch(() => undefined) : undefined;
+      const info = remote !== undefined ? remote : await localCustomer(slug, plate).catch(() => null);
       if (!live) return;
       setCustomer({ plate, info });
       if (info) {
@@ -80,18 +83,41 @@ export function OrderScreen({ slug, truckId, categories, products, banks }: {
     setLines([]); setMethod("later"); setCartOpen(false); setOrderId(null);
   };
 
+  // الطلب يتحفظ على الجهاز الأول، وبعدين يترفع. لو مفيش نت يفضل محفوظ ويترفع لوحده بعدين (OfflineBar)
   const submit = () =>
     start(async () => {
       setError(null);
       const id = orderId ?? crypto.randomUUID();
       setOrderId(id);
-      const r = await placeOrder(slug, {
-        id, truckId, plate, carType, carColor, phone, note: "",
-        paymentMethod: method, bankAccountId: method === "transfer" ? bankId : null,
-        items: lines.map((l) => ({ productId: l.productId, qty: l.qty, sugar: l.sugar, note: l.note })),
-      });
-      if (r.error) { setError(r.error); return; }
-      setDone({ number: r.number, total: r.total });
+      const items = lines.map((l) => ({ productId: l.productId, qty: l.qty, sugar: l.sugar, note: l.note }));
+      const first = byId.get(lines[0]?.productId ?? "")?.name ?? "طلب";
+      try {
+        await queueOrder({
+          id, slug, total, count, createdAt: Date.now(),
+          label: plate.trim() ? `${plate.trim()} · ${first}` : first,
+          payload: {
+            id, truckId, plate, carType, carColor, phone, note: "",
+            paymentMethod: method, bankAccountId: method === "transfer" ? bankId : null,
+            deviceCreatedAt: new Date().toISOString(), items,
+          },
+        });
+      } catch {
+        setError("الجهاز مش قادر يحفظ الطلب. جرّب تاني");
+        return;
+      }
+      const r = await sendQueued(id);
+      if (r.kind === "rejected") {
+        await discardQueued(id);
+        setError(r.error);
+        return;
+      }
+      if (r.kind === "queued" && plate.trim()) {
+        await rememberCustomer(slug, plate, {
+          carType, carColor, phone, total, paid: method !== "later",
+          items: lines.map((l) => ({ product_id: l.productId, name: byId.get(l.productId)?.name ?? "", qty: l.qty, sugar: l.sugar, note: l.note || null })),
+        }).catch(() => {});
+      }
+      setDone(r.kind === "sent" ? { number: r.number, total: r.total } : { total, queued: true });
       reset();
     });
 
@@ -100,9 +126,14 @@ export function OrderScreen({ slug, truckId, categories, products, banks }: {
       <AnimatePresence>
         {done ? (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className="flex items-center gap-3 rounded-2xl bg-good-bg p-4 text-good">
-            <Check className="size-6 shrink-0" />
-            <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> اتبعت للمطبخ · <span className="num">{money(done.total ?? 0)}</span> ر.س</p>
+            className={cn("flex items-center gap-3 rounded-2xl p-4", done.queued ? "bg-amber-100 text-amber-900" : "bg-good-bg text-good")}>
+            {done.queued ? <CloudOff className="size-6 shrink-0" /> : <Check className="size-6 shrink-0" />}
+            {done.queued ? (
+              <p className="flex-1 font-semibold">الطلب اتحفظ على الجهاز · <span className="num">{money(done.total ?? 0)}</span> ر.س<br />
+                <span className="text-sm font-normal">هيتبعت للمطبخ أول ما النت يرجع. قول للمطبخ دلوقتي.</span></p>
+            ) : (
+              <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> اتبعت للمطبخ · <span className="num">{money(done.total ?? 0)}</span> ر.س</p>
+            )}
             <button type="button" aria-label="إخفاء" onClick={() => setDone(null)}><X className="size-5" /></button>
           </motion.div>
         ) : null}

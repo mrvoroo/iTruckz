@@ -25,7 +25,7 @@ async function Kitchen({ params }: { params: Promise<{ slug: string }> }) {
   const { data: rows } = truck
     ? await supabase
         .from("orders")
-        .select("id, number, status, created_at, car_type, car_color, note, order_items(name, qty, sugar, note)")
+        .select("id, number, status, created_at, device_created_at, car_type, car_color, note, order_items(name, qty, sugar, note)")
         .eq("truck_id", truck.id)
         .in("status", ["new", "preparing", "ready"])
         .eq("business_day", riyadhToday())
@@ -34,6 +34,8 @@ async function Kitchen({ params }: { params: Promise<{ slug: string }> }) {
   const orders: KitchenOrder[] = (rows ?? []).map((o) => ({
     id: o.id, number: o.number ?? 0, status: o.status as KitchenOrder["status"], createdAt: o.created_at,
     carType: o.car_type, carColor: o.car_color, note: o.note,
+    // اتعمل بدون نت واترفع بعد أكتر من دقيقة
+    offline: Boolean(o.device_created_at) && new Date(o.created_at).getTime() - new Date(o.device_created_at!).getTime() > 60_000,
     items: (o.order_items ?? []).map((i) => ({ name: i.name, qty: i.qty, sugar: i.sugar, note: i.note })),
   }));
 

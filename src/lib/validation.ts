@@ -83,6 +83,8 @@ export const orderSchema = z
     note: optText(140),
     paymentMethod: z.enum(PAYMENT_METHODS),
     bankAccountId: z.guid().nullable(),
+    // وقت الطلب على الجهاز (لو اتعمل بدون نت واترفع بعدين)
+    deviceCreatedAt: z.iso.datetime().optional(),
     items: z
       .array(z.object({ productId: z.guid(), qty: z.number().int().min(1).max(99), sugar: z.enum(SUGAR_LEVELS).nullable(), note: optText(80) }))
       .min(1, "السلة فاضية"),

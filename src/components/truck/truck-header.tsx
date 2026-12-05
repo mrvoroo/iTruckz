@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { LogOut, Truck } from "lucide-react";
-import { signOut } from "@/app/login/actions";
+import { Truck } from "lucide-react";
+import { SignOutButton } from "./sign-out-button";
 
 export function TruckHeader({ name, home, right }: { name: string; home: string; right?: React.ReactNode }) {
   return (
@@ -14,11 +14,7 @@ export function TruckHeader({ name, home, right }: { name: string; home: string;
         </Link>
         <div className="ms-auto flex items-center gap-2">
           {right}
-          <form action={signOut}>
-            <button type="submit" aria-label="خروج" className="grid size-11 place-items-center rounded-xl text-ink-3 hover:bg-muted">
-              <LogOut className="size-5" />
-            </button>
-          </form>
+          <SignOutButton />
         </div>
       </div>
     </header>
