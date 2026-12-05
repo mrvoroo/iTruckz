@@ -99,3 +99,12 @@ test("الرجوع من الإيميل: مسار آمن وعلى كل الدوم
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/auth/callback"), null, "على رابط العربة ما يتحول لـ /t/karak/auth");
   assert.equal(internalPath({ kind: "platform" }, "/auth/callback"), null);
 });
+
+test("أصل الموقع ورا Railway", async () => {
+  const { publicOrigin } = await import("./host.ts");
+  const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
+  assert.equal(publicOrigin(h({ host: "0.0.0.0:8080", "x-forwarded-host": "itruckz-production.up.railway.app", "x-forwarded-proto": "https" })), "https://itruckz-production.up.railway.app");
+  assert.equal(publicOrigin(h({ host: "karak.itruckz.com" })), "https://karak.itruckz.com");
+  assert.equal(publicOrigin(h({ host: "localhost:3007" })), "http://localhost:3007");
+  assert.equal(publicOrigin(h({ "x-forwarded-host": "a.com, b.com", "x-forwarded-proto": "https,http" })), "https://a.com");
+});

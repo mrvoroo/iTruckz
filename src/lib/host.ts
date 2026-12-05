@@ -75,3 +75,13 @@ export function safeNext(next: string | null | undefined): string | null {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
   return next;
 }
+
+/**
+ * أصل الموقع الحقيقي (https://الدومين) من الهيدرز. ورا Railway السيرفر شايف نفسه على 0.0.0.0:8080،
+ * فما ينفع نعتمد على request.url في التحويلات.
+ */
+export function publicOrigin(h: { get(name: string): string | null }): string {
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000").split(",")[0].trim();
+  const proto = (h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")).split(",")[0].trim();
+  return `${proto}://${host}`;
+}
