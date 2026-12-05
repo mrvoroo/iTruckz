@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# iTruckz
 
-## Getting Started
+منصة طلبات وكاشير للفود ترك: طلب السيارة واللوحة، مطبخ لحظي، ويشتغل بدون نت.
+كل عربة تسجّل وتاخذ رابطها: `truckname.itruckz.com`.
 
-First, run the development server:
+**التقنية:** Next.js 16 + TypeScript + Tailwind · Supabase (Postgres + Auth + Realtime + RLS) · Railway (Docker).
+الخطة الكاملة وملف المتابعة في ريبو `iTruckz-Study` (مجلد `plan/`).
+
+## التشغيل محلياً
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # عبّي مفاتيح Supabase (مشروع dev)
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+روابط العربات محلياً: `http://karak.localhost:3000` (المتصفح يفهم *.localhost تلقائياً).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## الأوامر
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| الأمر | وش يسوي |
+|---|---|
+| `npm run dev` | تشغيل محلي |
+| `npm run lint` · `npm run typecheck` | فحص الكود والأنواع |
+| `npm test` | اختبارات الكود |
+| `npm run test:db` | اختبارات الحماية (RLS) على Postgres مؤقت |
+| `npm run build` | بناء الإنتاج |
 
-## Learn More
+## الداتابيز
 
-To learn more about Next.js, take a look at the following resources:
+- الجداول والحماية في `supabase/migrations/` (تنطبق بالترتيب).
+- تطبيقها على Supabase: `npx supabase link --project-ref <ref>` ثم `npx supabase db push`.
+- اختبارات العزل في `supabase/tests/` وتشتغل في CI مع كل PR.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## النشر على Railway
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. New Project ← Deploy from GitHub ← `iTruckz`. يبني من `Dockerfile` تلقائياً (`railway.json`).
+2. Variables: `NEXT_PUBLIC_ROOT_DOMAIN`, `ROOT_DOMAIN`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STAFF_PIN_PEPPER`.
+3. Settings ← Networking ← Custom Domain: `itruckz.com` و `*.itruckz.com`، وأضف سجلات DNS اللي يعطيك إياها.
+4. فعّل PR Environments عشان كل PR ياخذ رابط تجربة.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+تفاصيل القرارات: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
