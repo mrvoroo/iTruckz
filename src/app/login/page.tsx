@@ -12,8 +12,10 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/login">["searc
   const me = await currentMember();
   if (me?.member) redirect(await homeFor(me.member.tenant.slug));
   if (me) redirect("/signup");
-  const next = (await searchParams).next;
-  return <EmailOtpForm next={typeof next === "string" ? next : undefined} />;
+  const sp = await searchParams;
+  const next = typeof sp.next === "string" ? sp.next : undefined;
+  const linkError = sp.error === "link" ? "رابط الدخول انتهى أو اتفتح من جهاز ثاني. اطلب إيميل جديد من نفس الجهاز." : undefined;
+  return <EmailOtpForm next={next} initialError={linkError} />;
 }
 
 export default function LoginPage(props: PageProps<"/login">) {

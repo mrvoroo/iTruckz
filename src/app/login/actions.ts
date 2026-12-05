@@ -1,10 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, homeFor } from "@/lib/session";
 import { emailSchema, otpSchema, signupSchema, firstError } from "@/lib/validation";
 import { SLUG_RE, slugAlternatives } from "@/lib/slug";
+import { safeNext } from "@/lib/host";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
@@ -14,12 +16,27 @@ function authError(message: string, status?: number): string {
   return "حصلت مشكلة. جرّب تاني";
 }
 
-/** الخطوة 1: نبعت كود من 6 أرقام على الإيميل (ينشئ الحساب لو جديد) */
-export async function sendCode(email: string): Promise<ActionResult> {
+/** رابط الرجوع من الإيميل على نفس الدومين اللي المالك فاتح منه */
+async function callbackUrl(next?: string): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const n = safeNext(next);
+  return `${proto}://${host}/auth/callback${n ? `?next=${encodeURIComponent(n)}` : ""}`;
+}
+
+/**
+ * الخطوة 1: نبعت إيميل الدخول (ينشئ الحساب لو جديد).
+ * الإيميل فيه زرار دخول، وفيه كمان كود 6 أرقام لما نضبط قالب الإيميل (يحتاج SMTP خاص).
+ */
+export async function sendCode(email: string, next?: string): Promise<ActionResult> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return { error: firstError(parsed.error) };
   const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signInWithOtp({ email: parsed.data, options: { shouldCreateUser: true } });
+  const { error } = await supabase.auth.signInWithOtp({
+    email: parsed.data,
+    options: { shouldCreateUser: true, emailRedirectTo: await callbackUrl(next) },
+  });
   if (error) return { error: authError(error.message, error.status) };
   return { ok: true };
 }
@@ -34,8 +51,8 @@ export async function verifyCode(email: string, token: string, next?: string): P
 
   const me = await currentMember();
   if (!me?.member) redirect("/signup");
-  // next داخلي بس (ما نسمح بروابط خارجية)
-  if (next && next.startsWith("/") && !next.startsWith("//")) redirect(next);
+  const n = safeNext(next);
+  if (n) redirect(n);
   redirect(await homeFor(me.member.tenant.slug));
 }
 

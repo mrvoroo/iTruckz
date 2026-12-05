@@ -90,3 +90,12 @@ test("صفحات الدخول مشتركة على app", () => {
   assert.equal(internalPath({ kind: "platform" }, "/loginx"), "/platform/loginx");
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/login"), "/t/karak/login", "على رابط العربة: صفحة دخول العربة");
 });
+
+test("الرجوع من الإيميل: مسار آمن وعلى كل الدومينات", async () => {
+  const { safeNext } = await import("./host.ts");
+  assert.equal(safeNext("/t/karak"), "/t/karak");
+  assert.equal(safeNext("/"), "/");
+  for (const bad of ["//evil.com", "https://evil.com", "/\\evil.com", "", null, undefined]) assert.equal(safeNext(bad), null, String(bad));
+  assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/auth/callback"), null, "على رابط العربة ما يتحول لـ /t/karak/auth");
+  assert.equal(internalPath({ kind: "platform" }, "/auth/callback"), null);
+});
