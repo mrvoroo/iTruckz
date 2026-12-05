@@ -34,4 +34,4 @@ jobs:
           version: latest
       - run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
       - run: supabase db push --remote --dry-run
-      - run: supabase db push --remote
+      - run: supabase db push --remote --yes
