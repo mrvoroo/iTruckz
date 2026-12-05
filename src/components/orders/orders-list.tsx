@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Ban, Banknote, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,14 +29,7 @@ const TONE: Record<string, string> = {
 
 // قائمة الطلبات: كل طلب عليه الخطوة الجاية بزرار وحد، والدفع قبل التسليم
 export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; orders: OrderCard[]; banks: BankAccount[]; canUnpay: boolean }) {
-  const router = useRouter();
   const [tab, setTab] = useState<"active" | "done">("active");
-
-  // تحديث كل 15 ثانية لحد ما ييجي التحديث اللحظي في الأسبوع 4
-  useEffect(() => {
-    const t = setInterval(() => router.refresh(), 15_000);
-    return () => clearInterval(t);
-  }, [router]);
 
   const active = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
   const done = orders.filter((o) => o.status === "delivered" || o.status === "cancelled");

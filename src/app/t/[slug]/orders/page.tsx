@@ -4,8 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { OrdersNav } from "@/components/orders/orders-nav";
 import { OrdersList, type OrderCard } from "@/components/orders/orders-list";
+import { LiveAlerts } from "@/components/orders/live-alerts";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager } from "@/lib/session";
+import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "الطلبات" };
@@ -19,7 +20,7 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
   if (!m || m.tenant.slug !== slug) redirect(base || "/");
 
   // طلبات النهارده (بتوقيت الرياض). RLS: الموظف يشوف عربته بس، والمدير كل العربات
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const today = riyadhToday();
   const supabase = await supabaseServer();
   const [{ data: rows }, { data: banks }] = await Promise.all([
     supabase
@@ -40,7 +41,8 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-4 p-5">
-        {m.role !== "kitchen" ? <OrdersNav base={base} active="orders" /> : <h1 className="font-display text-2xl font-bold">الطلبات</h1>}
+        <OrdersNav base={base} active="orders" role={m.role} />
+        <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={orders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.paymentStatus }))} />
         <OrdersList slug={slug} orders={orders} canUnpay={isManager(m.role)}
           banks={(banks ?? []).map((b) => ({ id: b.id, label: b.label, isDefault: b.is_default }))} />
       </main>
