@@ -122,3 +122,16 @@ test("المنيو: السعر والأرقام العربية", async () => {
   assert.ok(!productSchema.safeParse({ id: null, name: "", price: "3", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "منتج بدون اسم مرفوض");
   assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "abc", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "سعر مش رقم مرفوض");
 });
+
+test("الطلب: التحقق قبل الإرسال", async () => {
+  const { orderSchema } = await import("./validation.ts");
+  const base = { id: U1, truckId: U2, paymentMethod: "cash", bankAccountId: null, items: [{ productId: U1, qty: 2, sugar: "extra", note: "" }] };
+  const ok = orderSchema.safeParse({ ...base, plate: " ابج 1234 ", carType: "كامري", carColor: "", phone: "" });
+  assert.ok(ok.success);
+  assert.equal(ok.success && ok.data.carColor, undefined, "الخانات الفاضية تتشال");
+  assert.ok(!orderSchema.safeParse({ ...base, items: [] }).success, "السلة الفاضية مرفوضة");
+  assert.ok(!orderSchema.safeParse({ ...base, paymentMethod: "transfer" }).success, "التحويل لازم حساب");
+  assert.ok(orderSchema.safeParse({ ...base, paymentMethod: "transfer", bankAccountId: U2 }).success);
+  assert.ok(!orderSchema.safeParse({ ...base, phone: "05abc" }).success, "الجوال أرقام بس");
+  assert.ok(!orderSchema.safeParse({ ...base, items: [{ productId: U1, qty: 0, sugar: null }] }).success, "الكمية 1 على الأقل");
+});

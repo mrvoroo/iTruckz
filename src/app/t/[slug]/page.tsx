@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, Truck as TruckIcon, UtensilsCrossed, Users } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+import { ChevronLeft, ClipboardList, Clock, Landmark, PlusCircle, Truck as TruckIcon, UtensilsCrossed, Users } from "lucide-react";
 import { Badge } from "@/components/kit";
 import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
@@ -23,6 +23,8 @@ async function Truck({ params }: { params: Promise<{ slug: string }> }) {
   const me = await currentMember();
   const base = await baseFor(slug);
   if (me?.member && me.member.tenant.slug === slug) {
+    if (me.member.role === "runner" && canSell(me.member.tenant)) redirect(`${base}/order`);
+    if (me.member.role === "kitchen" && canSell(me.member.tenant)) redirect(`${base}/orders`);
     return isManager(me.member.role) ? <OwnerHome m={me.member} base={base} /> : <StaffHome m={me.member} base={base} />;
   }
   return <TruckLogin slug={slug} base={base} />;
@@ -48,7 +50,16 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
         </section>
 
-        {!canSell(m.tenant) ? <SubscriptionEnded status={m.tenant.status} /> : null}
+        {!canSell(m.tenant) ? <SubscriptionEnded status={m.tenant.status} /> : (
+          <div className="grid grid-cols-2 gap-3">
+            <Link href={`${base}/order`} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-700 text-lg font-semibold text-white shadow-lg shadow-sky-700/20">
+              <PlusCircle className="size-6" /> طلب جديد
+            </Link>
+            <Link href={`${base}/orders`} className="flex h-16 items-center justify-center gap-2 rounded-2xl border border-line bg-card text-lg font-semibold text-ink shadow-[var(--shadow-card)]">
+              <ClipboardList className="size-6 text-sky-700" /> الطلبات
+            </Link>
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Link href={`${base}/menu`} className="group rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200 sm:col-span-2">
@@ -91,6 +102,15 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
               <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
             </Link>
           ) : null}
+
+          <Link href={`${base}/bank`} className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200">
+            <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><Landmark className="size-5" /></span>
+            <div className="flex-1">
+              <h2 className="font-display text-lg font-bold">الحسابات البنكية</h2>
+              <p className="text-sm text-ink-3">للدفع بالتحويل</p>
+            </div>
+            <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
+          </Link>
 
           <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
             <DeviceCard slug={m.tenant.slug} trucks={trucks ?? []} linked={linkedTruck && device ? { name: device.name, truckName: linkedTruck.name } : null} />

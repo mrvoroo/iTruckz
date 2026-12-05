@@ -78,3 +78,14 @@ export function truckLimit(t: { status: string; plan: string; extra_trucks: numb
 export function canSell(t: { status: string; trialEndsAt: string }, now = Date.now()): boolean {
   return t.status === "active" || (t.status === "trial" && new Date(t.trialEndsAt).getTime() > now);
 }
+
+/** العربة اللي الشخص بيشتغل عليها: الموظف عربته، والمدير عربة الجهاز المربوط أو أول عربة */
+export async function workingTruck(m: Membership): Promise<{ id: string; name: string } | null> {
+  const supabase = await supabaseServer();
+  const { data: trucks } = await supabase.from("trucks").select("id, name").eq("active", true).order("created_at");
+  const list = trucks ?? [];
+  if (m.role === "runner" || m.role === "kitchen") return list.find((t) => t.id === m.truckId) ?? null;
+  const { currentDevice } = await import("@/lib/device");
+  const device = await currentDevice();
+  return list.find((t) => device && t.id === device.truckId) ?? list[0] ?? null;
+}
