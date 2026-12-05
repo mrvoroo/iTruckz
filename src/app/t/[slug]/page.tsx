@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, UtensilsCrossed, Users } from "lucide-react";
+import { ChevronLeft, Clock, Truck as TruckIcon, UtensilsCrossed, Users } from "lucide-react";
 import { Badge } from "@/components/kit";
 import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
@@ -9,7 +9,8 @@ import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, trialDaysLeft, type Membership } from "@/lib/session";
+import { currentMember, baseFor, isManager, trialDaysLeft, canSell, type Membership } from "@/lib/session";
+import { SubscriptionEnded } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
 
@@ -47,18 +48,17 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
         </section>
 
-        {m.tenant.status === "trial" && days === 0 ? (
-          <div role="alert" className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">التجربة خلصت. كلّمنا عشان نفعّل اشتراكك.</div>
-        ) : null}
+        {!canSell(m.tenant) ? <SubscriptionEnded status={m.tenant.status} /> : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] sm:col-span-2">
+          <Link href={`${base}/menu`} className="group rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200 sm:col-span-2">
             <div className="flex items-center gap-3">
               <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><UtensilsCrossed className="size-5" /></span>
-              <div>
+              <div className="flex-1">
                 <h2 className="font-display text-lg font-bold">المنيو</h2>
-                <p className="text-sm text-ink-3">{count ? `${count} منتج جاهز للبيع` : "لسه مفيش منتجات"}</p>
+                <p className="text-sm text-ink-3">{count ? `${count} منتج شغّال · دوس للتعديل` : "أضف منتجاتك وأسعارك"}</p>
               </div>
+              <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
             </div>
             {products?.length ? (
               <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -70,8 +70,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
                 ))}
               </ul>
             ) : null}
-            <p className="mt-3 text-xs text-ink-3">تعديل المنيو والأسعار جاي قريب.</p>
-          </section>
+          </Link>
 
           <Link href={`${base}/staff`} className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200">
             <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><Users className="size-5" /></span>
@@ -81,6 +80,17 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
             </div>
             <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
           </Link>
+
+          {m.role === "owner" ? (
+            <Link href={`${base}/trucks`} className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200">
+              <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><TruckIcon className="size-5" /></span>
+              <div className="flex-1">
+                <h2 className="font-display text-lg font-bold">العربات</h2>
+                <p className="text-sm text-ink-3">{trucks?.length === 1 ? "عربة وحدة" : `${trucks?.length ?? 0} عربات`}</p>
+              </div>
+              <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
+            </Link>
+          ) : null}
 
           <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
             <DeviceCard slug={m.tenant.slug} trucks={trucks ?? []} linked={linkedTruck && device ? { name: device.name, truckName: linkedTruck.name } : null} />
@@ -101,7 +111,11 @@ function StaffHome({ m, base }: { m: Membership; base: string }) {
         </span>
         <h1 className="font-display text-2xl font-bold">أهلاً {m.displayName}</h1>
         <Badge>{ROLE_LABEL[m.role]}</Badge>
-        <p className="text-ink-3">{m.role === "kitchen" ? "شاشة المطبخ" : "شاشة الطلبات"} جاية قريب. لما تخلص ورديتك اضغط خروج عشان زميلك يدخل.</p>
+        {canSell(m.tenant) ? (
+          <p className="text-ink-3">{m.role === "kitchen" ? "شاشة المطبخ" : "شاشة الطلبات"} جاية قريب. لما تخلص ورديتك اضغط خروج عشان زميلك يدخل.</p>
+        ) : (
+          <p role="alert" className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">اشتراك العربة متوقف، فالبيع واقف. كلّم صاحب العربة.</p>
+        )}
       </main>
     </>
   );

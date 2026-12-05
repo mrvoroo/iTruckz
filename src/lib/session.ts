@@ -65,3 +65,16 @@ export async function baseFor(slug: string): Promise<string> {
 export function trialDaysLeft(trialEndsAt: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - now) / 86_400_000));
 }
+
+/** نفس قاعدة app.truck_limit في الداتابيز (للعرض بس، والداتابيز هي اللي بتمنع) */
+export function truckLimit(t: { status: string; plan: string; extra_trucks: number } | null): number {
+  if (!t) return 1;
+  if (t.status === "trial") return 3;
+  if (t.plan === "fleet") return 3 + Math.max(0, t.extra_trucks ?? 0);
+  return 1;
+}
+
+/** العميل يقدر يبيع؟ (نفس app.tenant_active) */
+export function canSell(t: { status: string; trialEndsAt: string }, now = Date.now()): boolean {
+  return t.status === "active" || (t.status === "trial" && new Date(t.trialEndsAt).getTime() > now);
+}
