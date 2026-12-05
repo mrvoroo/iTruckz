@@ -1,26 +1,32 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============ نظام التصميم: iTruckz (أزرق سماوي) ============ */
+@theme {
+  --color-sky-50: #f0f9ff;
+  --color-sky-100: #e0f2fe;
+  --color-sky-200: #bae6fd;
+  --color-sky-500: #0ea5e9;
+  --color-sky-600: #0284c7;
+  --color-sky-700: #0369a1;
+  --color-sky-800: #075985;
+  --color-sky-900: #0c4a6e;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-ink-3: #64748b;
+  --color-line: #e2e8f0;
+  --color-good: #0a6b1a;
+  --color-good-bg: #e7f8ea;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fff5dc;
+  --color-bad: #a12020;
+  --color-bad-bg: #fde8e8;
+  --font-sans: var(--font-arabic), system-ui, sans-serif;
+  --font-display: var(--font-display-ar), var(--font-arabic), system-ui, sans-serif;
+  --radius-card: 18px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+html { -webkit-tap-highlight-color: transparent; }
+body { background: #f5f9fc; color: var(--color-ink); }
+.num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid var(--color-sky-500); outline-offset: 2px; }
