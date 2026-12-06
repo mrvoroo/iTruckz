@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return to("/login?error=link");
 
+  if (next) return to(next); // مثلاً لوحة المطوّر أو صفحة معيّنة في العربة
   const me = await currentMember();
   if (!me?.member) return to("/signup");
   return to(next ?? (await homeFor(me.member.tenant.slug)));

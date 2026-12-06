@@ -26,7 +26,7 @@ export function resolveHost(rawHost: string | null | undefined, rootDomain: stri
 
 // صفحات الدخول والتسجيل والشروط مشتركة: تنفتح من صفحة البيع ومن app بنفس المسار
 const SHARED_PATHS = ["/login", "/signup", "/terms", "/privacy"];
-const isShared = (p: string) => SHARED_PATHS.some((s) => p === s || p.startsWith(`${s}/`));
+export const isShared = (p: string) => SHARED_PATHS.some((s) => p === s || p.startsWith(`${s}/`));
 
 /** المسار الداخلي اللي نعيد التوجيه له */
 export function internalPath(target: HostTarget, pathname: string): string | null {
@@ -34,7 +34,18 @@ export function internalPath(target: HostTarget, pathname: string): string | nul
   if (pathname === "/auth" || pathname.startsWith("/auth/")) return null;
   const p = pathname === "/" ? "" : pathname;
   if (target.kind === "tenant") return `/t/${target.slug}${p}`;
-  if (target.kind === "platform") return isShared(pathname) ? null : `/platform${p}`;
+  return null; // app.itruckz.com: الصفحات المشتركة بس، ولوحة المطوّر من الرابط السري (platformRewrite)
+}
+
+/** الرابط السري للوحة المطوّر: لازم 24 حرف على الأقل (حروف وأرقام و - _)، وإلا اللوحة مقفولة */
+export const PLATFORM_SECRET_RE = /^[A-Za-z0-9_-]{24,64}$/;
+
+/** لو المسار هو الرابط السري (أو تحته) نرجّع مسار اللوحة الداخلي، وإلا null */
+export function platformRewrite(pathname: string, secret: string | null | undefined): string | null {
+  if (!secret || !PLATFORM_SECRET_RE.test(secret)) return null;
+  const base = `/${secret}`;
+  if (pathname === base) return "/platform";
+  if (pathname.startsWith(`${base}/`)) return `/platform${pathname.slice(base.length)}`;
   return null;
 }
 

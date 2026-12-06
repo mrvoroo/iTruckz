@@ -17,11 +17,11 @@ async function Settings({ params }: { params: Promise<{ slug: string }> }) {
   if (!me?.member || me.member.tenant.slug !== slug) redirect(`${base}/login`);
   if (me.member.role !== "owner") redirect(base || "/");
   const supabase = await supabaseServer();
-  const { data: t } = await supabase.from("tenants").select("name, vat_number").eq("id", me.member.tenant.id).single();
+  const { data: t } = await supabase.from("tenants").select("name, vat_number, city").eq("id", me.member.tenant.id).single();
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="بيانات الفاتورة" subtitle="الاسم اللي بيظهر في الإيصال، والرقم الضريبي لو العربة مسجلة في ضريبة القيمة المضافة.">
-      <SettingsForm slug={slug} name={t?.name ?? me.member.tenant.name} vatNumber={t?.vat_number ?? ""} />
+    <ManageShell tenantName={me.member.tenant.name} base={base} title="بيانات العربة والفاتورة" subtitle="الاسم اللي بيظهر في الإيصال، والرقم الضريبي لو العربة مسجلة في ضريبة القيمة المضافة.">
+      <SettingsForm slug={slug} name={t?.name ?? me.member.tenant.name} vatNumber={t?.vat_number ?? ""} city={t?.city ?? ""} />
     </ManageShell>
   );
 }

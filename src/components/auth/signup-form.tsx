@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkSlug, createTenant } from "@/app/login/actions";
 import { suggestSlug, SLUG_RE } from "@/lib/slug";
-import type { BusinessType } from "@/lib/validation";
+import { SAUDI_CITIES, type BusinessType } from "@/lib/validation";
 
 const TYPES: { value: BusinessType; label: string; icon: typeof Coffee; slug: string }[] = [
   { value: "coffee", label: "قهوة", icon: Coffee, slug: "coffee" },
@@ -28,6 +28,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [owner, setOwner] = useState(defaultName ?? "");
+  const [city, setCity] = useState("");
   const [remote, setRemote] = useState<{ slug: string; available: boolean; alternatives: string[]; failed?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -62,12 +63,12 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
         ? { status: remote.failed ? "error" : remote.available ? "ok" : "taken", alternatives: remote.alternatives }
         : { status: "checking", alternatives: [] };
 
-  const canSubmit = type && name.trim().length >= 2 && owner.trim() && slugState.status === "ok" && !pending;
+  const canSubmit = type && name.trim().length >= 2 && owner.trim() && city && slugState.status === "ok" && !pending;
 
   const submit = () =>
     start(async () => {
       setError(null);
-      const r = await createTenant({ businessType: type, name, slug: effectiveSlug, displayName: owner });
+      const r = await createTenant({ businessType: type, name, slug: effectiveSlug, displayName: owner, city });
       if (r?.error) setError(r.error);
     });
 
@@ -135,6 +136,15 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
       </div>
 
       <div className="grid gap-2">
+        <Label htmlFor="city" className="text-base">المدينة</Label>
+        <select id="city" value={city} onChange={(e) => setCity(e.target.value)}
+          className="h-12 rounded-xl border border-input bg-card px-3 text-base outline-none focus:border-ring focus:ring-3 focus:ring-ring/50">
+          <option value="" disabled>اختار مدينة العربة</option>
+          {SAUDI_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+
+      <div className="grid gap-2">
         <Label htmlFor="owner" className="text-base">اسمك</Label>
         <Input id="owner" placeholder="مثلاً: أبو فهد" value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={60} autoComplete="name" />
       </div>
@@ -146,7 +156,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
       </Button>
       <p className="-mt-3 text-center text-xs leading-relaxed text-ink-3">
         14 يوم مجاناً · بدون بطاقة<br />
-        لما تفتح العربة إنت موافق على <a href="/terms" target="_blank" className="font-semibold text-sky-700 underline">الشروط</a> و<a href="/privacy" target="_blank" className="font-semibold text-sky-700 underline">سياسة الخصوصية</a>
+        بإنشاء الحساب أنت توافق على <a href="/terms" target="_blank" className="font-semibold text-sky-700 underline">الشروط</a> و<a href="/privacy" target="_blank" className="font-semibold text-sky-700 underline">سياسة الخصوصية</a>
       </p>
     </form>
   );

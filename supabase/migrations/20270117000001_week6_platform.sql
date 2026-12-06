@@ -21,12 +21,6 @@ language sql immutable set search_path = '' as $$
   select case p when 'basic' then 99 when 'pro' then 199 when 'fleet' then 449 + 129 * greatest(coalesce(extra, 0), 0) end::numeric
 $$;
 
--- هل المستخدم الحالي سوبر أدمن؟ (للواجهة)
-create or replace function public.am_platform_admin() returns boolean
-language sql stable security definer set search_path = '' as $$ select app.is_platform_admin() $$;
-revoke execute on function public.am_platform_admin() from public, anon;
-grant execute on function public.am_platform_admin() to authenticated;
-
 -- ---------- 2) تفعيل الاشتراك يدوياً (بعد التحويل أو STC Pay) ----------
 -- يبدأ من النهارده، أو من آخر يوم مدفوع لو لسه ما خلصش (التجديد بدري ما يضيعش أيام)
 create or replace function public.activate_subscription(
@@ -93,37 +87,7 @@ begin
   values (p_tenant, auth.uid(), 'extend_trial', 'tenant', p_tenant::text, jsonb_build_object('days', p_days));
 end $$;
 
--- ---------- 3) نظرة عامة للسوبر أدمن ----------
-create or replace function public.platform_overview() returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
-declare r jsonb; v_month date := date_trunc('month', now() at time zone 'Asia/Riyadh')::date;
-begin
-  if not app.is_platform_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
-  select jsonb_build_object(
-    'tenants', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', t.id, 'name', t.name, 'slug', t.slug, 'business_type', t.business_type, 'plan', t.plan, 'status', t.status,
-        'extra_trucks', t.extra_trucks, 'trial_ends_at', t.trial_ends_at, 'paid_until', t.paid_until, 'created_at', t.created_at,
-        'active', app.tenant_active(t.id),
-        'price', app.plan_price(t.plan, t.extra_trucks),
-        'trucks', (select count(*) from public.trucks k where k.tenant_id = t.id and k.active),
-        'orders_7d', (select count(*) from public.orders o where o.tenant_id = t.id and o.created_at > now() - interval '7 days' and o.status <> 'cancelled'),
-        'last_order_at', (select max(o.created_at) from public.orders o where o.tenant_id = t.id),
-        'owner', (select jsonb_build_object('name', m.display_name, 'email', u.email) from public.memberships m join auth.users u on u.id = m.user_id
-                  where m.tenant_id = t.id and m.role = 'owner' order by m.created_at limit 1)
-      ) order by t.created_at desc) from public.tenants t), '[]'::jsonb),
-    'income_month', coalesce((select sum(amount) from public.subscriptions s where s.created_at >= v_month::timestamp at time zone 'Asia/Riyadh'), 0),
-    'income_total', coalesce((select sum(amount) from public.subscriptions), 0),
-    'mrr', coalesce((select sum(app.plan_price(t.plan, t.extra_trucks)) from public.tenants t where t.status = 'active' and app.tenant_active(t.id)), 0),
-    'payments', coalesce((
-      select jsonb_agg(jsonb_build_object('tenant', t.name, 'plan', s.plan, 'amount', s.amount, 'method', s.method, 'reference', s.reference,
-                                          'until', s.period_end, 'at', s.created_at) order by s.created_at desc)
-      from (select * from public.subscriptions order by created_at desc limit 20) s join public.tenants t on t.id = s.tenant_id), '[]'::jsonb)
-  ) into r;
-  return r;
-end $$;
-
 revoke execute on function public.activate_subscription(uuid, app.plan_code, int, numeric, text, text, int), public.set_tenant_status(uuid, boolean),
-  public.extend_trial(uuid, int), public.platform_overview() from public, anon;
+  public.extend_trial(uuid, int) from public, anon;
 grant execute on function public.activate_subscription(uuid, app.plan_code, int, numeric, text, text, int), public.set_tenant_status(uuid, boolean),
-  public.extend_trial(uuid, int), public.platform_overview() to authenticated;
+  public.extend_trial(uuid, int) to authenticated;
