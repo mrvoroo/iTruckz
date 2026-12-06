@@ -45,7 +45,7 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
         <OrdersNav base={base} active="orders" role={m.role} />
         <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={orders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.paymentStatus }))} />
-        <OrdersList slug={slug} orders={orders} canUnpay={isManager(m.role)}
+        <OrdersList slug={slug} base={base} orders={orders} canUnpay={isManager(m.role)}
           banks={(banks ?? []).map((b) => ({ id: b.id, label: b.label, isDefault: b.is_default }))} />
       </main>
     </>

@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { ManageShell } from "@/components/truck/manage-shell";
+import { ExpensesManager } from "@/components/accounts/expenses-manager";
+import { supabaseServer } from "@/lib/supabase/server";
+import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
+import { SLUG_RE } from "@/lib/slug";
+
+export const metadata: Metadata = { title: "المصاريف" };
+
+async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!SLUG_RE.test(slug)) notFound();
+  const base = await baseFor(slug);
+  const me = await currentMember();
+  if (!me?.member || me.member.tenant.slug !== slug) redirect(`${base}/login`);
+  if (!isManager(me.member.role)) redirect(base || "/");
+
+  const today = riyadhToday();
+  const monthStart = `${today.slice(0, 8)}01`;
+  const supabase = await supabaseServer();
+  const [{ data: trucks }, { data: rows }] = await Promise.all([
+    supabase.from("trucks").select("id, name").eq("active", true).order("created_at"),
+    supabase.from("expenses").select("id, category, amount, note, spent_on, truck_id").gte("spent_on", monthStart)
+      .order("spent_on", { ascending: false }).order("created_at", { ascending: false }),
+  ]);
+
+  return (
+    <ManageShell tenantName={me.member.tenant.name} base={base} title="المصاريف" subtitle="بنزين وغاز ومولد وإيجار ورواتب. بتتخصم من صافي الربح في التقارير.">
+      <ExpensesManager slug={slug} today={today} trucks={trucks ?? []}
+        expenses={(rows ?? []).map((e) => ({ id: e.id, category: e.category, amount: Number(e.amount), note: e.note, spentOn: e.spent_on, truckId: e.truck_id }))} />
+    </ManageShell>
+  );
+}
+
+export default function ExpensesPage(props: PageProps<"/t/[slug]/expenses">) {
+  return (
+    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+      <Expenses params={props.params} />
+    </Suspense>
+  );
+}
