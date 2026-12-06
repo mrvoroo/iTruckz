@@ -12,7 +12,7 @@ export function SubscriptionEnded({ status }: { status: string }) {
   return (
     <section role="alert" className="grid gap-4 rounded-[var(--radius-card)] border-2 border-warn/30 bg-warn-bg p-5">
       <div>
-        <h2 className="font-display text-xl font-bold text-ink">{status === "trial" ? "التجربة المجانية خلصت" : "الاشتراك متوقف"}</h2>
+        <h2 className="font-display text-xl font-bold text-ink">{status === "trial" ? "التجربة المجانية خلصت" : status === "suspended" ? "الاشتراك متوقف" : "الاشتراك خلص"}</h2>
         <p className="mt-1 text-ink-2">البيع واقف لحد ما تفعّل اشتراكك. المنيو والموظفين محفوظين زي ما هما.</p>
       </div>
       <ul className="grid gap-2 sm:grid-cols-3">
@@ -32,6 +32,26 @@ export function SubscriptionEnded({ status }: { status: string }) {
       ) : (
         <p className="text-center font-semibold text-ink-2">هنتواصل معاك عشان نفعّل اشتراكك.</p>
       )}
+    </section>
+  );
+}
+
+/** تنبيه قبل انتهاء الاشتراك (أو في أيام السماح) للمالك */
+export function RenewalBanner({ kind, days }: { kind: "soon" | "grace"; days: number }) {
+  const wa = process.env.SUPPORT_WHATSAPP;
+  return (
+    <section role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl p-4 ${kind === "grace" ? "bg-bad-bg text-bad" : "bg-amber-100 text-amber-900"}`}>
+      <p className="min-w-0 flex-1 font-semibold">
+        {kind === "soon"
+          ? <>اشتراكك بيخلص بعد <span className="num">{days}</span> {days === 1 ? "يوم" : "أيام"}. جدّده عشان البيع ما يقفش.</>
+          : <>اشتراكك خلص. البيع هيقف بعد <span className="num">{days}</span> {days === 1 ? "يوم" : "أيام"} لو ما اتجددش.</>}
+      </p>
+      {wa ? (
+        <a href={`https://wa.me/${wa}?text=${encodeURIComponent("أهلاً، عايز أجدد اشتراك iTruckz")}`} target="_blank" rel="noreferrer"
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-good px-4 font-semibold text-white">
+          <MessageCircle className="size-4" /> جدّد على واتساب
+        </a>
+      ) : null}
     </section>
   );
 }

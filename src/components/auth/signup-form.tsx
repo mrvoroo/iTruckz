@@ -144,7 +144,10 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
         {pending ? <LoaderCircle className="animate-spin" /> : null}
         افتح عربتي
       </Button>
-      <p className="-mt-3 text-center text-xs text-ink-3">14 يوم مجاناً · بدون بطاقة</p>
+      <p className="-mt-3 text-center text-xs leading-relaxed text-ink-3">
+        14 يوم مجاناً · بدون بطاقة<br />
+        لما تفتح العربة إنت موافق على <a href="/terms" target="_blank" className="font-semibold text-sky-700 underline">الشروط</a> و<a href="/privacy" target="_blank" className="font-semibold text-sky-700 underline">سياسة الخصوصية</a>
+      </p>
     </form>
   );
 }

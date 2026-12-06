@@ -9,10 +9,10 @@ import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, trialDaysLeft, canSell, riyadhToday, type Membership } from "@/lib/session";
+import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, riyadhToday, type Membership } from "@/lib/session";
 import { LiveAlerts } from "@/components/orders/live-alerts";
 import { money } from "@/components/orders/labels";
-import { SubscriptionEnded } from "@/components/truck/subscription-ended";
+import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
 
@@ -48,6 +48,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
     active: todayOrders.filter((o) => ["new", "preparing", "ready"].includes(o.status)).length,
   };
   const days = trialDaysLeft(m.tenant.trialEndsAt);
+  const renew = renewal(m.tenant);
   const linkedTruck = device && device.tenantId === m.tenant.id ? trucks?.find((t) => t.id === device.truckId) : null;
 
   return (
@@ -60,6 +61,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
         </section>
 
+        {renew && canSell(m.tenant) ? <RenewalBanner kind={renew.kind} days={renew.days} /> : null}
         {!canSell(m.tenant) ? <SubscriptionEnded status={m.tenant.status} /> : (
           <div className="grid grid-cols-2 gap-3">
             <Link href={`${base}/order`} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-700 text-lg font-semibold text-white shadow-lg shadow-sky-700/20">

@@ -11,7 +11,7 @@ export type Membership = {
   role: Role;
   displayName: string;
   truckId: string | null;
-  tenant: { id: string; name: string; slug: string; businessType: string; status: string; trialEndsAt: string };
+  tenant: { id: string; name: string; slug: string; businessType: string; status: string; trialEndsAt: string; paidUntil: string | null };
 };
 
 export async function requestHost(): Promise<string | null> {
@@ -27,11 +27,11 @@ export async function currentMember(): Promise<{ userId: string; member: Members
   if (!data.user) return null;
   const { data: m } = await supabase
     .from("memberships")
-    .select("id, role, display_name, truck_id, tenants(id, name, slug, business_type, status, trial_ends_at)")
+    .select("id, role, display_name, truck_id, tenants(id, name, slug, business_type, status, trial_ends_at, paid_until)")
     .eq("user_id", data.user.id)
     .eq("active", true)
     .maybeSingle();
-  const t = m?.tenants as unknown as { id: string; name: string; slug: string; business_type: string; status: string; trial_ends_at: string } | null;
+  const t = m?.tenants as unknown as { id: string; name: string; slug: string; business_type: string; status: string; trial_ends_at: string; paid_until: string | null } | null;
   return {
     userId: data.user.id,
     member:
@@ -41,7 +41,7 @@ export async function currentMember(): Promise<{ userId: string; member: Members
             role: m.role as Role,
             displayName: m.display_name,
             truckId: m.truck_id,
-            tenant: { id: t.id, name: t.name, slug: t.slug, businessType: t.business_type, status: t.status, trialEndsAt: t.trial_ends_at },
+            tenant: { id: t.id, name: t.name, slug: t.slug, businessType: t.business_type, status: t.status, trialEndsAt: t.trial_ends_at, paidUntil: t.paid_until },
           }
         : null,
   };
@@ -74,10 +74,7 @@ export function truckLimit(t: { status: string; plan: string; extra_trucks: numb
   return 1;
 }
 
-/** العميل يقدر يبيع؟ (نفس app.tenant_active) */
-export function canSell(t: { status: string; trialEndsAt: string }, now = Date.now()): boolean {
-  return t.status === "active" || (t.status === "trial" && new Date(t.trialEndsAt).getTime() > now);
-}
+export { canSell, renewal } from "./subscription";
 
 /** العربة اللي الشخص بيشتغل عليها: الموظف عربته، والمدير عربة الجهاز المربوط أو أول عربة */
 export async function workingTruck(m: Membership): Promise<{ id: string; name: string } | null> {

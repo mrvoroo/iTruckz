@@ -24,8 +24,8 @@ export function resolveHost(rawHost: string | null | undefined, rootDomain: stri
   return { kind: "tenant", slug: sub };
 }
 
-// صفحات الدخول والتسجيل مشتركة: تنفتح من صفحة البيع ومن app بنفس المسار
-const SHARED_PATHS = ["/login", "/signup"];
+// صفحات الدخول والتسجيل والشروط مشتركة: تنفتح من صفحة البيع ومن app بنفس المسار
+const SHARED_PATHS = ["/login", "/signup", "/terms", "/privacy"];
 const isShared = (p: string) => SHARED_PATHS.some((s) => p === s || p.startsWith(`${s}/`));
 
 /** المسار الداخلي اللي نعيد التوجيه له */

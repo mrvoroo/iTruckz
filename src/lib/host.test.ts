@@ -31,6 +31,8 @@ test("المسار الداخلي", () => {
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/"), "/t/karak");
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/kitchen"), "/t/karak/kitchen");
   assert.equal(internalPath({ kind: "platform" }, "/tenants"), "/platform/tenants");
+  assert.equal(internalPath({ kind: "platform" }, "/terms"), null); // الشروط والخصوصية مشتركة
+  assert.equal(internalPath({ kind: "platform" }, "/privacy"), null);
   assert.equal(internalPath({ kind: "marketing" }, "/"), null);
   assert.ok(isInternalPath("/t/other"));
   assert.ok(isInternalPath("/platform"));
