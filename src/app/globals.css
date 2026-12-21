@@ -5,7 +5,8 @@
 /* الوضع الداكن ما يشتغل إلا لو حطينا class="dark" بنفسنا (مش حسب إعدادات الجوال) */
 @custom-variant dark (&:is(.dark *));
 
-/* ============ نظام التصميم: iTruckz (أزرق سماوي) ============ */
+/* ============ نظام التصميم: iTruckz ============
+   سماوي = الهوية والأزرار · ليل = الخلفيات القوية (الترك يشتغل بالليل) · زعفراني = لحظة البيع بس (طلب جديد، ابدأ) */
 @theme {
   --color-sky-50: #f0f9ff;
   --color-sky-100: #e0f2fe;
@@ -15,10 +16,20 @@
   --color-sky-700: #0369a1;
   --color-sky-800: #075985;
   --color-sky-900: #0c4a6e;
-  --color-ink: #0f172a;
+  --color-ink: #0b1b29;
   --color-ink-2: #334155;
-  --color-ink-3: #64748b;
-  --color-line: #e2e8f0;
+  --color-ink-3: #526175;
+  --color-line: #dbe5ee;
+  --color-night-950: #04121d;
+  --color-night-900: #08202f;
+  --color-night-800: #0f3146;
+  --color-night-700: #1a4660;
+  --color-night-ink: #eaf6fd;
+  --color-night-ink-2: #a9c8da;
+  --color-saffron-200: #ffe2a3;
+  --color-saffron-300: #ffcb5c;
+  --color-saffron-400: #fbb224;
+  --color-saffron-900: #3b2600;
   --color-good: #0a6b1a;
   --color-good-bg: #e7f8ea;
   --color-warn: #8a5a00;
@@ -26,8 +37,9 @@
   --color-bad: #a12020;
   --color-bad-bg: #fde8e8;
   --font-display: var(--font-display-ar), var(--font-arabic), system-ui, sans-serif;
-  --radius-card: 18px;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --radius-card: 20px;
+  --shadow-card: 0 1px 2px rgb(8 32 47 / 0.05), 0 10px 28px -16px rgb(8 32 47 / 0.18);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* متغيرات shadcn/ui مربوطة بألوان iTruckz */
@@ -62,8 +74,8 @@
 }
 
 :root {
-  --background: #f5f9fc;
-  --foreground: #0f172a;
+  --background: #f2f7fb;
+  --foreground: #0b1b29;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
@@ -72,27 +84,93 @@
   --primary-foreground: #ffffff;
   --secondary: #e0f2fe;
   --secondary-foreground: #075985;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted: #e9f0f6;
+  --muted-foreground: #526175;
   --accent: #f0f9ff;
   --accent-foreground: #075985;
   --destructive: #a12020;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
+  --border: #dbe5ee;
+  --input: #b9c8d6;
   --ring: #0ea5e9;
   --radius: 0.875rem;
+}
+
+/* الوضع الداكن: شاشة المطبخ (تتقري من مترين). نفس أسماء الألوان، فالمكونات المشتركة تتحول لوحدها */
+.dark {
+  color-scheme: dark;
+  --background: #04121d;
+  --foreground: #eaf6fd;
+  --card: #0c2738;
+  --card-foreground: #eaf6fd;
+  --popover: #0c2738;
+  --popover-foreground: #eaf6fd;
+  --primary: #38bdf8;
+  --primary-foreground: #04121d;
+  --secondary: #123a52;
+  --secondary-foreground: #d5effd;
+  --muted: #0a2030;
+  --muted-foreground: #a9c8da;
+  --accent: #123a52;
+  --accent-foreground: #d5effd;
+  --destructive: #ff8d85;
+  --border: #1d4358;
+  --input: #2f5b73;
+  --ring: #7dd3fc;
+  --color-ink: #eaf6fd;
+  --color-ink-2: #c9e0ed;
+  --color-ink-3: #a0bfd1;
+  --color-line: #1d4358;
+  --color-sky-50: #0c2f44;
+  --color-sky-100: #123a52;
+  --color-sky-200: #1f5673;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+  --color-good: #6fe08a;
+  --color-good-bg: #0c3a24;
+  --color-warn: #ffcb5c;
+  --color-warn-bg: #3a2c08;
+  --color-bad: #ff9d96;
+  --color-bad-bg: #451518;
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { @apply font-sans; -webkit-tap-highlight-color: transparent; }
   body { @apply bg-background text-foreground; }
+  h1, h2, h3 { text-wrap: balance; }
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 }
+
+/* مظلة الشباك: علامة iTruckz (خطوط وحافة مقوّسة) */
+@utility awning {
+  --w: 48px;
+  --drop: 11px;
+  background: repeating-linear-gradient(90deg, var(--awning-a, #0284c7) 0 50%, var(--awning-b, #ffffff) 50% 100%) 0 0 / var(--w) 100% round;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--drop)) no-repeat,
+    radial-gradient(ellipse 25% 100% at 25% 0, #000 98%, transparent) bottom left / var(--w) var(--drop) round no-repeat,
+    radial-gradient(ellipse 25% 100% at 75% 0, #000 98%, transparent) bottom left / var(--w) var(--drop) round no-repeat;
+}
+/* حافة ورقة الإيصال المقصوصة */
+@utility receipt-edge {
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+@utility skeleton {
+  background: var(--color-line);
+  border-radius: 0.875rem;
+  animation: skeleton 1.4s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  }
+}
+@keyframes reveal { from { transform: translateY(36px); } to { transform: none; } }
+@keyframes skeleton { from { opacity: 0.9; } to { opacity: 0.4; } }
 
 .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid var(--color-sky-500); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

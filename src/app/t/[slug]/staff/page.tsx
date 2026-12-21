@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/kit";
 import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { StaffManager, type StaffRow } from "@/components/truck/staff-manager";
@@ -33,7 +34,7 @@ async function Staff({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function StaffPage(props: PageProps<"/t/[slug]/staff">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton rows={4} />}>
       <Staff params={props.params} />
     </Suspense>
   );

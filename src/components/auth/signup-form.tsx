@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { motion } from "motion/react";
-import { CakeSlice, Check, Citrus, Coffee, CupSoda, LoaderCircle, Sandwich, Store, X } from "lucide-react";
+import { CakeSlice, Check, CircleAlert, Citrus, Coffee, CupSoda, LoaderCircle, Sandwich, Store, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,7 +82,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
       }}
     >
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-base font-semibold text-ink-2">عربتك بتبيع إيه؟</legend>
+        <legend className="mb-2 text-base font-semibold text-ink-2">وش تبيع عربتك؟</legend>
         <div className="grid grid-cols-3 gap-2.5" role="radiogroup">
           {TYPES.map((t) => {
             const on = type === t.value;
@@ -95,7 +96,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
                 onClick={() => setType(t.value)}
                 className={cn(
                   "flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-2 bg-card text-sm font-semibold transition-colors",
-                  on ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line text-ink-2 hover:border-sky-200",
+                  on ? "border-sky-700 bg-sky-100 text-sky-800" : "border-line text-ink-2 hover:border-sky-200",
                 )}
               >
                 <t.icon className={cn("size-7", on ? "text-sky-700" : "text-ink-3")} />
@@ -104,7 +105,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
             );
           })}
         </div>
-        {type && type !== "other" ? <p className="text-xs text-ink-3">هننزّلك منيو جاهز تعدّل أسعاره براحتك.</p> : null}
+        {type && type !== "other" ? <p className="text-xs text-ink-3">بننزّل لك منيو جاهز، وتعدّل أسعاره براحتك.</p> : null}
       </fieldset>
 
       <div className="grid gap-2">
@@ -114,7 +115,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
 
       <div className="grid gap-2">
         <Label htmlFor="slug" className="text-base">رابط عربتك</Label>
-        <div dir="ltr" className="flex h-12 items-center rounded-xl border border-input bg-card ps-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <div dir="ltr" className="flex h-[50px] items-center rounded-[14px] border border-input bg-card ps-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
           <input
             id="slug"
             className="h-full w-0 min-w-0 flex-1 bg-transparent text-base outline-none"
@@ -138,8 +139,8 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
       <div className="grid gap-2">
         <Label htmlFor="city" className="text-base">المدينة</Label>
         <select id="city" value={city} onChange={(e) => setCity(e.target.value)}
-          className="h-12 rounded-xl border border-input bg-card px-3 text-base outline-none focus:border-ring focus:ring-3 focus:ring-ring/50">
-          <option value="" disabled>اختار مدينة العربة</option>
+          className="h-12 rounded-[14px] border border-input bg-card px-3 text-base outline-none focus:border-ring focus:ring-3 focus:ring-ring/50">
+          <option value="" disabled>اختر مدينة العربة</option>
           {SAUDI_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
@@ -149,8 +150,8 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
         <Input id="owner" placeholder="مثلاً: أبو فهد" value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={60} autoComplete="name" />
       </div>
 
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
-      <Button type="submit" size="xl" disabled={!canSubmit}>
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      <Button type="submit" size="xl" variant="sun" disabled={!canSubmit}>
         {pending ? <LoaderCircle className="animate-spin" /> : null}
         افتح عربتي
       </Button>
@@ -163,18 +164,18 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
 }
 
 function SlugHint({ state, onPick }: { state: SlugState; onPick: (s: string) => void }) {
-  if (state.status === "idle") return <p className="text-xs text-ink-3">حروف إنجليزية وأرقام وشرطة. ده الرابط اللي هتفتح منه العربة.</p>;
-  if (state.status === "checking") return <p className="flex items-center gap-1.5 text-xs text-ink-3"><LoaderCircle className="size-3.5 animate-spin" /> بنشوف لو متاح…</p>;
+  if (state.status === "idle") return <p className="text-xs text-ink-3">حروف إنجليزية وأرقام وشرطة. هذا الرابط اللي تفتح منه عربتك.</p>;
+  if (state.status === "checking") return <p className="flex items-center gap-1.5 text-xs text-ink-3"><LoaderCircle className="size-3.5 animate-spin" /> نشوف إذا متاح…</p>;
   if (state.status === "ok") return <p className="flex items-center gap-1.5 text-xs font-semibold text-good"><Check className="size-4" /> متاح</p>;
-  if (state.status === "error") return <p className="text-xs font-semibold text-bad">ما قدرنا نتأكد من الرابط. تأكد من النت وعدّل حرف عشان نجرّب تاني.</p>;
-  if (state.status === "invalid") return <p className="text-xs font-semibold text-bad">من 3 لـ 32 حرف، إنجليزي وأرقام وشرطة في النص بس.</p>;
+  if (state.status === "error") return <p className="text-xs font-semibold text-bad">ما قدرنا نتأكد من الرابط. تأكد من النت وعدّل حرف عشان نجرّب مرة ثانية.</p>;
+  if (state.status === "invalid") return <p className="text-xs font-semibold text-bad">من 3 لـ 32 حرف، إنجليزي وأرقام وشرطة في الوسط بس.</p>;
   return (
     <div className="grid gap-1.5">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-bad"><X className="size-4" /> الرابط ده مأخوذ</p>
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-bad"><X className="size-4" /> هذا الرابط مأخوذ</p>
       {state.alternatives.length ? (
         <div dir="ltr" className="flex flex-wrap justify-end gap-2">
           {state.alternatives.map((a) => (
-            <button key={a} type="button" onClick={() => onPick(a)} className="rounded-full bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800">
+            <button key={a} type="button" onClick={() => onPick(a)} className="min-h-12 rounded-full bg-sky-100 px-4 text-sm font-semibold text-sky-800">
               {a}
             </button>
           ))}

@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
-import { ArrowRight, Delete, LoaderCircle } from "lucide-react";
+import { ArrowRight, Delete, LoaderCircle, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Avatar, Badge, EmptyState } from "@/components/kit";
 import { pinLogin } from "@/app/t/[slug]/actions";
 import type { StaffTile } from "@/lib/device";
 
 export const ROLE_LABEL: Record<string, string> = { owner: "المالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
-const ROLE_TONE: Record<string, string> = { admin: "bg-violet-100 text-violet-800", runner: "bg-sky-100 text-sky-800", kitchen: "bg-amber-100 text-amber-800" };
+const ROLE_TONE = { admin: "muted", runner: "info", kitchen: "warn" } as const;
 
 // دخول الموظف من جهاز العربة: يدوس على اسمه ← يكتب 4 أرقام
 export function PinLogin({ slug, staff }: { slug: string; staff: StaffTile[] }) {
@@ -27,7 +28,7 @@ export function PinLogin({ slug, staff }: { slug: string; staff: StaffTile[] }) 
       start(async () => {
         const r = await pinLogin(slug, who.id, next);
         if (r?.error) {
-          setError(r.lockedUntil ? `${r.error} (لحد ${new Date(r.lockedUntil).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" })})` : r.error);
+          setError(r.lockedUntil ? `${r.error} (لين ${new Date(r.lockedUntil).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" })})` : r.error);
           setPin("");
           void shake.start({ x: [0, -10, 10, -6, 6, 0], transition: { duration: 0.35 } });
         }
@@ -36,44 +37,43 @@ export function PinLogin({ slug, staff }: { slug: string; staff: StaffTile[] }) 
   };
 
   if (staff.length === 0) {
-    return <p className="rounded-2xl bg-sky-50 p-4 text-center text-ink-2">مفيش موظفين على العربة دي لسه. المالك يضيفهم من «الموظفين».</p>;
+    return <EmptyState icon={Users} title="ما فيه موظفين على هذه العربة" text="صاحب العربة يضيفهم من صفحة «الموظفين»." />;
   }
 
   return (
     <AnimatePresence mode="wait" initial={false}>
       {!who ? (
         <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid gap-3">
-          <p className="text-center font-semibold text-ink-2">مين بيشتغل؟</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <p className="text-center font-semibold text-ink-2">مين اللي بيشتغل الحين؟</p>
+          <div className="grid grid-cols-2 gap-3">
             {staff.map((s) => (
               <motion.button
                 key={s.id}
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => { setWho(s); setPin(""); setError(null); }}
-                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-line bg-card p-4 hover:border-sky-200"
+                className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-card p-4 transition-colors hover:border-sky-500 active:bg-sky-50"
               >
-                <span className="grid size-14 place-items-center rounded-full bg-gradient-to-br from-sky-500 to-sky-700 font-display text-xl font-bold text-white">
-                  {s.displayName.trim().charAt(0)}
-                </span>
-                <span className="font-semibold text-ink">{s.displayName}</span>
-                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", ROLE_TONE[s.role])}>{ROLE_LABEL[s.role]}</span>
+                <Avatar name={s.displayName} className="size-16 text-2xl" />
+                <span className="font-display text-lg font-bold text-ink">{s.displayName}</span>
+                <Badge tone={ROLE_TONE[s.role]}>{ROLE_LABEL[s.role]}</Badge>
               </motion.button>
             ))}
           </div>
         </motion.div>
       ) : (
         <motion.div key="pin" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="mx-auto grid w-full max-w-xs gap-5">
-          <button type="button" onClick={() => setWho(null)} className="inline-flex items-center gap-1 justify-self-start text-sm font-semibold text-sky-700">
-            <ArrowRight className="size-4" /> مش أنا
+          <button type="button" onClick={() => setWho(null)} className="-my-2 inline-flex min-h-12 items-center gap-1 justify-self-start rounded-lg text-sm font-semibold text-sky-700">
+            <ArrowRight className="size-4" /> مو أنا
           </button>
-          <div className="text-center">
+          <div className="grid justify-items-center gap-1 text-center">
+            <Avatar name={who.displayName} className="mb-1 size-14 text-xl" />
             <p className="font-display text-xl font-bold">{who.displayName}</p>
             <p className="text-sm text-ink-3">اكتب رمزك</p>
           </div>
-          <motion.div animate={shake} dir="ltr" className="flex justify-center gap-4" aria-live="polite" aria-label={`${pin.length} من 4`}>
+          <motion.div animate={shake} dir="ltr" className="flex justify-center gap-4" aria-live="polite" role="img" aria-label={`${pin.length} من 4`}>
             {[0, 1, 2, 3].map((i) => (
-              <span key={i} className={cn("size-4 rounded-full border-2 transition-colors", i < pin.length ? "border-sky-700 bg-sky-700" : "border-ink-3/40")} />
+              <span key={i} className={cn("size-5 rounded-full border-2 transition-[transform,background-color,border-color] duration-150", i < pin.length ? "scale-110 border-sky-700 bg-sky-700" : "border-input")} />
             ))}
           </motion.div>
           <p role="alert" className="min-h-5 text-center text-sm font-semibold text-bad">
@@ -102,7 +102,7 @@ function Key({ children, onClick, label }: { children: React.ReactNode; onClick:
       whileTap={{ scale: 0.92 }}
       onClick={onClick}
       aria-label={label}
-      className="grid h-16 place-items-center rounded-2xl bg-card font-display text-2xl font-semibold text-ink shadow-[var(--shadow-card)] ring-1 ring-line active:bg-sky-50"
+      className="num grid h-[4.5rem] place-items-center rounded-2xl bg-muted font-display text-3xl font-semibold text-ink transition-colors active:bg-sky-200"
     >
       {children}
     </motion.button>

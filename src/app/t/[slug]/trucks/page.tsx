@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/kit";
 import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { TrucksManager, type TruckRow } from "@/components/truck/trucks-manager";
@@ -34,7 +35,7 @@ async function Trucks({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function TrucksPage(props: PageProps<"/t/[slug]/trucks">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton rows={2} />}>
       <Trucks params={props.params} />
     </Suspense>
   );
