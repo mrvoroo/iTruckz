@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   invalid_amount: "المبلغ غلط.",
   invoice_requires_payment: "الفاتورة بتطلع بعد الدفع.",
   vat_number_missing: "الطلب عليه ضريبة والرقم الضريبي محذوف. أضفه من الإعدادات أول.",
+  vat_number_linked: "الرقم الضريبي مربوط بهيئة الزكاة. تواصل مع الدعم لو تبي تغيّره.",
   tenants_vat_format: "الرقم الضريبي 15 رقم يبدأ وينتهي بـ 3.",
 };
 const err = (msg: string) => Object.entries(ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
