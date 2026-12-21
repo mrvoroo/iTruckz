@@ -5,7 +5,7 @@ import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { TenantsTable } from "@/components/platform/tenants-table";
 import type { TenantRow } from "@/components/platform/shared";
-import { platformBase, platformGate } from "@/lib/platform";
+import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestTime } from "@/lib/subscription";
 
@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "التركات · لوحة المط�
 async function Tenants() {
   await connection();
   const gate = await platformGate();
-  if (gate.state !== "ok") return <PlatformLogin step={gate.state} enrolled={gate.state === "mfa" ? gate.enrolled : undefined} />;
-  const base = platformBase()!;
+  if (gate.state !== "ok") return <PlatformLogin enrolled={gate.enrolled} />;
+  const base = PLATFORM_BASE;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("platform_tenants");
   return (

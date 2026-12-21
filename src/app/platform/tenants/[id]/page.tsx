@@ -10,7 +10,7 @@ import { TenantActions } from "@/components/platform/tenant-actions";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, METHOD, N, PLAN, Panel, Pill, Ranked, Stat, fmtDay, pct, sar, subState, type Plan } from "@/components/platform/shared";
 import { EXPENSE_LABEL } from "@/components/orders/labels";
-import { platformBase, platformGate } from "@/lib/platform";
+import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestTime } from "@/lib/subscription";
 import { ROOT_DOMAIN } from "@/lib/env";
@@ -44,8 +44,8 @@ const hourLabel = (h: number) => (h === 0 ? "12ص" : h < 12 ? `${h}ص` : h === 1
 async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const gate = await platformGate();
-  if (gate.state !== "ok") return <PlatformLogin step={gate.state} enrolled={gate.state === "mfa" ? gate.enrolled : undefined} />;
-  const base = platformBase()!;
+  if (gate.state !== "ok") return <PlatformLogin enrolled={gate.enrolled} />;
+  const base = PLATFORM_BASE;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await supabaseServer();

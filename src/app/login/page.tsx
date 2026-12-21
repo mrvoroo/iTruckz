@@ -4,16 +4,15 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { EmailOtpForm } from "@/components/auth/email-otp-form";
-import { currentMember, homeFor } from "@/lib/session";
+import { landing } from "@/lib/session";
 
 export const metadata: Metadata = { title: "تسجيل الدخول" };
 
 async function Gate({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const me = await currentMember();
-  if (me?.member) redirect(await homeFor(me.member.tenant.slug));
-  if (me) redirect("/signup");
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : undefined;
+  const to = await landing(next);
+  if (to) redirect(to);
   const linkError = sp.error === "link" ? "رابط الدخول انتهى أو اتفتح من جهاز ثاني. اطلب إيميل جديد من نفس الجهاز." : undefined;
   return <EmailOtpForm next={next} initialError={linkError} />;
 }

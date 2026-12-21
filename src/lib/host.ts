@@ -34,19 +34,31 @@ export function internalPath(target: HostTarget, pathname: string): string | nul
   if (pathname === "/auth" || pathname.startsWith("/auth/")) return null;
   const p = pathname === "/" ? "" : pathname;
   if (target.kind === "tenant") return `/t/${target.slug}${p}`;
-  return null; // app.itruckz.com: الصفحات المشتركة بس، ولوحة المطوّر من الرابط السري (platformRewrite)
+  return null; // app.itruckz.com: الصفحات المشتركة ولوحة المطوّر (platformAccess)
 }
 
-/** الرابط السري للوحة المطوّر: لازم 24 حرف على الأقل (حروف وأرقام و - _)، وإلا اللوحة مقفولة */
-export const PLATFORM_SECRET_RE = /^[A-Za-z0-9_-]{24,64}$/;
+const isPlatformPath = (p: string) => p === "/platform" || p.startsWith("/platform/");
 
-/** لو المسار هو الرابط السري (أو تحته) نرجّع مسار اللوحة الداخلي، وإلا null */
-export function platformRewrite(pathname: string, secret: string | null | undefined): string | null {
-  if (!secret || !PLATFORM_SECRET_RE.test(secret)) return null;
-  const base = `/${secret}`;
-  if (pathname === base) return "/platform";
-  if (pathname.startsWith(`${base}/`)) return `/platform${pathname.slice(base.length)}`;
-  return null;
+/**
+ * لوحة المطوّر على ‎/platform‎ من أي دومين إلا روابط العربات.
+ * الحماية مش في الرابط: platformGate + دوال الداتابيز (مطوّر + كود تطبيق المصادقة).
+ */
+export function platformAccess(target: HostTarget, pathname: string): "open" | "blocked" | null {
+  if (!isPlatformPath(pathname)) return null;
+  return target.kind === "tenant" ? "blocked" : "open";
+}
+
+/** رابط اللوحة بعد الدخول. رابط العربة ما بيفتحش اللوحة، فنوديه على app */
+export function platformHome(rawHost: string | null | undefined, rootDomain: string, protocol = "https"): string {
+  return resolveHost(rawHost, rootDomain).kind === "tenant" ? `${protocol}://app.${rootDomain}/platform` : "/platform";
+}
+
+/** المستخدم يروح فين بعد الدخول. platform وtenant: روابط البيت (tenant = null لو ما عندوش عربة) */
+export function afterLogin(u: { admin: boolean; platform: string; tenant: string | null; next?: string | null }): string {
+  const next = safeNext(u.next);
+  if (u.admin) return next ?? u.platform;
+  if (!u.tenant) return "/signup";
+  return next && !isPlatformPath(next.split(/[?#]/)[0]) ? next : u.tenant;
 }
 
 /**
@@ -78,7 +90,7 @@ export function tenantHome(rawHost: string | null | undefined, rootDomain: strin
 
 /** المسارات الداخلية ما تنفتح مباشرة من صفحة البيع أو العربة (عشان عربة ما تفتح مسار عربة ثانية) */
 export function isInternalPath(pathname: string): boolean {
-  return pathname === "/t" || pathname.startsWith("/t/") || pathname === "/platform" || pathname.startsWith("/platform/");
+  return pathname === "/t" || pathname.startsWith("/t/") || isPlatformPath(pathname);
 }
 
 /** مسار داخلي آمن بعد الدخول (ما نسمح بروابط خارجية مثل //evil.com) */

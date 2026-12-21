@@ -1,48 +1,24 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, KeyRound, LoaderCircle, MailCheck, ShieldCheck, Smartphone } from "lucide-react";
+import { Copy, KeyRound, LoaderCircle, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { sendPlatformLink, startTotp, verifyTotp } from "@/app/platform/auth-actions";
+import { startTotp, verifyTotp } from "@/app/platform/auth-actions";
 
-// شاشة دخول المطوّر: إيميل ← رابط ← كود تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator)
-export function PlatformLogin({ step, enrolled }: { step: "login" | "mfa"; enrolled?: boolean }) {
+// الخطوة التانية لدخول المطوّر (بعد صفحة الدخول العادية): كود تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator)
+export function PlatformLogin({ enrolled }: { enrolled: boolean }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-gradient-to-b from-slate-950 to-sky-950 p-5">
       <section className="grid w-full max-w-sm gap-5 rounded-3xl bg-card p-6 shadow-2xl">
         <div className="grid justify-items-center gap-2 text-center">
           <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky-500 to-sky-800 text-white"><ShieldCheck className="size-7" /></span>
           <h1 className="font-display text-xl font-bold">دخول آمن</h1>
-          <p className="text-sm text-ink-3">{step === "login" ? "الخطوة 1 من 2: الإيميل" : "الخطوة 2 من 2: تطبيق المصادقة"}</p>
+          <p className="text-sm text-ink-3">الخطوة 2 من 2: تطبيق المصادقة</p>
         </div>
-        {step === "login" ? <EmailStep /> : enrolled ? <CodeStep /> : <EnrollStep />}
+        {enrolled ? <CodeStep /> : <EnrollStep />}
       </section>
     </main>
-  );
-}
-
-function EmailStep() {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  if (sent) {
-    return (
-      <div className="grid justify-items-center gap-2 rounded-2xl bg-sky-50 p-4 text-center">
-        <MailCheck className="size-8 text-sky-700" />
-        <p className="font-semibold">لو الإيميل مسجّل، هيوصلك رابط دخول.</p>
-        <p className="text-sm text-ink-3">افتحه من نفس المتصفح ده.</p>
-      </div>
-    );
-  }
-  return (
-    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await sendPlatformLink(email); if (r.error) setError(r.error); else setSent(true); }); }}>
-      <Input type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" aria-label="الإيميل" />
-      <Button type="submit" size="xl" disabled={pending || !email.includes("@")}>{pending ? <LoaderCircle className="animate-spin" /> : null} ابعت رابط الدخول</Button>
-      {error ? <p role="alert" className="text-center text-sm font-semibold text-bad">{error}</p> : null}
-    </form>
   );
 }
 

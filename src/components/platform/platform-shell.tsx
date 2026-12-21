@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Activity, BadgeDollarSign, CreditCard, LayoutDashboard, ShieldCheck, Truck } from "lucide-react";
+import { Activity, BadgeDollarSign, CreditCard, LayoutDashboard, ShieldCheck, Store, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/components/truck/sign-out-button";
+import { currentMember, homeFor } from "@/lib/session";
 
 export type PlatformTab = "overview" | "tenants" | "subscriptions" | "pricing" | "quality";
 
@@ -13,8 +14,10 @@ const TABS: { key: PlatformTab; path: string; label: string; icon: typeof Truck 
   { key: "quality", path: "/quality", label: "الجودة", icon: Activity },
 ];
 
-// إطار لوحة المطوّر: هيدر + تابات (كل الروابط تحت الرابط السري)
-export function PlatformShell({ base, active, children }: { base: string; active: PlatformTab | null; children: React.ReactNode }) {
+// إطار لوحة المطوّر: هيدر + تابات
+export async function PlatformShell({ base, active, children }: { base: string; active: PlatformTab | null; children: React.ReactNode }) {
+  const member = (await currentMember())?.member;
+  const truckUrl = member ? await homeFor(member.tenant.slug) : null;
   return (
     <div className="min-h-dvh bg-slate-50/60">
       <header className="sticky top-0 z-20 border-b border-line bg-background/90 backdrop-blur">
@@ -24,7 +27,10 @@ export function PlatformShell({ base, active, children }: { base: string; active
             <p className="font-display text-base font-bold">لوحة المطوّر</p>
             <p className="text-xs text-ink-3">أهلاً م. أحمد</p>
           </div>
-          <div className="ms-auto"><SignOutButton /></div>
+          <div className="ms-auto flex items-center gap-1">
+            {truckUrl ? <Link href={truckUrl} className="flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ink-2 hover:bg-muted"><Store className="size-4" /> عربتي</Link> : null}
+            <SignOutButton />
+          </div>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none]" aria-label="أقسام اللوحة">
           {TABS.map((t) => (

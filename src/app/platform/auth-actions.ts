@@ -1,29 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
 import { refresh } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
-import { publicOrigin } from "@/lib/host";
-import { platformBase } from "@/lib/platform";
-import { emailSchema } from "@/lib/validation";
 
 export type AuthResult = { ok?: boolean; error?: string };
 
 const tooMany = (m: string, status?: number) => status === 429 || /rate limit|too many/i.test(m);
-
-/** الخطوة 1: رابط دخول على الإيميل. ما بنعملش حساب جديد، وما بنقولش لو الإيميل مسجّل ولا لأ */
-export async function sendPlatformLink(email: string): Promise<AuthResult> {
-  const base = platformBase();
-  const parsed = emailSchema.safeParse(email);
-  if (!base || !parsed.success) return { error: "اكتب إيميل صحيح" };
-  const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data,
-    options: { shouldCreateUser: false, emailRedirectTo: `${publicOrigin(await headers())}/auth/callback?next=${encodeURIComponent(base)}` },
-  });
-  if (error && tooMany(error.message, error.status)) return { error: "محاولات كتير. استنى شوية وجرّب تاني" };
-  return { ok: true };
-}
 
 async function adminPending() {
   const supabase = await supabaseServer();
@@ -31,7 +13,7 @@ async function adminPending() {
   return data === "needs_mfa" || data === "ok" ? supabase : null;
 }
 
-/** الخطوة 2 (أول مرة): ربط تطبيق المصادقة. بيرجّع QR والسر لو الكاميرا مش متاحة */
+/** أول مرة: ربط تطبيق المصادقة. بيرجّع QR والسر لو الكاميرا مش متاحة */
 export async function startTotp(): Promise<{ factorId?: string; qr?: string; secret?: string; error?: string }> {
   const supabase = await adminPending();
   if (!supabase) return { error: "غير مسموح" };
@@ -44,7 +26,7 @@ export async function startTotp(): Promise<{ factorId?: string; qr?: string; sec
   return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
 }
 
-/** الخطوة 2: كود الـ 6 أرقام من التطبيق ← الجلسة تبقى aal2 */
+/** كود الـ 6 أرقام من التطبيق ← الجلسة تبقى aal2 */
 export async function verifyTotp(code: string, factorId?: string): Promise<AuthResult> {
   if (!/^\d{6}$/.test(code)) return { error: "الكود 6 أرقام" };
   const supabase = await adminPending();
