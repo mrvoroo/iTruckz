@@ -84,7 +84,7 @@ export function TruckStage() {
         <canvas ref={canvas} aria-hidden className={cn("absolute inset-0 size-full transition-opacity duration-500", ready ? "opacity-100" : "opacity-0")} />
         {ready ? (
           <button type="button" onClick={toggle} aria-label={paused ? "شغّل الحركة" : "وقّف الحركة"}
-            className="absolute bottom-0 end-1 grid size-12 place-items-center rounded-full bg-night-800/80 text-night-ink transition-colors hover:bg-night-700">
+            className="absolute bottom-6 end-1 grid size-12 place-items-center rounded-full bg-night-800/80 text-night-ink transition-colors hover:bg-night-700">
             {paused ? <Play className="size-5" /> : <Pause className="size-5" />}
           </button>
         ) : null}

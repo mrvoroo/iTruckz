@@ -59,7 +59,7 @@ export default function Home() {
         </nav>
         <div className="mx-auto grid max-w-7xl items-center gap-x-6 gap-y-8 px-5 pb-12 pt-6 lg:grid-cols-[1fr_1.12fr] lg:pb-16 lg:pt-4">
           <div>
-            <h1 className="font-display text-[2.6rem] font-bold leading-[1.18] text-white sm:text-6xl sm:leading-[1.15] xl:text-7xl xl:leading-[1.12]">كاشير الفود ترك اللي ما يوقف لو <span className="text-saffron-400">طاح النت</span></h1>
+            <h1 className="font-display text-[2.6rem] font-bold leading-[1.28] text-white sm:text-6xl sm:leading-[1.28] xl:text-7xl xl:leading-[1.26]">كاشير الفود ترك اللي ما يوقف لو <span className="text-saffron-400">طاح النت</span></h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-night-ink-2 sm:text-xl">
               تاخذ طلب السيارة باللوحة، والمطبخ يسمعه لحظة ما ينرسل، وربحك قدامك على جوالك. مبني من الصفر لشغل الترك.
             </p>
