@@ -17,8 +17,8 @@ async function Gate() {
 
 export default function SignupPage() {
   return (
-    <AuthShell title="عربتك" subtitle="3 أسئلة وتبدأ تبيع.">
-      <Suspense fallback={<div className="h-96" />}>
+    <AuthShell title="افتح عربتك" subtitle="كم سؤال وتبدأ تبيع.">
+      <Suspense fallback={<div className="grid gap-4"><div className="skeleton h-56" /><div className="skeleton h-20" /><div className="skeleton h-20" /></div>}>
         <Gate />
       </Suspense>
     </AuthShell>

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, LoaderCircle, Mail } from "lucide-react";
+import { ArrowRight, CircleAlert, LoaderCircle, Mail } from "lucide-react";
+import { Notice } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,10 +71,10 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
               aria-invalid={!!error}
             />
           </div>
-          {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
           <Button type="submit" size="xl" disabled={pending || !email}>
             {pending ? <LoaderCircle className="animate-spin" /> : <Mail />}
-            ابعتلي إيميل الدخول
+            أرسل لي رابط الدخول
           </Button>
         </motion.form>
       ) : (
@@ -81,10 +82,10 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
           <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-4">
             <Mail className="mt-0.5 size-5 shrink-0 text-sky-700" />
             <p className="text-ink-2">
-              بعتنا إيميل على <b dir="ltr" className="font-semibold">{email}</b>. افتحه من نفس الجهاز ده ودوس زرار الدخول.
+              أرسلنا إيميل على <b dir="ltr" className="font-semibold">{email}</b>. افتحه من نفس هذا الجهاز واضغط زر الدخول.
             </p>
           </div>
-          <p className="text-center text-sm text-ink-3">أو اكتب الكود لو وصلك</p>
+          <p className="text-center text-sm text-ink-3">أو اكتب الكود إذا وصلك</p>
           <div dir="ltr" className="flex justify-center">
             <InputOTP
               maxLength={6}
@@ -105,18 +106,18 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
             </InputOTP>
           </div>
           {pending ? (
-            <p className="flex items-center justify-center gap-2 text-ink-3"><LoaderCircle className="size-4 animate-spin" /> بنتأكد…</p>
+            <p className="flex items-center justify-center gap-2 text-ink-3"><LoaderCircle className="size-4 animate-spin" /> نتأكد…</p>
           ) : null}
-          {error ? <p role="alert" className="text-center text-sm font-semibold text-bad">{error}</p> : null}
-          <div className="flex items-center justify-between text-sm">
+          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+          <div className="flex items-center justify-between text-sm [&>button]:min-h-12">
             <button type="button" className="inline-flex items-center gap-1 font-semibold text-sky-700" onClick={() => { setSent(false); setCode(""); setError(null); }}>
               <ArrowRight className="size-4" /> غيّر الإيميل
             </button>
             <button type="button" className="font-semibold text-sky-700 disabled:opacity-50" disabled={pending} onClick={send}>
-              ابعت إيميل جديد
+              أرسل إيميل جديد
             </button>
           </div>
-          <p className="text-center text-xs text-ink-3">ما وصلك؟ شوف مجلد الرسائل غير المرغوبة (Spam)</p>
+          <p className="text-center text-xs text-ink-3">ما وصلك؟ شيّك على مجلد الرسائل غير المرغوبة (Spam)</p>
         </motion.div>
       )}
     </AnimatePresence>

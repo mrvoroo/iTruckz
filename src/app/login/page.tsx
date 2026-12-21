@@ -13,18 +13,18 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/login">["searc
   const next = typeof sp.next === "string" ? sp.next : undefined;
   const to = await landing(next);
   if (to) redirect(to);
-  const linkError = sp.error === "link" ? "رابط الدخول انتهى أو اتفتح من جهاز ثاني. اطلب إيميل جديد من نفس الجهاز." : undefined;
+  const linkError = sp.error === "link" ? "رابط الدخول انتهى أو انفتح من جهاز ثاني. اطلب إيميل جديد من نفس الجهاز." : undefined;
   return <EmailOtpForm next={next} initialError={linkError} />;
 }
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <AuthShell
-      title="أهلاً بيك"
-      subtitle="ادخل أو سجّل عربتك بالإيميل، من غير كلمة مرور."
-      footer={<>موظف؟ افتح رابط عربتك من جهاز العربة. <Link className="font-semibold text-sky-700" href="/">عن iTruckz</Link></>}
+      title="يا هلا"
+      subtitle="ادخل أو سجّل عربتك بالإيميل، بدون كلمة مرور."
+      footer={<>موظف؟ افتح رابط عربتك من جهاز العربة. <Link href="/">عن iTruckz</Link></>}
     >
-      <Suspense fallback={<div className="h-40" />}>
+      <Suspense fallback={<div className="grid gap-4"><div className="skeleton h-20" /><div className="skeleton h-14" /></div>}>
         <Gate searchParams={props.searchParams} />
       </Suspense>
     </AuthShell>
