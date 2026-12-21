@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveHost, internalPath, isInternalPath, platformRewrite } from "./host.ts";
+import { resolveHost, internalPath, isInternalPath, platformAccess, platformHome, afterLogin } from "./host.ts";
 
 const R = "itruckz.com";
 
@@ -30,7 +30,7 @@ test("روابط مرفوضة أو خارجية", () => {
 test("المسار الداخلي", () => {
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/"), "/t/karak");
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/kitchen"), "/t/karak/kitchen");
-  assert.equal(internalPath({ kind: "platform" }, "/tenants"), null); // اللوحة من الرابط السري بس
+  assert.equal(internalPath({ kind: "platform" }, "/tenants"), null);
   assert.equal(internalPath({ kind: "platform" }, "/terms"), null); // الشروط والخصوصية مشتركة
   assert.equal(internalPath({ kind: "platform" }, "/privacy"), null);
   assert.equal(internalPath({ kind: "marketing" }, "/"), null);
@@ -39,12 +39,34 @@ test("المسار الداخلي", () => {
   assert.ok(!isInternalPath("/tea"));
 });
 
-test("الرابط السري للوحة المطوّر", () => {
-  const S = "k3Jd9-xQ2mZ7pL0aW4vB8nR1";
-  assert.equal(platformRewrite(`/${S}`, S), "/platform");
-  assert.equal(platformRewrite(`/${S}/tenants/abc`, S), "/platform/tenants/abc");
-  assert.equal(platformRewrite(`/${S}x`, S), null);
-  assert.equal(platformRewrite("/platform", S), null);
-  assert.equal(platformRewrite(`/${S}`, null), null); // من غير سر: مقفولة
-  assert.equal(platformRewrite("/short", "short"), null); // سر قصير: مقفولة
+test("لوحة المطوّر على /platform، ومقفولة على روابط العربات", () => {
+  assert.equal(platformAccess({ kind: "marketing" }, "/platform"), "open");
+  assert.equal(platformAccess({ kind: "platform" }, "/platform/tenants/abc"), "open");
+  assert.equal(platformAccess({ kind: "passthrough" }, "/platform"), "open");
+  assert.equal(platformAccess({ kind: "tenant", slug: "karak" }, "/platform"), "blocked");
+  assert.equal(platformAccess({ kind: "tenant", slug: "karak" }, "/platform/tenants"), "blocked");
+  assert.equal(platformAccess({ kind: "marketing" }, "/platformx"), null);
+  assert.equal(platformAccess({ kind: "marketing" }, "/login"), null);
+});
+
+test("بيت المطوّر حسب الدومين", () => {
+  assert.equal(platformHome("itruckz.com", R), "/platform");
+  assert.equal(platformHome("app.itruckz.com", R), "/platform");
+  assert.equal(platformHome("itruckz.up.railway.app", R), "/platform");
+  assert.equal(platformHome("karak.itruckz.com", R), "https://app.itruckz.com/platform");
+});
+
+test("بعد الدخول: كل واحد لمكانه", () => {
+  const p = "/platform";
+  const go = (admin: boolean, tenant: string | null, next?: string) => afterLogin({ admin, platform: p, tenant, next });
+  assert.equal(go(true, null), p, "المطوّر من غير عربة يروح للوحة مش للتسجيل");
+  assert.equal(go(true, "/t/karak"), p);
+  assert.equal(go(true, "/t/karak", "/t/karak"), "/t/karak", "داخل من رابط عربته: يفضل فيها");
+  assert.equal(go(true, null, "/platform/tenants"), "/platform/tenants");
+  assert.equal(go(false, "/t/karak"), "/t/karak");
+  assert.equal(go(false, "/t/karak", "/t/karak/menu"), "/t/karak/menu");
+  assert.equal(go(false, "/t/karak", "/platform"), "/t/karak", "مش مطوّر: اللوحة ما تتذكرش");
+  assert.equal(go(false, null), "/signup");
+  assert.equal(go(false, null, "/platform"), "/signup");
+  assert.equal(go(true, null, "//evil.com"), p);
 });

@@ -6,7 +6,7 @@ import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { N, PLAN, PLAN_PRICE, Panel, Ranked, Stat, pct, sar, type Plan, type Stats, type TenantRow } from "@/components/platform/shared";
-import { platformBase, platformGate } from "@/lib/platform";
+import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "التسعير · لوحة المطوّر", robots: { index: false, follow: false } };
@@ -19,8 +19,8 @@ const BASIC_STAFF = 3;
 async function Pricing() {
   await connection();
   const gate = await platformGate();
-  if (gate.state !== "ok") return <PlatformLogin step={gate.state} enrolled={gate.state === "mfa" ? gate.enrolled : undefined} />;
-  const base = platformBase()!;
+  if (gate.state !== "ok") return <PlatformLogin enrolled={gate.enrolled} />;
+  const base = PLATFORM_BASE;
   const supabase = await supabaseServer();
   const [{ data: rows }, { data: stats }] = await Promise.all([supabase.rpc("platform_tenants"), supabase.rpc("platform_stats", { p_days: 30 })]);
   const all = (rows ?? []) as TenantRow[];

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { N, Panel, Ranked, Stat, fmtDay, pct, sar, type TenantRow } from "@/components/platform/shared";
-import { platformBase, platformGate } from "@/lib/platform";
+import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestTime } from "@/lib/subscription";
 
@@ -15,8 +15,8 @@ const DAY = 86_400_000;
 async function Quality() {
   await connection();
   const gate = await platformGate();
-  if (gate.state !== "ok") return <PlatformLogin step={gate.state} enrolled={gate.state === "mfa" ? gate.enrolled : undefined} />;
-  const base = platformBase()!;
+  if (gate.state !== "ok") return <PlatformLogin enrolled={gate.enrolled} />;
+  const base = PLATFORM_BASE;
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("platform_tenants");
   const now = requestTime();

@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROOT_DOMAIN, supabaseConfigured } from "@/lib/env";
-import { tenantBase, tenantHome } from "@/lib/host";
+import { afterLogin, platformHome, tenantBase, tenantHome } from "@/lib/host";
 
 export type Role = "owner" | "admin" | "runner" | "kitchen";
 
@@ -54,6 +54,20 @@ export async function homeFor(slug: string): Promise<string> {
   const host = await requestHost();
   const proto = host?.startsWith("localhost") ? "http" : "https";
   return tenantHome(host, ROOT_DOMAIN, slug, proto);
+}
+
+/** بعد الدخول: المطوّر للوحته، والمالك لعربته، والجديد للتسجيل. null لو مفيش حد داخل */
+export async function landing(next?: string | null): Promise<string | null> {
+  const me = await currentMember();
+  if (!me) return null;
+  const { data: status } = await (await supabaseServer()).rpc("platform_admin_status");
+  const host = await requestHost();
+  return afterLogin({
+    admin: status === "ok" || status === "needs_mfa",
+    platform: platformHome(host, ROOT_DOMAIN, host?.includes("localhost") ? "http" : "https"),
+    tenant: me.member ? await homeFor(me.member.tenant.slug) : null,
+    next,
+  });
 }
 
 /** بداية روابط العربة على الدومين الحالي */

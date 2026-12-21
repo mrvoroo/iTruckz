@@ -6,7 +6,7 @@ import { PlatformShell } from "@/components/platform/platform-shell";
 import { PeriodChips, parsePeriod } from "@/components/platform/period-chips";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, N, PLAN, Panel, Ranked, Stat, pct, sar, type Plan, type Stats } from "@/components/platform/shared";
-import { platformBase, platformGate } from "@/lib/platform";
+import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "لوحة المطوّر", robots: { index: false, follow: false } };
@@ -17,8 +17,8 @@ const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "ماي�
 async function Overview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   const gate = await platformGate();
-  if (gate.state !== "ok") return <PlatformLogin step={gate.state} enrolled={gate.state === "mfa" ? gate.enrolled : undefined} />;
-  const base = platformBase()!;
+  if (gate.state !== "ok") return <PlatformLogin enrolled={gate.enrolled} />;
+  const base = PLATFORM_BASE;
   const days = parsePeriod((await searchParams).d);
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("platform_stats", { p_days: days });
