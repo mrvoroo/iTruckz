@@ -15,10 +15,10 @@ create table public.einvoice_links (
   -- BR-KSA-08 وBR-KSA-09 وBR-KSA-37 وBR-KSA-66
   seller_id_scheme text not null default 'CRN' check (seller_id_scheme in ('CRN', 'MOM', 'MLS', '700', 'SAG', 'OTH')),
   seller_id text not null check (seller_id ~ '^[a-zA-Z0-9]{1,30}$'),
-  street text not null check (length(trim(street)) between 1 and 127),
+  street text not null check (street ~ '[^[:space:]]' and length(street) <= 127),
   building_no text not null check (building_no ~ '^[0-9]{4}$'),
-  district text not null check (length(trim(district)) between 1 and 127),
-  city text not null check (length(trim(city)) between 1 and 127),
+  district text not null check (district ~ '[^[:space:]]' and length(district) <= 127),
+  city text not null check (city ~ '[^[:space:]]' and length(city) <= 127),
   postal_code text not null check (postal_code ~ '^[0-9]{5}$'),
   last_icv bigint not null default 0,
   -- أول فاتورة: القيمة الثابتة في BR-KSA-26 (‏base64 لـ SHA-256 بتاع "0")
@@ -101,13 +101,14 @@ end $$;
 create trigger einvoice_queue_no_change before update or delete on public.einvoice_queue for each row execute function app.einvoice_queue_guard();
 
 -- ---------- 2) الدخول للطابور ----------
--- الفاتورة من غير رقم ضريبي (عربة مش مسجلة) ما تدخلش أبداً. «paused» بتدخل وتستنى
+-- الفاتورة من غير رقم ضريبي (عربة مش مسجلة) ما تدخلش أبداً، ولا اللي إجماليها صفر. «paused» بتدخل وتستنى.
+-- for share: بيع مفتوح وقت تغيير البيئة ما يتحطش على الوحدة القديمة ويضيع
 create or replace function app.einvoice_enqueue() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_unit uuid; v_vat text;
 begin
-  select l.unit_id into v_unit from public.einvoice_links l where l.tenant_id = new.tenant_id and l.state in ('active', 'paused');
-  if v_unit is null then return null; end if;
+  select l.unit_id into v_unit from public.einvoice_links l where l.tenant_id = new.tenant_id and l.state in ('active', 'paused') for share;
+  if v_unit is null or coalesce(new.total, 0) <= 0 then return null; end if;
   if tg_table_name = 'invoices' then
     if new.vat_number is null then return null; end if;
     insert into public.einvoice_queue (tenant_id, unit_id, invoice_id, due_at) values (new.tenant_id, v_unit, new.id, new.issued_at + interval '24 hours');
@@ -120,6 +121,18 @@ begin
 end $$;
 create trigger invoices_einvoice after insert on public.invoices for each row execute function app.einvoice_enqueue();
 create trigger credit_notes_einvoice after insert on public.credit_notes for each row execute function app.einvoice_enqueue();
+
+-- الشهادة طالعة على الرقم الضريبي: ما يتغيرش ولا يتمسح والربط شغال، وإلا كل فاتورة بعده تترفض
+create or replace function app.einvoice_guard_vat() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.einvoice_links l where l.tenant_id = new.id and l.state in ('active', 'paused')) then
+    raise exception 'vat_number_linked';
+  end if;
+  return new;
+end $$;
+create trigger tenants_einvoice_vat before update of vat_number on public.tenants for each row
+  when (old.vat_number is distinct from new.vat_number) execute function app.einvoice_guard_vat();
 
 -- ---------- 3) أرقام المستند ----------
 create or replace function app.money_text(n numeric) returns text
@@ -143,6 +156,7 @@ begin
   v_vat := coalesce(c.vat, i.vat);
   v_at := coalesce(c.issued_at, i.issued_at) at time zone 'Asia/Riyadh';
   if v_total is null or v_vat is null or i.vat_number is null or coalesce(trim(i.seller_name), '') = '' then raise exception 'einvoice_missing_data'; end if;
+  if octet_length(i.seller_name) > 255 then raise exception 'einvoice_name_too_long'; end if; -- حد الـ QR
   if v_total <= 0 or v_vat <> round(v_total * 15 / 115, 2) then raise exception 'einvoice_vat_mismatch'; end if;
   -- إشعار دائن جزئي: محتاج بنود المرتجع نفسها، مش متوزعة. لحد ما يبقى فيه، نوقف ونبلّغ بدل ما نبعت رقم غلط
   if c.id is not null and (c.total, c.vat) is distinct from (i.total, i.vat) then raise exception 'einvoice_partial_credit'; end if;
@@ -224,6 +238,7 @@ begin
   if not found then raise exception 'einvoice_unit_changed'; end if;
   insert into public.einvoice_keys (tenant_id, unit_id, sealed) values (p_tenant, p_unit, p_sealed)
   on conflict (tenant_id) do update set unit_id = excluded.unit_id, sealed = excluded.sealed, updated_at = now();
+  update public.einvoice_queue q set next_attempt_at = now() where q.unit_id = p_unit and q.status in ('queued', 'sealed'); -- المفتاح اتصلح: ما نستناش
   insert into public.audit_log (tenant_id, actor, action, entity, entity_id) values (p_tenant, auth.uid(), 'save_keys', 'einvoice', p_tenant::text);
 end $$;
 
@@ -240,6 +255,9 @@ begin
     if not exists (select 1 from public.tenants t where t.id = p_tenant and t.vat_number is not null) then raise exception 'vat_number_missing'; end if;
   end if;
   update public.einvoice_links set state = p_state, linked_at = coalesce(linked_at, case when p_state = 'active' then now() end), updated_at = now() where tenant_id = p_tenant;
+  if p_state = 'active' then
+    update public.einvoice_queue q set next_attempt_at = now() where q.unit_id = l.unit_id and q.status in ('queued', 'sealed');
+  end if;
   insert into public.audit_log (tenant_id, actor, action, entity, entity_id, data)
   values (p_tenant, auth.uid(), 'state', 'einvoice', p_tenant::text, jsonb_build_object('from', l.state, 'to', p_state, 'environment', l.environment));
 end $$;
@@ -292,8 +310,12 @@ begin
   -- نفس ترتيب القفل بتاع save_link: الربط الأول وبعدين الطابور
   select * into l from public.einvoice_links x where x.tenant_id = v_tenant for update;
   select * into q from public.einvoice_queue x where x.id = p_id for update;
-  if q.id is null or q.status <> 'queued' or q.lock_token is distinct from p_token or l.unit_id is distinct from q.unit_id or l.state <> 'active' then return false; end if;
-  if (p_doc ->> 'icv')::bigint is distinct from l.last_icv + 1 or p_doc ->> 'pih' is distinct from l.last_hash then return false; end if;
+  if q.id is null or q.status <> 'queued' or q.lock_token is distinct from p_token then return false; end if;
+  if l.unit_id is distinct from q.unit_id or l.state <> 'active'
+     or (p_doc ->> 'icv')::bigint is distinct from l.last_icv + 1 or p_doc ->> 'pih' is distinct from l.last_hash then
+    update public.einvoice_queue set lock_token = null, locked_until = null where id = q.id; -- ترجع للدور على طول
+    return false;
+  end if;
   if p_doc ->> 'hash' is null or p_doc ->> 'hash' !~ '^[A-Za-z0-9+/]{43}=$' then raise exception 'einvoice_bad_hash'; end if;
   update public.einvoice_queue set status = 'sealed', uuid = (p_doc ->> 'uuid')::uuid, icv = l.last_icv + 1, pih = l.last_hash,
     hash = p_doc ->> 'hash', xml = p_doc ->> 'xml', qr = p_doc ->> 'qr', sealed_at = now(), last_error = null where id = q.id;
@@ -328,10 +350,11 @@ end $$;
 -- بعد تصليح السبب: نسخة جديدة برقم وUUID جديدين ونفس تاريخ البيع. القديمة تفضل في السلسلة زي ما هي
 create or replace function public.einvoice_reissue(p_id uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare q public.einvoice_queue; v_new uuid;
+declare q public.einvoice_queue; v_new uuid; v_unit uuid;
 begin
+  select l.unit_id into v_unit from public.einvoice_links l where l.tenant_id = (select x.tenant_id from public.einvoice_queue x where x.id = p_id) for share;
   select * into q from public.einvoice_queue x where x.id = p_id for update;
-  if q.id is null or q.status not in ('rejected', 'blocked') then raise exception 'einvoice_not_rejected'; end if;
+  if q.id is null or q.unit_id is distinct from v_unit or q.status not in ('rejected', 'blocked') then raise exception 'einvoice_not_rejected'; end if;
   update public.einvoice_queue set status = 'replaced' where id = q.id;
   insert into public.einvoice_queue (tenant_id, unit_id, invoice_id, credit_note_id, due_at)
   values (q.tenant_id, q.unit_id, q.invoice_id, q.credit_note_id, q.due_at) returning id into v_new;
@@ -349,19 +372,20 @@ begin
   select * into l from public.einvoice_links x where x.tenant_id = p_tenant;
   if not found or l.linked_at is null then return jsonb_build_object('linked', false); end if;
   select jsonb_build_object('linked', true, 'environment', l.environment, 'paused', l.state = 'paused',
-    'delivered', count(*) filter (where q.status in ('reported', 'warned')),
-    'waiting', count(*) filter (where q.status in ('queued', 'sealed')),
-    'overdue', count(*) filter (where q.status in ('queued', 'sealed') and q.due_at < now()),
-    'problem', count(*) filter (where q.status in ('rejected', 'blocked')),
+    'delivered', count(*) filter (where q.status in ('reported', 'warned') and q.unit_id = l.unit_id),
+    'waiting', count(*) filter (where q.status in ('queued', 'sealed') and q.unit_id = l.unit_id),
+    'overdue', count(*) filter (where q.status in ('queued', 'sealed') and q.unit_id = l.unit_id and q.due_at < now()),
+    -- صف مفتوح على وحدة قديمة ما حدش هيبعته: يبان، ما يختفيش
+    'problem', count(*) filter (where q.status in ('rejected', 'blocked') or (q.status in ('queued', 'sealed') and q.unit_id <> l.unit_id)),
     -- بيع عليه ضريبة من غير فاتورة: ما وصلش الهيئة، فما ينفعش نقول «كله وصل»
     'uninvoiced', (select count(*) from public.orders o where o.tenant_id = p_tenant and o.payment_status = 'paid' and o.vat_rate > 0 and o.total > 0
                    and o.paid_at >= l.linked_at and not exists (select 1 from public.invoices i where i.tenant_id = o.tenant_id and i.order_id = o.id)))
     into r
-  from public.einvoice_queue q where q.unit_id = l.unit_id;
+  from public.einvoice_queue q where q.tenant_id = p_tenant;
   return r;
 end $$;
 
-revoke execute on function app.einvoice_queue_guard(), app.einvoice_enqueue(), app.money_text(numeric), app.einvoice_payload(uuid) from public, anon, authenticated;
+revoke execute on function app.einvoice_queue_guard(), app.einvoice_enqueue(), app.einvoice_guard_vat(), app.money_text(numeric), app.einvoice_payload(uuid) from public, anon, authenticated;
 revoke execute on function public.einvoice_save_link(uuid, jsonb), public.einvoice_save_keys(uuid, uuid, text), public.einvoice_set_state(uuid, text),
   public.einvoice_credentials(uuid), public.einvoice_next(int), public.einvoice_seal(uuid, uuid, jsonb),
   public.einvoice_result(uuid, uuid, text, int, text, int), public.einvoice_reissue(uuid), public.einvoice_status(uuid) from public, anon, authenticated;

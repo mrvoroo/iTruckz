@@ -73,6 +73,14 @@ test("خطأ مش متوقع = إعادة، ورسالته ما تتسجلش ب�
   assert.equal((await runQueue(memory(1).store, {})).retried, 1);
 });
 
+test("تسجيل النتيجة وقع في واحدة: الباقي يكمّل", async () => {
+  const { store, rows } = memory(2);
+  let first = true;
+  const flaky: EInvoiceStore = { ...store, result: async (job, r) => { if (first) { first = false; rows[0].waiting = true; throw new Error("db"); } return store.result(job, r); } };
+  const s = await runQueue(flaky, zatca(async () => ({ outcome: "reported", httpStatus: 200, message: null })));
+  assert.deepEqual([s.lost, s.reported], [1, 1]);
+});
+
 test("كلام المالك: الأخطر أول، و«كله وصل» لما يوصل كله بس", () => {
   const s = { linked: true as const, environment: "production" as const, paused: false, delivered: 5, waiting: 0, overdue: 0, problem: 0, uninvoiced: 0 };
   assert.equal(einvoiceMessage(s).title, "كل فواتيرك وصلت");

@@ -114,6 +114,10 @@ test("نص العميل ما يكسرش المستند ولا يدخّل عنا�
   assert.equal(evil.xml.match(/<cbc:ID>QR<\/cbc:ID>/g)?.length, 1);
 });
 
+test("اسم صنف فاضي ما يوقفش الطابور", () => {
+  assert.match(provider.seal({ ...INVOICE, lines: [{ ...INVOICE.lines[0], name: " \u00a0" }] }, chain, creds, UUID).xml, /<cbc:Name>صنف</);
+});
+
 test("مفتاح مش بتاع الشهادة أو منحنى غلط مرفوض قبل الختم", () => {
   assert.throws(() => signingIdentity(testCredentials().privateKeyPem, creds.certificate), /einvoice_key_mismatch/);
   const p256 = testCredentials("prime256v1");
@@ -156,6 +160,9 @@ test("معنى كل رد", () => {
   for (const [s, b] of [[200, "<html>login</html>"], [200, "{}"], [200, "null"], [400, "bad gateway"], [401, "{}"], [303, ""], [409, "{}"], [429, "{}"], [500, "{}"], [503, ""]] as const) {
     assert.equal(o(s, b).outcome, "retry", `${s} ${b}`);
   }
+  assert.equal(o(409, { reportingStatus: "REPORTED" }).outcome, "reported");
+  assert.equal(o(429, "{}", "99999999999").retryAfterSeconds, 21_600);
+  assert.equal(o(400, { errors: ["a\u0000b"] }).message, "ab");
   assert.equal(o(429, "{}", "300").retryAfterSeconds, 300);
   assert.equal(o(429, "{}", "Wed, 21 Oct 2026 07:28:00 GMT").retryAfterSeconds, undefined);
 });

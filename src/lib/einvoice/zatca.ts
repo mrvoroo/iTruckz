@@ -66,7 +66,7 @@ export function interpret(status: number, text: string, retryAfter: string | nul
   const errors = [...collect(body?.errors), ...collect(nested.errorMessages)];
   const warnings = [...collect(body?.warnings), ...collect(nested.warningMessages)];
   const state = String(body?.reportingStatus ?? body?.status ?? "").toUpperCase().replace(/[\s-]/g, "_");
-  const message = [...errors, ...warnings].join(" | ").slice(0, 2000) || null;
+  const message = [...errors, ...warnings].join(" | ").replace(/\u0000/g, "").slice(0, 2000) || null;
 
   if (status === 200 || status === 202) {
     if (state === "NOT_REPORTED") return { outcome: "rejected", httpStatus: status, message: message ?? state };
@@ -74,8 +74,10 @@ export function interpret(status: number, text: string, retryAfter: string | nul
     if (state !== "REPORTED") return { outcome: "retry", httpStatus: status, message: "einvoice_unexpected_body" };
     return { outcome: status === 202 || warnings.length ? "warned" : "reported", httpStatus: status, message };
   }
+  // إعادة إرسال مستند وصل قبل كده. شكل الرد ده ما اتأكدش (docs/ZATCA.md)، فما نقبلوش غير لو قال REPORTED صراحة
+  if (status === 409 && state === "REPORTED") return { outcome: "reported", httpStatus: status, message };
   // الرفض النهائي لازم يكون رد من الهيئة نفسها بسبب واضح
   if (status === 400 && (errors.length || state === "NOT_REPORTED")) return { outcome: "rejected", httpStatus: status, message: message ?? state };
   const wait = Number(retryAfter);
-  return { outcome: "retry", httpStatus: status, message: message ?? `http_${status}`, ...(Number.isInteger(wait) && wait > 0 ? { retryAfterSeconds: wait } : {}) };
+  return { outcome: "retry", httpStatus: status, message: message ?? `http_${status}`, ...(Number.isInteger(wait) && wait > 0 ? { retryAfterSeconds: Math.min(wait, 21_600) } : {}) };
 }

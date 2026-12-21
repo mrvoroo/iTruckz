@@ -1,6 +1,6 @@
 import { CheckCircle2, CircleAlert, Clock, Link2Off } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
-import { einvoiceMessage, type EInvoiceStatus } from "@/lib/einvoice/status";
+import { einvoiceMessage, type EInvoiceMessage, type EInvoiceStatus } from "@/lib/einvoice/status";
 
 const LOOK = {
   good: { icon: CheckCircle2, box: "bg-good-bg text-good" },
@@ -14,7 +14,10 @@ const LOOK = {
 export async function EInvoiceCard({ tenantId }: { tenantId: string }) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("einvoice_status", { p_tenant: tenantId });
-  const m = einvoiceMessage(error ? null : (data as EInvoiceStatus));
+  return <EInvoiceStatusCard message={einvoiceMessage(error ? null : (data as EInvoiceStatus))} />;
+}
+
+export function EInvoiceStatusCard({ message: m }: { message: EInvoiceMessage }) {
   const { icon: Icon, box } = LOOK[m.tone];
   return (
     <section aria-label="حالة الربط مع هيئة الزكاة" className="flex items-start gap-4 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">

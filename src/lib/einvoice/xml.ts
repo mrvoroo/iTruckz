@@ -72,7 +72,7 @@ export function buildInvoice(p: EInvoicePayload, chain: ChainPosition, uuid: str
     cac("LegalMonetaryTotal", sar("LineExtensionAmount", p.net), sar("TaxExclusiveAmount", p.net), sar("TaxInclusiveAmount", p.total), sar("PayableAmount", p.total)),
     ...p.lines.map((l) => cac("InvoiceLine", cbc("ID", l.id), cbc("InvoicedQuantity", l.qty, ' unitCode="PCE"'), sar("LineExtensionAmount", l.net),
       cac("TaxTotal", sar("TaxAmount", l.vat), sar("RoundingAmount", l.total)), // KSA-11 وKSA-12
-      cac("Item", cbc("Name", l.name), cac("ClassifiedTaxCategory", cbc("ID", "S"), cbc("Percent", "15.00"), VAT_SCHEME)),
+      cac("Item", cbc("Name", clean(l.name) || "صنف"), cac("ClassifiedTaxCategory", cbc("ID", "S"), cbc("Percent", "15.00"), VAT_SCHEME)),
       // السعر لكل كمية البند: فالكمية × السعر = صافي البند من غير كسور (BR-KSA-EN16931-11)
       cac("Price", sar("PriceAmount", l.net), cbc("BaseQuantity", l.qty, ' unitCode="PCE"')))),
   ].join("");

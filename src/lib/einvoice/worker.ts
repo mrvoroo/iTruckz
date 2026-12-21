@@ -43,7 +43,9 @@ export async function runQueue(store: EInvoiceStore, providers: Record<string, E
       const text = e instanceof Error ? e.message : "";
       result = { outcome: "retry", httpStatus: null, message: /^einvoice_[a-z_]+$/.test(text) ? text : "einvoice_internal_error" };
     }
-    if (!(await store.result(job, result))) { summary.lost++; continue; }
+    // لو التسجيل وقع: القفل بيخلص لوحده ونفس المستند يتبعت تاني، والباقي يكمّل
+    const saved = await store.result(job, result).catch(() => false);
+    if (!saved) { summary.lost++; continue; }
     if (result.outcome === "retry") summary.retried++;
     else if (result.outcome === "rejected") summary.rejected++;
     else summary.reported++;

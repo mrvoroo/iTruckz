@@ -102,6 +102,7 @@ select set_config('request.jwt.claims', '{}', false);
 set role service_role;
 select tests.throws($$select public.einvoice_save_link(t, tests.link_json('sandbox') || '{"building_no": "12"}') from e$$, 'رقم مبنى مش 4 أرقام مرفوض (BR-KSA-37)');
 select tests.throws($$select public.einvoice_save_link(t, tests.link_json('sandbox') || '{"postal_code": "123"}') from e$$, 'رمز بريدي مش 5 أرقام مرفوض (BR-KSA-66)');
+select tests.throws($$select public.einvoice_save_link(t, tests.link_json('sandbox') || jsonb_build_object('street', E'\t')) from e$$, 'عنوان فاضي مرفوض');
 select tests.throws($$select public.einvoice_save_link(t, tests.link_json('live')) from e$$, 'بيئة مش معروفة مرفوضة');
 select public.einvoice_save_link(t, tests.link_json('sandbox')) from e;
 select tests.throws_like($$select public.einvoice_set_state(t, 'active') from e$$, 'einvoice_keys_missing', 'من غير مفاتيح ما يتفعّلش');
@@ -114,6 +115,21 @@ select public.einvoice_save_keys(t2, (public.einvoice_credentials(t2) ->> 'unitI
 select tests.throws_like($$select public.einvoice_set_state(t2, 'active') from e$$, 'vat_number_missing', 'عربة من غير رقم ضريبي ما تتفعّلش');
 reset role;
 
+-- الرقم الضريبي مربوط بالشهادة
+select tests.login('00000000-0000-0000-0000-000000000950');
+set role authenticated;
+select tests.throws_like($$update public.tenants set vat_number = null where slug = 'einv'$$, 'vat_number_linked', 'المالك ما يمسحش الرقم والربط شغال');
+select tests.throws_like($$update public.tenants set vat_number = '311111111111113' where slug = 'einv'$$, 'vat_number_linked', 'ولا يغيّره');
+update public.tenants set name = 'عربة الفاتورة' where slug = 'einv';
+reset role;
+-- طلب مجاني: ما فيش ضريبة تتبلّغ
+insert into public.products (id, tenant_id, name, price, cost) select '95100000-0000-0000-0000-000000000001', t, 'مجاني', 0, 0 from e;
+set role authenticated;
+select public.place_order(t, jsonb_build_object('id', tests.eoid(20), 'truck_id', k, 'paid', true, 'payment_method', 'cash', 'items', jsonb_build_array(jsonb_build_object('product_id', '95100000-0000-0000-0000-000000000001', 'qty', 1)))) from e;
+select public.issue_invoice(tests.eoid(20));
+select tests.ok(tests.qn() = 0, 'فاتورة بصفر ما تدخلش الطابور');
+reset role;
+
 -- ---------- 4) الختم بالترتيب ----------
 select tests.login('00000000-0000-0000-0000-000000000950');
 set role authenticated;
@@ -122,11 +138,14 @@ reset role;
 select tests.ok(tests.qn() = 3 and (tests.q(3)).due_at = (select issued_at + interval '24 hours' from public.invoices where order_id = tests.eoid(3)), 'المربوطة: كل فاتورة صف، ومهلتها 24 ساعة');
 set role service_role;
 insert into job select public.einvoice_next();
-select tests.ok(j ->> 'icv' = '1' and j ->> 'pih' like 'NWZlY2Vi%' and j -> 'payload' ->> 'number' = '3', 'أول واحدة: رقم 1 والـ PIH الثابت') from job;
+select tests.ok(j ->> 'icv' = '1' and j ->> 'pih' like 'NWZlY2Vi%' and j -> 'payload' ->> 'number' = '4', 'أول واحدة: رقم 1 والـ PIH الثابت') from job;
 select tests.ok(public.einvoice_next() is null, 'التانية تستنى الأولى تتختم');
 select tests.ok(not public.einvoice_seal((j ->> 'id')::uuid, gen_random_uuid(), tests.fake_doc(j, 'a')), 'ختم بقفل غلط مرفوض') from job;
 select tests.ok(not public.einvoice_seal((j ->> 'id')::uuid, (j ->> 'token')::uuid, tests.fake_doc(j, 'a') || '{"icv": "2"}'), 'رقم مش في الدور مرفوض') from job;
+update job set j = public.einvoice_next();
+select tests.ok(j ->> 'icv' = '1', 'الختم المرفوض بيسيب القفل على طول') from job;
 select tests.ok(not public.einvoice_seal((j ->> 'id')::uuid, (j ->> 'token')::uuid, tests.fake_doc(j, 'a') || '{"pih": "x"}'), 'PIH غلط مرفوض') from job;
+update job set j = public.einvoice_next();
 select tests.throws_like($$select public.einvoice_result((j ->> 'id')::uuid, (j ->> 'token')::uuid, 'reported') from job$$, 'einvoice_not_sealed', 'اللي ما اتختمتش ما تبقاش وصلت');
 select tests.ok(public.einvoice_seal((j ->> 'id')::uuid, (j ->> 'token')::uuid, tests.fake_doc(j, 'a')), 'الختم') from job;
 select tests.ok(not public.einvoice_seal((j ->> 'id')::uuid, (j ->> 'token')::uuid, tests.fake_doc(j, 'b')), 'ما تتختمش مرتين') from job;
@@ -238,6 +257,12 @@ set role service_role;
 select public.einvoice_result((j ->> 'id')::uuid, (j ->> 'token')::uuid, 'retry', 500) from job;
 reset role;
 select tests.ok((tests.q(9)).next_attempt_at between now() + interval '59 minutes' and now() + interval '61 minutes' and (tests.q(9)).status = 'queued', 'أقصى انتظار ساعة، ومن غير يأس');
+
+-- المفتاح اتصلح: ما نستناش الساعة
+set role service_role;
+select public.einvoice_save_keys(t, (public.einvoice_credentials(t) ->> 'unitId')::uuid, 'v1.aa.bb.dd') from e;
+select tests.ok(public.einvoice_next() ->> 'icv' = '1', 'بعد تصليح المفتاح الطابور يكمّل فوراً');
+reset role;
 
 begin;
 delete from public.tenants where slug = 'einv';
