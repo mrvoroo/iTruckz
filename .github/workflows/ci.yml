@@ -30,6 +30,10 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: أسماء ملفات الـ migrations
+        run: |
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          ./scripts/check-migrations.sh origin/main
       - run: ./scripts/test-db.sh
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres

@@ -16,8 +16,8 @@ export type BankAccount = { id: string; label: string; isDefault: boolean };
 type Line = { productId: string; qty: number; sugar: Sugar | null; note: string };
 
 // شاشة الطلب: السيارة فوق، المنتجات في النص، والسلة تحت. الهدف: طلب كامل في أقل من 10 ثواني.
-export function OrderScreen({ slug, truckId, categories, products, banks }: {
-  slug: string; truckId: string; categories: { id: string; name: string }[]; products: MenuProduct[]; banks: BankAccount[];
+export function OrderScreen({ slug, truckId, menuAt, categories, products, banks }: {
+  slug: string; truckId: string; menuAt: string; categories: { id: string; name: string }[]; products: MenuProduct[]; banks: BankAccount[];
 }) {
   const [plate, setPlate] = useState("");
   const [carType, setCarType] = useState("");
@@ -98,7 +98,7 @@ export function OrderScreen({ slug, truckId, categories, products, banks }: {
           payload: {
             id, truckId, plate, carType, carColor, phone, note: "",
             paymentMethod: method, bankAccountId: method === "transfer" ? bankId : null,
-            deviceCreatedAt: new Date().toISOString(), items,
+            deviceCreatedAt: new Date().toISOString(), menuAt, clientTotal: Math.round(total * 100) / 100, items,
           },
         });
       } catch {

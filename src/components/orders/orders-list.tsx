@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Ban, Banknote, LoaderCircle, ReceiptText } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,15 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
   const [reason, setReason] = useState("");
   const [refunded, setRefunded] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // رقم الدفعة ثابت لنفس الاختيار، فلو الرد ضاع وداس تاني ما تتسجلش مرتين
+  const payment = useRef<{ key: string; id: string } | null>(null);
+  const pay = (method: PaymentMethod) => {
+    const bank = method === "transfer" ? bankId : null;
+    const key = `${method}:${bank ?? ""}`;
+    if (payment.current?.key !== key) payment.current = { key, id: crypto.randomUUID() };
+    const { id } = payment.current;
+    run(() => payOrder(slug, o.id, id, method, bank));
+  };
   const [pending, start] = useTransition();
   const next = NEXT[o.status];
   const paid = o.paymentStatus === "paid";
@@ -141,7 +150,7 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
         <div className="grid gap-2 rounded-xl bg-sky-50 p-3">
           <div className="grid grid-cols-3 gap-2">
             {(["cash", "card", "transfer"] as const).map((k) => (
-              <Button key={k} variant="outline" disabled={pending || (k === "transfer" && !bankId)} onClick={() => run(() => payOrder(slug, o.id, k, k === "transfer" ? bankId : null))}>
+              <Button key={k} variant="outline" disabled={pending || (k === "transfer" && !bankId)} onClick={() => pay(k)}>
                 {PAYMENT_LABEL[k]}
               </Button>
             ))}
@@ -170,7 +179,7 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
                 ))}
               </div>
               {refunded === false ? <p className="text-xs text-ink-3">الفلوس هتفضل محسوبة في الدرج وفي سجل العميل.</p> : null}
-              {refunded === true ? <p className="text-xs text-ink-3">الفلوس هتتشال من الدرج ومن سجل العميل.</p> : null}
+              {refunded === true ? <p className="text-xs text-ink-3">الفلوس بترجع بنفس الطريقة اللي اتدفعت بيها، وبتتشال من الدرج ومن سجل العميل.</p> : null}
             </fieldset>
           ) : null}
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء (مثلاً: العميل مشي)" autoFocus maxLength={140} aria-label="سبب الإلغاء" className="bg-card" />

@@ -7,7 +7,7 @@ import { OrdersList, type OrderCard } from "@/components/orders/orders-list";
 import { LiveAlerts } from "@/components/orders/live-alerts";
 import { OfflineBar } from "@/components/orders/offline-bar";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
+import { currentMember, baseFor, isManager, today as businessDay } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "الطلبات" };
@@ -21,7 +21,7 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
   if (!m || m.tenant.slug !== slug) redirect(base || "/");
 
   // طلبات النهارده (بتوقيت الرياض). RLS: الموظف يشوف عربته بس، والمدير كل العربات
-  const today = riyadhToday();
+  const today = businessDay(m);
   const supabase = await supabaseServer();
   const [{ data: rows }, { data: banks }] = await Promise.all([
     supabase

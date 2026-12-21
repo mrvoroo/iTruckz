@@ -9,7 +9,7 @@ import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, riyadhToday, type Membership } from "@/lib/session";
+import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, today as businessDay, type Membership } from "@/lib/session";
 import { LiveAlerts } from "@/components/orders/live-alerts";
 import { money } from "@/components/orders/labels";
 import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
@@ -39,7 +39,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
     supabase.from("trucks").select("id, name").eq("active", true).order("created_at"),
     supabase.from("memberships").select("id", { count: "exact", head: true }).neq("role", "owner").eq("active", true),
     currentDevice(),
-    supabase.from("orders").select("id, status, payment_status, total").eq("business_day", riyadhToday()),
+    supabase.from("orders").select("id, status, payment_status, total").eq("business_day", businessDay(m)),
   ]);
   const todayOrders = today ?? [];
   const stats = {

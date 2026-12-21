@@ -137,3 +137,15 @@ test("الطلب: التحقق قبل الإرسال", async () => {
   assert.ok(!orderSchema.safeParse({ ...base, phone: "05abc" }).success, "الجوال أرقام بس");
   assert.ok(!orderSchema.safeParse({ ...base, items: [{ productId: U1, qty: 0, sugar: null }] }).success, "الكمية 1 على الأقل");
 });
+
+test("الطلب: وقت المنيو وإجمالي الجهاز بيوصلوا للسيرفر، والقديم من غيرهم لسه مقبول", async () => {
+  const { orderSchema } = await import("./validation.ts");
+  const id = "11111111-1111-4111-8111-111111111111";
+  const base = { id, truckId: id, paymentMethod: "cash", bankAccountId: null, items: [{ productId: id, qty: 1, sugar: null, note: "" }] };
+  const at = "2026-12-21T10:00:00.000Z";
+  const r = orderSchema.safeParse({ ...base, menuAt: at, sentAt: at, clientTotal: 10.5 });
+  assert.ok(r.success);
+  assert.deepEqual([r.data.menuAt, r.data.sentAt, r.data.clientTotal], [at, at, 10.5]);
+  assert.ok(orderSchema.safeParse(base).success, "طلب محفوظ على جهاز قبل التحديث");
+  assert.ok(!orderSchema.safeParse({ ...base, clientTotal: -1 }).success);
+});

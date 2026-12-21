@@ -34,7 +34,7 @@ export async function sendQueued(id: string): Promise<SendResult> {
     if (typeof navigator !== "undefined" && !navigator.onLine) return { kind: "queued", reason: "offline" };
     let r: Awaited<ReturnType<typeof placeOrder>>;
     try {
-      r = await withTimeout(placeOrder(o.slug, o.payload), TIMEOUT);
+      r = await withTimeout(placeOrder(o.slug, { ...o.payload, sentAt: new Date().toISOString() }), TIMEOUT);
     } catch {
       await db.outbox.update(id, { tries: o.tries + 1 });
       return { kind: "queued", reason: "offline" };

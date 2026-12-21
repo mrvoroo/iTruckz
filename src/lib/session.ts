@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROOT_DOMAIN, supabaseConfigured } from "@/lib/env";
+import { businessToday } from "@/lib/business-day";
 import { tenantBase, tenantHome } from "@/lib/host";
 
 export type Role = "owner" | "admin" | "runner" | "kitchen";
@@ -11,7 +12,7 @@ export type Membership = {
   role: Role;
   displayName: string;
   truckId: string | null;
-  tenant: { id: string; name: string; slug: string; businessType: string; status: string; trialEndsAt: string; paidUntil: string | null };
+  tenant: { id: string; name: string; slug: string; businessType: string; status: string; trialEndsAt: string; paidUntil: string | null; dayCutoff: string };
 };
 
 export async function requestHost(): Promise<string | null> {
@@ -27,11 +28,11 @@ export async function currentMember(): Promise<{ userId: string; member: Members
   if (!data.user) return null;
   const { data: m } = await supabase
     .from("memberships")
-    .select("id, role, display_name, truck_id, tenants(id, name, slug, business_type, status, trial_ends_at, paid_until)")
+    .select("id, role, display_name, truck_id, tenants(id, name, slug, business_type, status, trial_ends_at, paid_until, day_cutoff)")
     .eq("user_id", data.user.id)
     .eq("active", true)
     .maybeSingle();
-  const t = m?.tenants as unknown as { id: string; name: string; slug: string; business_type: string; status: string; trial_ends_at: string; paid_until: string | null } | null;
+  const t = m?.tenants as unknown as { id: string; name: string; slug: string; business_type: string; status: string; trial_ends_at: string; paid_until: string | null; day_cutoff: string } | null;
   return {
     userId: data.user.id,
     member:
@@ -41,7 +42,7 @@ export async function currentMember(): Promise<{ userId: string; member: Members
             role: m.role as Role,
             displayName: m.display_name,
             truckId: m.truck_id,
-            tenant: { id: t.id, name: t.name, slug: t.slug, businessType: t.business_type, status: t.status, trialEndsAt: t.trial_ends_at, paidUntil: t.paid_until },
+            tenant: { id: t.id, name: t.name, slug: t.slug, businessType: t.business_type, status: t.status, trialEndsAt: t.trial_ends_at, paidUntil: t.paid_until, dayCutoff: t.day_cutoff },
           }
         : null,
   };
@@ -87,7 +88,5 @@ export async function workingTruck(m: Membership): Promise<{ id: string; name: s
   return list.find((t) => device && t.id === device.truckId) ?? list[0] ?? null;
 }
 
-/** يوم الشغل بتوقيت الرياض (نفس business_day في الداتابيز) */
-export function riyadhToday(d: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d);
-}
+/** يوم الشغل دلوقتي (نفس business_day في الداتابيز) */
+export const today = (m: Membership) => businessToday(m.tenant.dayCutoff);

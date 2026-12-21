@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
+import { currentMember, baseFor, isManager, today as businessDay } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { EXPENSE_LABEL, PAYMENT_LABEL, money } from "@/components/orders/labels";
@@ -13,7 +13,7 @@ import { EXPENSE_LABEL, PAYMENT_LABEL, money } from "@/components/orders/labels"
 export const metadata: Metadata = { title: "التقارير" };
 
 type Report = {
-  revenue: number; vat: number; cost: number; expenses: number; orders: number; cancelled: number; unpaid: number;
+  revenue: number; net: number; refunds: number; waste: number; vat: number; cost: number; expenses: number; orders: number; cancelled: number; unpaid: number;
   by_method: Record<string, number>;
   transfers: { label: string; total: number; count: number }[];
   top_products: { name: string; qty: number; revenue: number; profit: number }[];
@@ -61,7 +61,7 @@ async function Reports({ params, searchParams }: { params: Promise<{ slug: strin
   const supabase = await supabaseServer();
   const { data: trucks } = await supabase.from("trucks").select("id, name").eq("active", true).order("created_at");
   const truck = typeof sp.truck === "string" && trucks?.some((t) => t.id === sp.truck) ? sp.truck : null;
-  const [from, to] = range(period, riyadhToday());
+  const [from, to] = range(period, businessDay(me.member));
   const { data, error } = await supabase.rpc("profit_report", { p_tenant: me.member.tenant.id, p_from: from, p_to: to, p_truck: truck });
   const r = data as Report | null;
 
@@ -97,7 +97,7 @@ async function Reports({ params, searchParams }: { params: Promise<{ slug: strin
 }
 
 function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
-  const net = N(r.revenue) - N(r.vat) - N(r.cost) - N(r.expenses);
+  const net = N(r.net);
   const avg = N(r.orders) ? N(r.revenue) / N(r.orders) : 0;
   const hours = r.hours ?? [];
   const minH = hours.length ? Math.min(...hours.map((h) => h.hour)) : 0;
@@ -124,6 +124,7 @@ function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
           <Stat label="الإيراد" value={N(r.revenue)} />
           {N(r.vat) ? <Stat label="الضريبة" value={-N(r.vat)} /> : null}
           <Stat label="تكلفة البضاعة" value={-N(r.cost)} />
+          {N(r.waste) ? <Stat label="هدر (اتجهز واتلغى)" value={-N(r.waste)} /> : null}
           <Stat label="المصاريف" value={-N(r.expenses)} />
         </dl>
       </section>
@@ -191,6 +192,7 @@ function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
       ) : null}
 
       {N(r.cancelled) ? <p className="text-center text-sm text-ink-3">اتلغى <span className="num">{N(r.cancelled)}</span> طلب في الفترة دي (مش محسوبين في عدد الطلبات).</p> : null}
+      {N(r.refunds) ? <p className="text-center text-sm text-ink-3">رجع للعملاء <span className="num">{money(N(r.refunds))}</span> ر.س، ومخصومة من الإيراد.</p> : null}
       {N(r.vat) ? <p className="text-center text-xs text-ink-3">الأسعار شاملة ضريبة 15%، والضريبة اتطرحت من صافي الربح.</p> : null}
     </div>
   );

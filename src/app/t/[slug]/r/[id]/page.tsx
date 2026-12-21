@@ -24,6 +24,7 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
   const tenant = inv?.tenants as unknown as { slug: string } | null;
   if (!inv || tenant?.slug !== slug) notFound();
 
+  const { data: credit } = await db.from("credit_notes").select("number, issued_at").eq("invoice_id", inv.id).maybeSingle();
   const { data: order } = await db.from("orders")
     .select("number, payment_method, payment_status, status, order_items(name, qty, unit_price)")
     .eq("id", inv.order_id).eq("tenant_id", inv.tenant_id).maybeSingle();
@@ -45,7 +46,8 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
       </header>
 
       {order.payment_status === "refunded" ? (
-        <p className="rounded-2xl bg-bad-bg p-3 text-center text-sm font-semibold text-bad">الطلب ده اتلغى والفلوس اترجعت.</p>
+        <p className="rounded-2xl bg-bad-bg p-3 text-center text-sm font-semibold text-bad">الطلب ده اتلغى والفلوس اترجعت.
+          {credit ? <><br />إشعار دائن رقم <span className="num">{credit.number}</span> · {riyadhTime(credit.issued_at)}</> : null}</p>
       ) : null}
 
       <section className="grid gap-4 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
