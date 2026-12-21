@@ -94,11 +94,11 @@ set role authenticated;
 insert into public.categories (tenant_id, name, sort) select tb, 'حلا', 9 from w3;
 insert into public.products (tenant_id, category_id, name, price, cost)
 select tb, (select id from public.categories where name = 'حلا' and tenant_id = (select tb from w3)), 'كوكيز', 6, 2 from w3;
-select tests.ok(tests.cnt($$select * from public.products where name = 'كوكيز'$$) = 1, 'المالك يضيف تصنيف ومنتج');
+select tests.ok(tests.cnt($$select id from public.products where name = 'كوكيز'$$) = 1, 'المالك يضيف تصنيف ومنتج');
 delete from public.categories where name = 'حلا';
 select tests.ok((select category_id from public.products where name = 'كوكيز') is null, 'حذف التصنيف يسيب المنتج من غير تصنيف');
 update public.products set active = false where name = 'كوكيز';
-select tests.ok(tests.cnt($$select * from public.products where name = 'كوكيز' and not active$$) = 1, 'المالك يوقف منتج');
+select tests.ok(tests.cnt($$select id from public.products where name = 'كوكيز' and not active$$) = 1, 'المالك يوقف منتج');
 reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a2'); -- مندوب A

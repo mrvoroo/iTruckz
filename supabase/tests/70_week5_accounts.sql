@@ -17,8 +17,10 @@ grant select, insert on sh to authenticated;
 -- ---------- الوردية ----------
 select tests.login('00000000-0000-0000-0000-0000000000a2'); -- مندوب A (العربة 1)
 set role authenticated;
+select public.close_shift(id, 100) from public.shifts where closed_at is null; -- وردية الملفات اللي قبل
 insert into sh select (public.open_shift(ta, truck_a, 100)).id from w7;
-select tests.ok((select (public.open_shift(ta, truck_a, 999)).id from w7) = (select id from sh), 'فتح الوردية مرتين يرجّع نفس الوردية');
+select tests.ok((select (public.open_shift(ta, truck_a, 100)).id from w7) = (select id from sh), 'فتح الوردية مرتين يرجّع نفس الوردية');
+select tests.throws($$select public.open_shift(ta, truck_a, 999) from w7$$, 'فكّة تانية على وردية مفتوحة مرفوضة');
 select tests.throws($$insert into public.shifts (tenant_id, truck_id, opened_by) select ta, truck_a, auth.uid() from w7$$, 'ما ينفع يفتح وردية من غير الدالة');
 select tests.throws($$update public.shifts set expected_cash = 0 where id = (select id from sh)$$, 'ما ينفع يعدّل الكاش المفروض بإيده');
 
@@ -34,7 +36,7 @@ create temp table tot as
 select (select total from public.orders where id = (select cash1 from w7)) cash, (select total from public.orders where id = (select card1 from w7)) card;
 grant select on tot to authenticated;
 
-select tests.login('00000000-0000-0000-0000-0000000000a2');
+select tests.login('00000000-0000-0000-0000-0000000000a1'); -- المدير بس يشوف الأرقام قبل العدّ
 set role authenticated;
 select tests.ok((public.shift_summary((select id from sh)) ->> 'cash')::numeric = (select cash from tot), 'الكاش في الوردية = طلبات الكاش');
 select tests.ok((public.shift_summary((select id from sh)) ->> 'card')::numeric = (select card from tot), 'الشبكة في الوردية');

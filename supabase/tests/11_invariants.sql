@@ -42,8 +42,21 @@ begin
     select 'I-3', s.id::text from public.shifts s
     where s.closed_at is not null and (p_tenant is null or s.tenant_id = p_tenant)
       and (s.expected_cash is distinct from s.opening_cash + (s.summary ->> 'cash')::numeric - (s.summary ->> 'cash_refunds')::numeric
-             + coalesce((s.summary ->> 'cash_corrections')::numeric, 0)
+             + coalesce((s.summary ->> 'cash_corrections')::numeric, 0) + coalesce((s.summary ->> 'cash_in')::numeric, 0)
+             - coalesce((s.summary ->> 'cash_expenses')::numeric, 0) - coalesce((s.summary ->> 'handovers')::numeric, 0)
            or (s.summary ->> 'difference')::numeric is distinct from s.counted_cash - s.expected_cash);
+
+  -- I-3: كل مصروف طلع من الدرج ليه صف في المصاريف بنفس المبلغ والعربة (إلا لو اتراجع عنه)
+  return query
+    select 'I-3', 'مصروف الدرج ' || m.id from public.cash_movements m left join public.expenses e on e.id = m.expense_id
+    where m.kind = 'expense' and m.reverses is null and (p_tenant is null or m.tenant_id = p_tenant)
+      and ((e.id is null) <> exists (select 1 from public.cash_movements r where r.reverses = m.id) or (e.amount, e.truck_id, e.tenant_id) <> (m.amount, m.truck_id, m.tenant_id));
+
+  -- I-13: مفيش كاش من غير وردية إلا وعليه علامة no_shift
+  return query
+    select 'I-13', p.id::text from public.payments p
+    where p.method = 'cash' and p.shift_id is null and (p_tenant is null or p.tenant_id = p_tenant)
+      and not (p.kind = 'sale' and exists (select 1 from public.audit_log a where a.tenant_id = p.tenant_id and a.entity = 'order' and a.entity_id = p.order_id::text and a.action = 'no_shift'));
 
   -- I-5: التقرير متسق مع نفسه (بحساب المالك)
   for t in select m.tenant_id, min(m.user_id::text) uid from public.memberships m
@@ -93,11 +106,12 @@ begin
     select 'I-8', format('%s رقم %s', o.truck_id, o.number) from public.orders o
     where p_tenant is null or o.tenant_id = p_tenant group by o.truck_id, o.business_day, o.number having count(*) > 1;
 
-  -- I-9: المتسلّم مدفوع، والمرتجع ملغي
+  -- I-9: المتسلّم مدفوع، والمرتجع ملغي أو مرتجع بعد التسليم
   return query
     select 'I-9', o.id::text from public.orders o
     where (p_tenant is null or o.tenant_id = p_tenant)
-      and ((o.status = 'delivered' and o.payment_status <> 'paid') or (o.payment_status::text = 'refunded' and o.status <> 'cancelled'));
+      and ((o.status = 'delivered' and o.payment_status <> 'paid' and o.refunded_at is null) or (o.payment_status::text = 'refunded' and o.status <> 'cancelled' and o.refunded_at is null)
+           or (o.refunded_at is not null and (o.status <> 'delivered' or o.payment_status::text <> 'refunded')));
 
   -- I-11: كل جدول فيه tenant_id، والعلاقات من نفس العميل
   return query
