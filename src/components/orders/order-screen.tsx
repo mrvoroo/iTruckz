@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lookupCustomer, type CustomerInfo } from "@/app/t/[slug]/order-actions";
-import { queueOrder, sendQueued, discardQueued, localCustomer, rememberCustomer } from "@/lib/offline/sync";
+import { StartShiftSheet } from "@/components/accounts/start-shift";
+import { queueOrder, sendQueued, takeBack, localCustomer, rememberCustomer } from "@/lib/offline/sync";
 import type { PaymentMethod, Sugar } from "@/lib/validation";
 import { CAR_TYPES, CAR_COLORS, SUGAR_LABEL, PAYMENT_LABEL, money } from "./labels";
 
@@ -34,6 +35,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   const [orderId, setOrderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ number?: number; total?: number; queued?: boolean } | null>(null);
+  const [needShift, setNeedShift] = useState(false);
   const [pending, start] = useTransition();
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -105,10 +107,11 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
         setError("الجهاز مش قادر يحفظ الطلب. جرّب تاني");
         return;
       }
-      const r = await sendQueued(id);
+      const r = await sendQueued(id, navigator.onLine);
       if (r.kind === "rejected") {
-        await discardQueued(id);
-        setError(r.error);
+        await takeBack(id);
+        if (r.code === "shift_required") setNeedShift(true); // السلة زي ما هي، وبعد فتح الوردية الطلب يتبعت لوحده
+        else setError(r.error);
         return;
       }
       if (r.kind === "queued" && plate.trim()) {
@@ -123,6 +126,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
 
   return (
     <div className="grid gap-4 pb-32">
+      {needShift ? <StartShiftSheet slug={slug} truckId={truckId} onClose={() => setNeedShift(false)} onOpened={() => { setNeedShift(false); submit(); }} /> : null}
       <AnimatePresence>
         {done ? (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
@@ -148,6 +152,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
             <History className="size-5 shrink-0 text-sky-700" />
             <p className="flex-1 text-sm text-ink-2">
               عميل قديم · <b className="num">{known.orders_count}</b> طلب · دفع <b className="num">{money(Number(known.total_paid))}</b> ر.س
+              {known.phone_hint ? <> · جواله ينتهي بـ <b className="num">{known.phone_hint}</b></> : null}
             </p>
             {known.last_items.length ? (
               <Button size="sm" variant="secondary" className="h-9 rounded-lg px-3" onClick={repeatLast}><RotateCcw className="size-4" /> كرّر آخر طلب</Button>

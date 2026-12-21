@@ -10,7 +10,7 @@ import { saveExpense, deleteExpense } from "@/app/t/[slug]/accounts-actions";
 import { EXPENSE_CATEGORIES, normalizeNumber, type ExpenseCategory } from "@/lib/validation";
 import { EXPENSE_LABEL, money } from "@/components/orders/labels";
 
-export type Expense = { id: string; category: string; amount: number; note: string | null; spentOn: string; truckId: string | null };
+export type Expense = { id: string; category: string; amount: number; note: string | null; spentOn: string; truckId: string | null; drawer: boolean };
 
 const ICON: Record<ExpenseCategory, typeof Fuel> = {
   fuel: Fuel, gas: Flame, generator: Zap, location: MapPin, salaries: Users, supplies: Package, maintenance: Wrench, other: CircleEllipsis,
@@ -118,13 +118,14 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><Icon className="size-5" /></span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{EXPENSE_LABEL[e.category] ?? e.category}{trucks.length > 1 ? <span className="ms-2 text-xs font-normal text-ink-3">{truckName(e.truckId)}</span> : null}</p>
+                    {e.drawer ? <p className="text-xs font-semibold text-sky-700">من درج الوردية</p> : null}
                     {e.note ? <p className="truncate text-sm text-ink-3">{e.note}</p> : null}
                   </div>
                   <span className="num shrink-0 font-display text-lg font-bold">{money(e.amount)}</span>
-                  <Button size="icon" variant="ghost" aria-label={`امسح ${EXPENSE_LABEL[e.category] ?? ""}`} disabled={pending}
+                  {!e.drawer ? <Button size="icon" variant="ghost" aria-label={`امسح ${EXPENSE_LABEL[e.category] ?? ""}`} disabled={pending}
                     onClick={() => { if (window.confirm("تمسح المصروف ده؟")) start(async () => { const r = await deleteExpense(slug, e.id); setError(r.error ?? null); }); }}>
                     <Trash2 className="text-bad" />
-                  </Button>
+                  </Button> : null}
                 </li>
               );
             })}

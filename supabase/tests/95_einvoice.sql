@@ -269,5 +269,10 @@ delete from public.tenants where slug = 'einv';
 select tests.ok(tests.qn() = 0, 'مسح العميل كله مسح طابوره ومفاتيحه');
 rollback;
 
+-- نرجّع البنود زي ما كانت، عشان الثوابت في الملفات اللي بعده تفضل سليمة
+alter table public.order_items disable trigger user;
+update public.order_items set qty = qty - 1 where order_id = tests.eoid(6);
+alter table public.order_items enable trigger user;
+
 \o
 \echo ALL EINVOICE TESTS PASSED

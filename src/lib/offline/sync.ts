@@ -1,12 +1,12 @@
 "use client";
 
-import { placeOrder, customersSnapshot, type CustomerInfo } from "@/app/t/[slug]/order-actions";
+import { placeOrder, reportRejected, customersSnapshot, type CustomerInfo } from "@/app/t/[slug]/order-actions";
 import { offlineDb, normalizePlate, type OutboxOrder } from "./db";
 
 export type SendResult =
   | { kind: "sent"; number?: number; total?: number }
   | { kind: "queued"; reason: "offline" | "auth" | "server" }
-  | { kind: "rejected"; error: string };
+  | { kind: "rejected"; error: string; code?: "shift_required" };
 
 const TIMEOUT = 15_000;
 const inflight = new Set<string>();
@@ -18,13 +18,22 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** يحفظ الطلب على الجهاز الأول (عشان ما يضيعش لو النت قطع في النص) */
-export async function queueOrder(o: Omit<OutboxOrder, "state" | "tries">) {
-  await offlineDb().outbox.put({ ...o, state: "pending", tries: 0 });
+const seqKey = (slug: string) => `seq:${slug}`;
+const deviceKey = (slug: string) => `device:${slug}`;
+
+/** يحفظ الطلب على الجهاز الأول (عشان ما يضيعش لو النت قطع في النص)، ومعاه رقمه المتسلسل على الجهاز */
+export async function queueOrder(o: Omit<OutboxOrder, "state" | "tries" | "seq">) {
+  const db = offlineDb();
+  await db.transaction("rw", db.outbox, db.meta, async () => {
+    const device = (await db.meta.get(deviceKey(o.slug)))?.value ?? crypto.randomUUID();
+    const seq = Number((await db.meta.get(seqKey(o.slug)))?.value ?? 0) + 1;
+    await db.meta.bulkPut([{ key: deviceKey(o.slug), value: device }, { key: seqKey(o.slug), value: seq }]);
+    await db.outbox.put({ ...o, seq, payload: { ...o.payload, deviceId: device, deviceSeq: seq }, state: "pending", tries: 0 });
+  });
 }
 
-/** يرفع طلب واحد من الجهاز. لو اترفع يتمسح، لو اترفض يتعلّم «ما اترفعش»، ولو مفيش نت يفضل مستني */
-export async function sendQueued(id: string): Promise<SendResult> {
+/** interactive: الموظف لسه قدام الطلب وفيه نت، فلو اترفض يصلّحه. غير كده البيع حصل خلاص: يتقبل كـ offline. يرفع طلب واحد من الجهاز. لو اترفع يتمسح، لو اترفض يتعلّم «ما اترفعش»، ولو مفيش نت يفضل مستني */
+export async function sendQueued(id: string, interactive = false): Promise<SendResult> {
   const db = offlineDb();
   const o = await db.outbox.get(id);
   if (!o) return { kind: "sent" };
@@ -34,7 +43,7 @@ export async function sendQueued(id: string): Promise<SendResult> {
     if (typeof navigator !== "undefined" && !navigator.onLine) return { kind: "queued", reason: "offline" };
     let r: Awaited<ReturnType<typeof placeOrder>>;
     try {
-      r = await withTimeout(placeOrder(o.slug, { ...o.payload, sentAt: new Date().toISOString() }), TIMEOUT);
+      r = await withTimeout(placeOrder(o.slug, { ...o.payload, offline: !interactive || o.tries > 0, sentAt: new Date().toISOString() }), TIMEOUT);
     } catch {
       await db.outbox.update(id, { tries: o.tries + 1 });
       return { kind: "queued", reason: "offline" };
@@ -48,7 +57,7 @@ export async function sendQueued(id: string): Promise<SendResult> {
       return { kind: "queued", reason: r.error?.includes("دخول") ? "auth" : "server" };
     }
     await db.outbox.update(id, { state: "failed", error: r.error ?? "اترفض", tries: o.tries + 1 });
-    return { kind: "rejected", error: r.error ?? "اترفض" };
+    return { kind: "rejected", error: r.error ?? "اترفض", code: r.code };
   } finally {
     inflight.delete(id);
   }
@@ -71,8 +80,27 @@ export function syncOutbox(slug: string): Promise<number> {
   return running;
 }
 
-export async function discardQueued(id: string) {
-  await offlineDb().outbox.delete(id);
+/** اللي السيرفر رفضه يوصل للمدير بمحتواه، وبعدها بس يتشال من الجهاز. المندوب ما يقدرش يمسحه */
+export async function reportFailed(slug: string) {
+  const db = offlineDb();
+  for (const o of await db.outbox.where("slug").equals(slug).filter((x) => x.state === "failed").toArray()) {
+    const r = await reportRejected(slug, { ...o.payload, label: o.label, count: o.count, clientTotal: o.total }, o.error ?? "اترفض").catch(() => null);
+    if (r?.ok) await db.outbox.delete(o.id);
+  }
+}
+
+/** الطلب اترفض والموظف لسه قدامه: يتشال ورقمه يرجع (لو هو آخر رقم) عشان ما يبانش كأنه طلب ناقص */
+export async function takeBack(id: string) {
+  const db = offlineDb();
+  await db.transaction("rw", db.outbox, db.meta, async () => {
+    const o = await db.outbox.get(id);
+    if (!o) return;
+    const last = await db.meta.get(seqKey(o.slug));
+    // فيه طلب بعده من شاشة تانية: يفضل على الجهاز ويوصل للمدير
+    if (o.seq !== undefined && Number(last?.value) !== o.seq) return;
+    if (last && o.seq !== undefined) await db.meta.put({ key: last.key, value: o.seq - 1 });
+    await db.outbox.delete(id);
+  });
 }
 
 // ---------- العملاء على الجهاز ----------
@@ -82,7 +110,7 @@ const SNAP_EVERY = 10 * 60_000;
 export async function refreshCustomers(slug: string, force = false) {
   const db = offlineDb();
   const key = `customers:${slug}`;
-  const last = (await db.meta.get(key))?.value ?? 0;
+  const last = Number((await db.meta.get(key))?.value ?? 0);
   if (!force && Date.now() - last < SNAP_EVERY) return;
   const list = await customersSnapshot(slug).catch(() => null);
   if (!list) return;
@@ -112,7 +140,8 @@ export async function rememberCustomer(slug: string, plate: string, patch: {
     id: old?.id ?? "", plate: p,
     car_type: patch.carType || old?.car_type || null,
     car_color: patch.carColor || old?.car_color || null,
-    phone: patch.phone || old?.phone || null,
+    phone: null, // الجوال ما يتخزنش على الجهاز، آخر 3 أرقام بس
+    phone_hint: patch.phone.slice(-3) || old?.phone_hint || null,
     orders_count: (old?.orders_count ?? 0) + 1,
     total_paid: Number(old?.total_paid ?? 0) + (patch.paid ? patch.total : 0),
     last_order_at: new Date().toISOString(),

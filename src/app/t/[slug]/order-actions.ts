@@ -3,9 +3,10 @@
 import { refresh } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, isManager } from "@/lib/session";
-import { orderSchema, bankAccountSchema, PAYMENT_METHODS, type PaymentMethod, firstError } from "@/lib/validation";
+import { orderSchema, rejectedSchema, bankAccountSchema, PAYMENT_METHODS, type PaymentMethod, firstError } from "@/lib/validation";
 
-export type ActionResult = { ok?: boolean; error?: string };
+/** code = shift_required: الشاشة تفتح «ابدأ الوردية» وتكمّل نفس الخطوة */
+export type ActionResult = { ok?: boolean; error?: string; code?: "shift_required" };
 
 async function member(slug: string) {
   const me = await currentMember();
@@ -35,11 +36,14 @@ const ORDER_ERRORS: Record<string, string> = {
   reason_required: "اكتب سبب التغيير.",
   refund_choice_required: "حدّد أول: رجّعت الفلوس للعميل أو لا؟",
   invalid_phone: "رقم الجوال غير صحيح.",
+  shift_required: "ابدأ الوردية أول عشان الكاش ينحسب.",
+  not_delivered: "الطلب ما تسلّم بعد. استخدم «إلغاء».",
 };
 const orderError = (msg: string) => Object.entries(ORDER_ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
+const fail = (msg: string): ActionResult => ({ error: orderError(msg), code: msg.includes("shift_required") ? "shift_required" : undefined });
 
 /** طلب جديد. الـ id من الجهاز، فلو اتبعت مرتين ما يتكررش. */
-export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: boolean; error?: string; retry?: boolean; number?: number; total?: number }> {
+export async function placeOrder(slug: string, input: unknown): Promise<ActionResult & { retry?: boolean; number?: number; total?: number }> {
   const m = await member(slug);
   // retry: الطلب يفضل محفوظ على الجهاز ويترفع بعد ما يسجّل دخوله
   if (!m) return { error: "سجّل دخولك تاني عشان الطلب يترفع", retry: true };
@@ -64,20 +68,23 @@ export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: b
       sent_at: o.sentAt ?? "",
       menu_at: o.menuAt ?? "",
       client_total: o.clientTotal ?? "",
+      offline: o.offline ?? false,
+      device_id: o.deviceId ?? "",
+      device_seq: o.deviceSeq ?? "",
       items: o.items.map((i) => ({ product_id: i.productId, qty: i.qty, sugar: i.sugar ?? "", note: i.note ?? "" })),
     },
   });
   if (error) {
     // غلط معروف (منتج اتشال، اشتراك متوقف…) يتعرض للموظف. أي غلط تاني غالباً مؤقت فنحاول تاني
     const known = Object.keys(ORDER_ERRORS).some((k) => error.message.includes(k));
-    return known ? { error: orderError(error.message) } : { error: "السيرفر مش بيرد. هنحاول تاني", retry: true };
+    return known ? fail(error.message) : { error: "السيرفر مش بيرد. هنحاول تاني", retry: true };
   }
   const row = data as { number: number; total: number } | null;
   return { ok: true, number: row?.number, total: Number(row?.total ?? 0) };
 }
 
 export type CustomerInfo = {
-  id: string; plate: string; car_type: string | null; car_color: string | null; phone: string | null;
+  id: string; plate: string; car_type: string | null; car_color: string | null; phone: string | null; phone_hint?: string | null;
   orders_count: number; total_paid: number; last_order_at: string | null;
   last_items: { product_id: string; name: string; qty: number; sugar: string | null; note: string | null }[];
 };
@@ -123,7 +130,7 @@ export async function payOrder(slug: string, id: string, paymentId: string, meth
     p_order: id,
     p_parts: [{ id: paymentId, method, bank_account_id: method === "transfer" ? bankAccountId : null }],
   });
-  if (error) return { error: orderError(error.message) };
+  if (error) return fail(error.message);
   refresh();
   return { ok: true };
 }
@@ -139,9 +146,41 @@ export async function cancelOrder(slug: string, id: string, reason: string, refu
   if (!r) return { error: "اكتب سبب الإلغاء" };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("cancel_order", { p_order: id, p_reason: r, p_refund: refunded });
-  if (error) return { error: orderError(error.message) };
+  if (error) return fail(error.message);
   refresh();
   return { ok: true };
+}
+
+/** مرتجع بعد التسليم (المدير): المبلغ كله بنفس طرق الدفع، والطلب يفضل متسلّم */
+export async function refundOrder(slug: string, id: string, reason: string): Promise<ActionResult> {
+  const m = await member(slug);
+  if (!m || !isManager(m.role)) return { error: "المدير بس يرجّع الفلوس" };
+  const r = reason.trim().slice(0, 140);
+  if (!r) return { error: "اكتب سبب المرتجع" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("refund_order", { p_order: id, p_reason: r });
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** طلب اترفض رفعه من الجهاز: بيتحفظ عند المدير بمحتواه، وبعدها بس يتشال من الجهاز */
+export async function reportRejected(slug: string, input: unknown, reason: string): Promise<{ ok?: boolean }> {
+  const m = await member(slug);
+  const p = rejectedSchema.safeParse(input);
+  if (!m || !p.success) return {};
+  const o = p.data;
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("report_rejected", {
+    p_tenant: m.tenant.id,
+    p_reason: reason.slice(0, 200),
+    p_order: {
+      id: o.id, truck_id: o.truckId, label: o.label, count: o.count, client_total: o.clientTotal, payment_method: o.paymentMethod,
+      plate: o.plate, car_type: o.carType, car_color: o.carColor, phone: o.phone, device_created_at: o.deviceCreatedAt,
+      device_id: o.deviceId, device_seq: o.deviceSeq, items: o.items?.map((i) => ({ product_id: i.productId, qty: i.qty })),
+    },
+  });
+  return error ? {} : { ok: true };
 }
 
 // ---------- الحسابات البنكية (المالك والأدمن) ----------

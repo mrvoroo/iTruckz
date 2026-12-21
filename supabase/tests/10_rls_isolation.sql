@@ -88,8 +88,8 @@ select '22222222-2222-2222-2222-222222222222'::uuid, tb, 'لاتيه', 15, 5, fa
 select tests.login('00000000-0000-0000-0000-00000000000b');
 set role authenticated;
 select tests.ok(tests.cnt('select * from public.tenants') = 1, 'مالك B يشوف عميله بس');
-select tests.ok(tests.cnt('select * from public.products') > 1, 'مالك B يشوف منتجاته (القالب + لاتيه)');
-select tests.ok(tests.cnt($$select * from public.products where tenant_id <> (select tb from ids)$$) = 0, 'مالك B يشوف منتجاته بس');
+select tests.ok(tests.cnt('select id from public.products') > 1, 'مالك B يشوف منتجاته (القالب + لاتيه)');
+select tests.ok(tests.cnt($$select id from public.products where tenant_id <> (select tb from ids)$$) = 0, 'مالك B يشوف منتجاته بس');
 select tests.ok(tests.cnt($$select * from public.memberships where tenant_id = (select ta from ids)$$) = 0, 'مالك B ما يشوف موظفين A');
 select tests.throws($$insert into public.products (tenant_id, name, price) select ta, 'اختراق', 1 from ids$$, 'مالك B ما يقدر يضيف منتج عند A');
 update public.products set price = 0 where id = '11111111-1111-1111-1111-111111111111';
@@ -116,8 +116,8 @@ select tests.ok((select number from public.orders where id = 'aaaaaaaa-0000-0000
 select public.place_order((select ta from ids), jsonb_build_object(
   'id', 'aaaaaaaa-0000-0000-0000-000000000001', 'truck_id', (select truck_a from ids),
   'items', jsonb_build_array(jsonb_build_object('product_id', '11111111-1111-1111-1111-111111111111', 'qty', 5))));
-select tests.ok(tests.cnt($$select * from public.orders where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 1, 'الرفع المكرر ما كرر الطلب');
-select tests.ok(tests.cnt($$select * from public.order_items where order_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 1, 'الرفع المكرر ما كرر الأصناف');
+select tests.ok(tests.cnt($$select id from public.orders where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 1, 'الرفع المكرر ما كرر الطلب');
+select tests.ok(tests.cnt($$select id from public.order_items where order_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 1, 'الرفع المكرر ما كرر الأصناف');
 select tests.ok((select orders_count from public.customers where plate = 'أبج123') = 1, 'العميل انحفظ باللوحة (بدون مسافات) وعداده 1');
 select tests.throws($$select public.place_order((select ta from ids), jsonb_build_object('id', gen_random_uuid(), 'truck_id', (select truck_a2 from ids), 'items', jsonb_build_array(jsonb_build_object('product_id', '11111111-1111-1111-1111-111111111111'))))$$, 'المندوب ما يقدر يطلب على عربة ثانية');
 select tests.throws($$select public.place_order((select ta from ids), jsonb_build_object('id', gen_random_uuid(), 'truck_id', (select truck_a from ids), 'items', jsonb_build_array(jsonb_build_object('product_id', '22222222-2222-2222-2222-222222222222'))))$$, 'ما ينفع منتج عميل ثاني في الطلب');
@@ -128,12 +128,12 @@ reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a4'); -- مندوب العربة 2
 set role authenticated;
-select tests.ok(tests.cnt('select * from public.orders') = 0, 'مندوب العربة 2 ما يشوف طلبات العربة 1');
+select tests.ok(tests.cnt('select id from public.orders') = 0, 'مندوب العربة 2 ما يشوف طلبات العربة 1');
 reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a3'); -- المطبخ
 set role authenticated;
-select tests.ok(tests.cnt('select * from public.orders') = 1, 'المطبخ يشوف طلبات عربته');
+select tests.ok(tests.cnt('select id from public.orders') = 1, 'المطبخ يشوف طلبات عربته');
 select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'preparing');
 select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'ready');
 select tests.ok((select ready_at is not null from public.orders where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'المطبخ جهّز الطلب ووقت الجاهزية انحفظ');
@@ -143,6 +143,7 @@ reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a2'); -- المندوب يقبض ويسلّم
 set role authenticated;
+select public.open_shift(ta, truck_a, 0) from ids; -- الكاش محتاج وردية (المرحلة 2)
 select tests.throws($$select public.pay_order('aaaaaaaa-0000-0000-0000-000000000001', '[{}]')$$, 'الدفع لازم معه طريقة');
 select public.pay_order('aaaaaaaa-0000-0000-0000-000000000001', '[{"method": "cash"}]');
 select tests.ok((select total_paid from public.customers where plate = 'أبج123') = 6, 'المدفوع انضاف لسجل العميل');
@@ -155,7 +156,7 @@ reset role;
 -- ---------- الأدمن والموظفين ----------
 select tests.login('00000000-0000-0000-0000-0000000000a1');
 set role authenticated;
-select tests.ok(tests.cnt('select * from public.orders') = 1, 'الأدمن يشوف طلبات كل العربات');
+select tests.ok(tests.cnt('select id from public.orders') = 1, 'الأدمن يشوف طلبات كل العربات');
 select tests.ok(tests.cnt($$select * from public.audit_log where entity = 'order'$$) >= 1, 'تغيير الدفع انسجل في سجل العمليات');
 select tests.throws($$insert into public.memberships (tenant_id, user_id, display_name, role) select ta, '00000000-0000-0000-0000-0000000000a4'::uuid, 'x', 'owner' from ids$$, 'الأدمن ما يسوي مالك');
 update public.memberships set role = 'admin' where role = 'owner';

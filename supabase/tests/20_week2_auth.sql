@@ -29,7 +29,7 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c1
 select tests.login('00000000-0000-0000-0000-0000000000c1');
 set role authenticated;
 select public.create_tenant('عربة C', 'other-c', 'other', 'أبو سالم');
-select tests.ok(tests.cnt('select * from public.products') = 0, 'نشاط «غيره» يبدأ بمنيو فاضي');
+select tests.ok(tests.cnt('select id from public.products') = 0, 'نشاط «غيره» يبدأ بمنيو فاضي');
 reset role;
 
 -- المالك يعدّل سعر منتج من القالب

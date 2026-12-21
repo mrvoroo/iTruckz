@@ -54,7 +54,7 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
             </header>
 
             {refunded ? (
-              <Notice tone="bad" icon={Undo2}>انلغى هذا الطلب ورجعت الفلوس.
+              <Notice tone="bad" icon={Undo2}>{order.status === "cancelled" ? "انلغى هذا الطلب ورجعت الفلوس." : "رجعت الفلوس للعميل."}
                 {credit ? <><br />إشعار دائن رقم <span className="num">{credit.number}</span> · {riyadhTime(credit.issued_at)}</> : null}</Notice>
             ) : null}
 

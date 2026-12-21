@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { TruckHeader } from "@/components/truck/truck-header";
+import { OfflineBar } from "@/components/orders/offline-bar";
 import { OrdersNav } from "@/components/orders/orders-nav";
 import { ShiftPanel, type ShiftNumbers, type ClosedShift } from "@/components/accounts/shift-panel";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, workingTruck } from "@/lib/session";
+import { currentMember, baseFor, isManager, workingTruck } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "الوردية" };
@@ -21,29 +22,49 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
 
   const truck = await workingTruck(m);
   const supabase = await supabaseServer();
-  const [{ data: open }, { data: closed }] = truck
+  const cols = "id, opened_at, closed_at, opened_by, closed_by, opening_gap, note";
+  const [{ data: open }, { data: closed }, { data: people }] = truck
     ? await Promise.all([
-        supabase.from("shifts").select("id, opened_at, opening_cash").eq("truck_id", truck.id).is("closed_at", null).maybeSingle(),
-        supabase.from("shifts").select("id, opened_at, closed_at, summary").eq("truck_id", truck.id).not("closed_at", "is", null)
-          .order("closed_at", { ascending: false }).limit(5),
+        supabase.from("shifts").select(cols).eq("truck_id", truck.id).is("closed_at", null).maybeSingle(),
+        supabase.from("shifts").select(cols).eq("truck_id", truck.id).not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(5),
+        supabase.from("memberships").select("id, user_id, display_name, role, active"),
       ])
-    : [{ data: null }, { data: [] }];
-  // الكاش اللي اترفع بعد التقفيل بيتحسب من الدفتر دلوقتي، مش من ملخص الوردية المحفوظ
-  const summaries = await Promise.all((closed ?? []).map((s) => supabase.rpc("shift_summary", { p_shift: s.id })));
-  const { data: numbers } = open ? await supabase.rpc("shift_summary", { p_shift: open.id }) : { data: null };
+    : [{ data: null }, { data: [] }, { data: [] }];
+  // من الدالة مش من الملخص المحفوظ: المندوب ما يوصله الكاش المفروض قبل العدّ، واللي اترفع بعد التقفيل بيبان
+  const [summaries, { data: numbers }, { data: moves }] = await Promise.all([
+    Promise.all((closed ?? []).map((s) => supabase.rpc("shift_summary", { p_shift: s.id }))),
+    open ? supabase.rpc("shift_summary", { p_shift: open.id }) : Promise.resolve({ data: null }),
+    open ? supabase.from("cash_movements").select("id, kind, amount, category, note, by, received_by, at, reverses").eq("shift_id", open.id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
+  const name = (id: string | null) => people?.find((p) => p.user_id === id)?.display_name ?? "—";
+  const undone = new Set((moves ?? []).map((x) => x.reverses).filter(Boolean));
+  // المالك ما له رمز، فيسجل الاستلام من جواله
+  const receivers = (people ?? []).filter((p) => p.role === "admin" && p.active).map((p) => ({ id: p.id, name: p.display_name }));
 
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-4 p-5">
         <OrdersNav base={base} active="shift" role={m.role} truckName={truck?.name} />
+        <OfflineBar slug={slug} />
         {!truck ? (
           <p className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">إنت مش مربوط بعربة. كلّم صاحب العربة.</p>
         ) : (
           <ShiftPanel
             slug={slug}
-            open={open ? { id: open.id, openedAt: open.opened_at, numbers: numbers as ShiftNumbers } : null}
-            closed={(closed ?? []).map((s, i) => ({ id: s.id, openedAt: s.opened_at, closedAt: s.closed_at!, summary: (summaries[i].data ?? s.summary) as ClosedShift["summary"] }))}
+            manager={isManager(m.role)}
+            receivers={receivers}
+            open={open && numbers ? {
+              id: open.id, openedAt: open.opened_at, openedBy: name(open.opened_by), gap: Number(open.opening_gap ?? 0), numbers: numbers as ShiftNumbers,
+              movements: (moves ?? []).map((x) => ({
+                id: x.id, kind: x.kind, amount: Number(x.amount), category: x.category, note: x.note, by: name(x.by), receivedBy: x.received_by ? name(x.received_by) : null,
+                at: x.at, voided: undone.has(x.id), reversal: x.reverses !== null,
+              })),
+            } : null}
+            closed={(closed ?? []).map((s, i) => ({
+              id: s.id, openedAt: s.opened_at, closedAt: s.closed_at!, openedBy: name(s.opened_by), closedBy: name(s.closed_by), gap: Number(s.opening_gap ?? 0), note: s.note,
+              summary: summaries[i].data as ClosedShift["summary"],
+            }))}
           />
         )}
       </main>

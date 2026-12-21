@@ -45,9 +45,15 @@ create or replace function tests.oid(n int) returns uuid language sql immutable 
 create or replace function tests.pid(n int) returns uuid language sql immutable as $$ select ('91000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 create or replace function tests.part(n int, m text, a numeric) returns jsonb language sql stable as $$
   select jsonb_build_object('id', tests.pid(n), 'method', m, 'amount', a, 'bank_account_id', case when m = 'transfer' then (select bank from l) end) $$;
-create or replace function tests.paid_sum(o uuid) returns numeric language sql as $$ select coalesce(sum(amount), 0) from public.payments where order_id = o $$;
-create or replace function tests.shift_now() returns jsonb language sql as $$
-  select public.shift_summary(id) from public.shifts where closed_at is null and truck_id = (select k from l) $$;
+create or replace function tests.paid_sum(o uuid) returns numeric language sql security definer as $$ select coalesce(sum(amount), 0) from public.payments where order_id = o $$;
+-- من غير RLS: المندوب ما يشوفش الأرقام دي قبل العدّ (المرحلة 2)
+create or replace function tests.shift_now() returns jsonb language sql security definer as $$
+  select app.shift_numbers(s, now()) from public.shifts s where closed_at is null and truck_id = (select k from l) $$;
+create or replace function tests.car_phone(c uuid) returns text language sql security definer as $$ select car_type || phone from public.customers where id = c $$;
+create or replace function tests.shift_nums(p uuid) returns jsonb language sql security definer as $$ select app.shift_numbers(s, now()) from public.shifts s where id = p $$;
+create or replace function tests.order_cost(p uuid) returns numeric language sql security definer as $$ select cost_total from public.orders where id = p $$;
+create or replace function tests.pays(q text) returns bigint language plpgsql security definer as $$
+declare n bigint; begin execute 'select count(*) from public.payments where ' || q into n; return n; end $$;
 grant execute on all functions in schema tests to authenticated, service_role;
 
 -- ---------- 2) الدفتر ما بيتعدّلش ----------
@@ -55,7 +61,7 @@ select tests.login('00000000-0000-0000-0000-000000000902'); -- مندوب
 set role authenticated;
 select public.open_shift(t, k, 100) from l;
 select tests.sell(tests.oid(1), 3, '{"paid": true, "payment_method": "cash", "plate": "LDG 1"}');
-select tests.ok(tests.paid_sum(tests.oid(1)) = 30 and tests.cnt($$select * from public.payments where order_id = tests.oid(1) and kind = 'sale' and method = 'cash'$$) = 1,
+select tests.ok(tests.paid_sum(tests.oid(1)) = 30 and tests.pays($$order_id = tests.oid(1) and kind = 'sale' and method = 'cash'$$) = 1,
   'البيع المدفوع = سطر واحد في الدفتر');
 select tests.throws_like($$insert into public.payments (tenant_id, truck_id, order_id, kind, method, amount, at) select t, k, tests.oid(1), 'refund', 'cash', -5, now() from l$$, 'permission denied', 'المندوب ما يكتبش في الدفتر');
 select tests.throws_like($$update public.payments set amount = 1$$, 'permission denied', 'المندوب ما يعدّلش الدفتر');
@@ -110,7 +116,7 @@ select tests.throws_like($$select public.change_payment_method(tests.oid(1), 'ca
 select tests.throws_like($$select public.cancel_order(tests.oid(1), 'x', true)$$, 'runner_cannot_cancel_paid', 'المندوب ما يلغيش المدفوع');
 select tests.throws_like($$select app.write_sale((select o from public.orders o limit 1), '[]', now(), null)$$, 'permission denied', 'الدوال الداخلية مقفولة');
 select public.update_customer((select id from cust), 'كامري', 'أبيض', '0555555555');
-select tests.ok((select car_type || phone from public.customers where id = (select id from cust)) = 'كامري0555555555', 'المندوب يعدّل بيانات السيارة');
+select tests.ok(tests.car_phone((select id from cust)) = 'كامري0555555555', 'المندوب يعدّل بيانات السيارة');
 select tests.throws_like($$select public.update_customer((select id from cust), null, null, 'abc')$$, 'invalid_phone', 'جوال غلط مرفوض');
 select tests.ok((select total_paid from public.customers where id = (select id from cust)) = 30, 'المدفوع ما اتأثرش');
 reset role;
@@ -146,7 +152,7 @@ select tests.throws_like($$select public.pay_order(tests.oid(2), jsonb_build_arr
 select tests.ok(tests.paid_sum(tests.oid(2)) = 0, 'المرفوض ما سابش أثر في الدفتر');
 select public.pay_order(tests.oid(2), jsonb_build_array(tests.part(1, 'cash', 10), tests.part(2, 'card', 20)));
 select public.pay_order(tests.oid(2), jsonb_build_array(tests.part(1, 'cash', 10), tests.part(2, 'card', 20))); -- دوستين ورا بعض
-select tests.ok(tests.cnt($$select * from public.payments where order_id = tests.oid(2)$$) = 2, 'دوستين على «ادفع» = دفعة واحدة');
+select tests.ok(tests.pays($$order_id = tests.oid(2)$$) = 2, 'دوستين على «ادفع» = دفعة واحدة');
 select tests.ok((select payment_method from public.orders where id = tests.oid(2)) = 'card', 'المقسوم: الطريقة المعروضة = الجزء الأكبر');
 select tests.throws_like($$select public.pay_order(tests.oid(2), jsonb_build_array(tests.part(3, 'cash', 30)))$$, 'already_paid', 'جهاز تاني بيدفع نفس الطلب مرفوض');
 select tests.throws_like($$select public.pay_order(tests.oid(2), jsonb_build_array(tests.part(1, 'card', 10), tests.part(2, 'cash', 20)))$$, 'already_paid', 'نفس الرقم بطريقة تانية ما بيعدّيش كأنه اتسجل');
@@ -190,7 +196,7 @@ select tests.throws_like($$select public.cancel_order(tests.oid(2), ' ', true)$$
 select public.cancel_order(tests.oid(2), 'اتأخر', true);
 select tests.ok((select array_agg(method || ':' || amount order by amount) from public.payments where order_id = tests.oid(2) and kind = 'refund') = array['card:-20.00', 'cash:-10.00'], 'المقسوم رجع كل جزء بطريقته');
 select tests.throws_like($$select public.cancel_order(tests.oid(2), 'تاني', true)$$, 'order_closed', 'ما يترجعش مرتين');
-select tests.ok(tests.cnt($$select * from public.payments where order_id = tests.oid(2) and kind = 'refund'$$) = 2, 'مرتجع واحد بس');
+select tests.ok(tests.pays($$order_id = tests.oid(2) and kind = 'refund'$$) = 2, 'مرتجع واحد بس');
 select tests.throws_like($$select public.change_payment_method(tests.oid(2), 'cash', null, 'x')$$, 'not_paid', 'المرتجع ما تتغيرش طريقته');
 reset role;
 select tests.ok((select count(*) from tests.check_invariants((select t from l))) = 0, 'الثوابت سليمة بعد الدفع والتصحيح والإلغاء');
@@ -235,7 +241,7 @@ select tests.sell2(tests.oid(10), jsonb_build_object('device_created_at', now() 
 select tests.ok((public.shift_summary((select a from sh2)) ->> 'late_cash')::numeric = 10, 'F-2: كاش قبل التقفيل اترفع بعده = late_cash');
 select tests.ok((public.shift_summary((select a from sh2)) ->> 'expected_cash')::numeric = 0, 'الوردية المقفولة ما اتغيرتش');
 select tests.ok((public.shift_summary((select a from sh2)) ->> 'corrected_difference')::numeric = -10, 'الفرق المصحح = الفرق − late_cash');
-select tests.ok((public.shift_summary((select b from sh2)) ->> 'expected_cash')::numeric = 0, 'F-2: الوردية الجديدة صفر');
+select tests.ok((tests.shift_nums((select b from sh2)) ->> 'expected_cash')::numeric = 0, 'F-2: الوردية الجديدة صفر');
 select tests.ok((select paid_at from public.orders where id = tests.oid(10)) < now() - interval '170 minutes', 'وقت الدفع = وقت الجهاز');
 -- ساعة الجهاز لقدّام
 select tests.sell2(tests.oid(11), jsonb_build_object('device_created_at', now() + interval '3 hours'));
@@ -243,7 +249,7 @@ select tests.ok((select paid_at between now() - interval '1 minute' and now() fr
 -- ساعة الجهاز متأخرة 3 ساعات بس الطلب اتعمل دلوقتي: sent_at بيصحّح الفرق
 select tests.sell2(tests.oid(12), jsonb_build_object('device_created_at', now() - interval '3 hours', 'sent_at', now() - interval '3 hours' + interval '1 second'));
 select tests.ok((select paid_at > now() - interval '1 minute' from public.orders where id = tests.oid(12)), 'ساعة الجهاز الغلط بتتصحّح من وقت الإرسال');
-select tests.ok((public.shift_summary((select b from sh2)) ->> 'cash')::numeric = 20, 'الاتنين في الوردية المفتوحة');
+select tests.ok((tests.shift_nums((select b from sh2)) ->> 'cash')::numeric = 20, 'الاتنين في الوردية المفتوحة');
 -- أقدم من 24 ساعة
 select tests.sell2(tests.oid(13), jsonb_build_object('device_created_at', now() - interval '30 hours'));
 reset role;
@@ -255,7 +261,7 @@ select tests.ok(not exists (select 1 from public.audit_log where entity_id = tes
 select tests.login('00000000-0000-0000-0000-000000000904');
 set role authenticated;
 select tests.sell2(tests.oid(14), jsonb_build_object('device_created_at', now() - interval '115 minutes'));
-select tests.ok((public.shift_summary((select b from sh2)) ->> 'cash')::numeric = 40, 'كاش بين ورديتين ما بيختفيش: على الوردية المفتوحة');
+select tests.ok((tests.shift_nums((select b from sh2)) ->> 'cash')::numeric = 40, 'كاش بين ورديتين ما بيختفيش: على الوردية المفتوحة');
 reset role;
 select tests.ok(exists (select 1 from public.audit_log where entity_id = tests.oid(14)::text and action = 'outside_shift'), 'وبيتسجل للمالك');
 select tests.ok(exists (select 1 from public.audit_log where entity_id = tests.oid(10)::text and action = 'late_cash'), 'كاش على وردية مقفولة بيتسجل للمالك');
@@ -282,7 +288,7 @@ update public.product_prices set valid_from = now() - interval '1 hour' where pr
 select tests.login('00000000-0000-0000-0000-000000000902');
 set role authenticated;
 select tests.ok((select total from tests.sell(tests.oid(20), 1, jsonb_build_object('menu_at', now() - interval '3 hours', 'client_total', 10, 'paid', true, 'payment_method', 'cash'))) = 10, 'T-8: السعر اللي كان ساري وقت المنيو');
-select tests.ok((select cost_total from public.orders where id = tests.oid(20)) = 4, 'والتكلفة معاه');
+select tests.ok(tests.order_cost(tests.oid(20)) = 4, 'والتكلفة معاه');
 select tests.ok((select total from tests.sell(tests.oid(21), 1, jsonb_build_object('menu_at', now(), 'client_total', 10))) = 15, 'سعر الجهاز نفسه ما بيتصدّقش');
 select tests.ok((select total from tests.sell(tests.oid(22), 1, jsonb_build_object('menu_at', now() - interval '30 hours', 'client_total', 10))) = 15, 'منيو أقدم من 24 ساعة ← السعر الحالي');
 select tests.ok((select total from tests.sell(tests.oid(23), 1, jsonb_build_object('menu_at', now() + interval '1 day'))) = 15, 'منيو من المستقبل ← السعر الحالي');

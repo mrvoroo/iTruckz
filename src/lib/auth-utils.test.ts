@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { staffPassword, isValidPin, staffEmail, newDeviceToken, hashDeviceToken } from "./pin.ts";
 import { toSlug, suggestSlug, slugAlternatives, SLUG_RE } from "./slug.ts";
-import { signupSchema, addStaffSchema, otpSchema } from "./validation.ts";
+import { signupSchema, addStaffSchema, otpSchema, orderSchema, cashMovementSchema } from "./validation.ts";
 import { cookieDomain, tenantBase, tenantHome, internalPath } from "./host.ts";
 
 const PEPPER = "x".repeat(32);
@@ -139,7 +139,6 @@ test("الطلب: التحقق قبل الإرسال", async () => {
 });
 
 test("الطلب: وقت المنيو وإجمالي الجهاز بيوصلوا للسيرفر، والقديم من غيرهم لسه مقبول", async () => {
-  const { orderSchema } = await import("./validation.ts");
   const id = "11111111-1111-4111-8111-111111111111";
   const base = { id, truckId: id, paymentMethod: "cash", bankAccountId: null, items: [{ productId: id, qty: 1, sugar: null, note: "" }] };
   const at = "2026-12-21T10:00:00.000Z";
@@ -148,4 +147,24 @@ test("الطلب: وقت المنيو وإجمالي الجهاز بيوصلوا
   assert.deepEqual([r.data.menuAt, r.data.sentAt, r.data.clientTotal], [at, at, 10.5]);
   assert.ok(orderSchema.safeParse(base).success, "طلب محفوظ على جهاز قبل التحديث");
   assert.ok(!orderSchema.safeParse({ ...base, clientTotal: -1 }).success);
+});
+
+test("الطلب بيشيل رقم الجهاز المتسلسل وعلامة بدون نت", () => {
+  const base = { id: crypto.randomUUID(), truckId: crypto.randomUUID(), items: [{ productId: crypto.randomUUID(), qty: 1, sugar: null }], paymentMethod: "cash", bankAccountId: null };
+  const dev = crypto.randomUUID();
+  const r = orderSchema.safeParse({ ...base, offline: true, deviceId: dev, deviceSeq: 7 });
+  assert.ok(r.success, JSON.stringify(r.error?.issues));
+  assert.deepEqual([r.data.offline, r.data.deviceId, r.data.deviceSeq], [true, dev, 7]);
+  assert.ok(!orderSchema.safeParse({ ...base, deviceSeq: 0 }).success);
+  assert.ok(!orderSchema.safeParse({ ...base, deviceSeq: 1.5 }).success);
+});
+
+test("حركة الدرج: المصروف لازم له نوع، والمبلغ أكبر من صفر", () => {
+  const shiftId = crypto.randomUUID();
+  assert.ok(cashMovementSchema.safeParse({ shiftId, kind: "expense", amount: "20", category: "gas", note: "غاز" }).success);
+  assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "expense", amount: "20", category: null }).success);
+  assert.ok(cashMovementSchema.safeParse({ shiftId, kind: "in", amount: "20", category: null }).success);
+  assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "in", amount: "0", category: null }).success);
+  assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "in", amount: "-5", category: null }).success);
+  assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "handover", amount: "5", category: null }).success, "التسليم له طريق برمز");
 });

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, Ban, CircleDollarSign, Clock, Landmark, Lock, Receipt, Truck, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager } from "@/lib/session";
@@ -17,7 +17,7 @@ const PLAN_LABEL: Record<string, string> = { basic: "أساسي", pro: "احتر
 const ROLE: Record<string, string> = { owner: "مالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 
 /** جملة بسيطة لكل عملية */
-function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; text: string; tone?: "bad" | "warn" } {
+function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, string>): { icon: LucideIcon; text: string; tone?: "bad" | "warn" } {
   const d = e.data ?? {};
   const row = (d.new ?? d) as Row;
   const old = (d.old ?? {}) as Row;
@@ -34,6 +34,8 @@ function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; t
         const method = PAYMENT_LABEL[String(((d.to ?? {}) as Row).method) as keyof typeof PAYMENT_LABEL] ?? "";
         return { icon: CircleDollarSign, tone: "warn", text: `غيّر دفع طلب${no} من ${from} لـ ${method} · «${String(d.reason ?? "")}»` };
       }
+      if (e.action === "refund") return { icon: Ban, tone: "bad", text: `رجّع فلوس طلب${no} بعد التسليم · ${money(Number(d.amount ?? 0))} ر.س · «${String(d.reason ?? "")}»` };
+      if (e.action === "no_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س من غير وردية مفتوحة` };
       if (e.action === "late_upload") return { icon: Clock, tone: "warn", text: `طلب${no} اترفع بعد أكتر من يوم، فاتحسب على وقت الرفع` };
       if (e.action === "late_cash") return { icon: Clock, tone: "warn", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س اترفع بعد ما ورديته اتقفلت · وقته ${riyadhTime(String(d.at))}` };
       if (e.action === "outside_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س وقته بره أي وردية (${riyadhTime(String(d.at))})، فاتحسب على المفتوحة` };
@@ -49,11 +51,26 @@ function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; t
       return { icon: CircleDollarSign, tone: "warn", text: `رجّع طلب${no} لـ «ما اتدفعش»` };
     }
     case "shift": {
-      if (e.action === "open") return { icon: Unlock, text: `فتح الوردية · فكّة ${money(Number(d.opening_cash ?? 0))} ر.س` };
+      if (e.action === "open") {
+        const gap = Number(d.opening_gap ?? 0);
+        return { icon: Unlock, tone: gap ? "warn" : undefined, text: `فتح الوردية · فكّة ${money(Number(d.opening_cash ?? 0))} ر.س${gap ? ` · ${gap < 0 ? "ناقص" : "زايد"} ${money(Math.abs(gap))} عن اللي انترك` : ""}` };
+      }
       const diff = Number(d.difference ?? 0);
       return { icon: Lock, tone: diff < 0 ? "bad" : diff > 0 ? "warn" : undefined,
         text: `قفّل الوردية · ${diff === 0 ? "مظبوط" : diff < 0 ? `عجز ${money(-diff)} ر.س` : `زيادة ${money(diff)} ر.س`}` };
     }
+    case "cash": {
+      const amount = `${money(Math.abs(Number(d.amount ?? 0)))} ر.س`;
+      const note = d.note ? ` · «${d.note}»` : "";
+      if (e.action === "void") return { icon: HandCoins, tone: "warn", text: `تراجع عن حركة درج · ${amount}${note}` };
+      if (e.action === "handover") return { icon: HandCoins, text: `سلّم كاش ${amount} لـ ${names.get(String(d.received_by)) ?? "المدير"}${d.after_close ? " بعد التقفيل" : ""}${note}` };
+      if (e.action === "in") return { icon: HandCoins, text: `ضاف فكّة للدرج · ${amount}${note}` };
+      return { icon: Receipt, text: `مصروف من الدرج · ${EXPENSE_LABEL[String(d.category)] ?? ""} ${amount}${note}` };
+    }
+    case "rejected":
+      return { icon: Ban, tone: "warn", text: `راجع طلب ما انقبل${d.note ? ` · «${d.note}»` : ""}` };
+    case "rules":
+      return { icon: SlidersHorizontal, tone: "warn", text: "غيّر قواعد التنبيهات" };
     case "expenses": {
       const label = `${EXPENSE_LABEL[String(row.category)] ?? "مصروف"} ${money(Number(row.amount ?? 0))} ر.س`;
       return { icon: Receipt, tone: e.action === "delete" ? "warn" : undefined, text: e.action === "insert" ? `ضاف مصروف · ${label}` : e.action === "delete" ? `مسح مصروف · ${label}` : `عدّل مصروف · ${label}` };
@@ -113,7 +130,7 @@ async function Activity({ params }: { params: Promise<{ slug: string }> }) {
       {entries.length === 0 ? <p className="rounded-2xl bg-sky-50 p-4 text-center text-ink-2">لسه مفيش عمليات.</p> : null}
       <ol className="grid gap-2">
         {entries.map((e) => {
-          const x = describe(e, orderNo);
+          const x = describe(e, orderNo, names);
           return (
             <li key={e.id} className="flex items-start gap-3 rounded-2xl border border-line bg-card p-3.5">
               <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${x.tone === "bad" ? "bg-bad-bg text-bad" : x.tone === "warn" ? "bg-amber-100 text-amber-900" : "bg-sky-50 text-sky-700"}`}>
