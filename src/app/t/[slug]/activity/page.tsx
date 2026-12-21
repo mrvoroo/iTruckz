@@ -35,6 +35,8 @@ function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; t
         return { icon: CircleDollarSign, tone: "warn", text: `غيّر دفع طلب${no} من ${from} لـ ${method} · «${String(d.reason ?? "")}»` };
       }
       if (e.action === "late_upload") return { icon: Clock, tone: "warn", text: `طلب${no} اترفع بعد أكتر من يوم، فاتحسب على وقت الرفع` };
+      if (e.action === "late_cash") return { icon: Clock, tone: "warn", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س اترفع بعد ما ورديته اتقفلت · وقته ${riyadhTime(String(d.at))}` };
+      if (e.action === "outside_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س وقته بره أي وردية (${riyadhTime(String(d.at))})، فاتحسب على المفتوحة` };
       if (e.action === "old_price") {
         const items = ((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}» ${money(Number(x.used))} بدل ${money(Number(x.current))}`).join("، ");
         return { icon: Clock, tone: "warn", text: `طلب${no} اتباع بسعر قديم (الجهاز ما كانش متحدّث) · ${items}` };

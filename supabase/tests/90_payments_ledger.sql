@@ -108,7 +108,7 @@ select tests.throws_like($$update public.orders set status = 'ready' where id = 
 select tests.throws_like($$update public.customers set total_paid = 9999, orders_count = 77$$, 'permission denied', 'T-4: سجل العميل مرفوض');
 select tests.throws_like($$select public.change_payment_method(tests.oid(1), 'card', null, 'غلطة')$$, 'forbidden', 'المندوب ما يغيّرش طريقة دفع مدفوعة');
 select tests.throws_like($$select public.cancel_order(tests.oid(1), 'x', true)$$, 'runner_cannot_cancel_paid', 'المندوب ما يلغيش المدفوع');
-select tests.throws_like($$select app.write_sale((select o from public.orders o limit 1), '[]', now())$$, 'permission denied', 'الدوال الداخلية مقفولة');
+select tests.throws_like($$select app.write_sale((select o from public.orders o limit 1), '[]', now(), null)$$, 'permission denied', 'الدوال الداخلية مقفولة');
 select public.update_customer((select id from cust), 'كامري', 'أبيض', '0555555555');
 select tests.ok((select car_type || phone from public.customers where id = (select id from cust)) = 'كامري0555555555', 'المندوب يعدّل بيانات السيارة');
 select tests.throws_like($$select public.update_customer((select id from cust), null, null, 'abc')$$, 'invalid_phone', 'جوال غلط مرفوض');
@@ -250,6 +250,30 @@ reset role;
 select tests.ok((select paid_at > now() - interval '1 minute' from public.orders where id = tests.oid(13))
   and exists (select 1 from public.audit_log where entity_id = tests.oid(13)::text and action = 'late_upload'), 'أقدم من يوم ← وقت الرفع وسطر late_upload');
 select tests.ok(not exists (select 1 from public.audit_log where entity_id = tests.oid(10)::text and action = 'late_upload'), 'جوه 24 ساعة: مفيش late_upload');
+
+-- تأخير الساعة عشان الكاش يقع بين ورديتين: بيدخل الوردية المفتوحة ويتسجل
+select tests.login('00000000-0000-0000-0000-000000000904');
+set role authenticated;
+select tests.sell2(tests.oid(14), jsonb_build_object('device_created_at', now() - interval '115 minutes'));
+select tests.ok((public.shift_summary((select b from sh2)) ->> 'cash')::numeric = 40, 'كاش بين ورديتين ما بيختفيش: على الوردية المفتوحة');
+reset role;
+select tests.ok(exists (select 1 from public.audit_log where entity_id = tests.oid(14)::text and action = 'outside_shift'), 'وبيتسجل للمالك');
+select tests.ok(exists (select 1 from public.audit_log where entity_id = tests.oid(10)::text and action = 'late_cash'), 'كاش على وردية مقفولة بيتسجل للمالك');
+select tests.ok(not exists (select 1 from public.audit_log where entity_id = tests.oid(12)::text and action in ('late_cash', 'outside_shift')), 'البيع العادي من غير تنبيه');
+
+-- أرقام مش أرقام، وطلب بصفر
+select tests.throws($$update public.products set price = 'NaN' where id = (select p from l)$$, 'سعر NaN مرفوض');
+create temp table free as select gen_random_uuid() id;
+grant select on free to authenticated;
+insert into public.products (id, tenant_id, name, price, cost) select f.id, t, 'ضيافة', 0, 1 from l, free f;
+select tests.login('00000000-0000-0000-0000-000000000902');
+set role authenticated;
+select tests.ok((select client_total is null from tests.sell(tests.oid(15), 1, '{"client_total": "NaN"}')), 'إجمالي جهاز NaN ما بيتحفظش');
+select public.place_order(t, jsonb_build_object('id', tests.oid(16), 'truck_id', k, 'items', jsonb_build_array(jsonb_build_object('product_id', f.id)))) from l, free f;
+select public.pay_order(tests.oid(16), jsonb_build_array(tests.part(16, 'cash', 0)));
+select public.pay_order(tests.oid(16), jsonb_build_array(tests.part(16, 'cash', 0)));
+select tests.ok((select payment_status = 'paid' from public.orders where id = tests.oid(16)) and tests.paid_sum(tests.oid(16)) = 0, 'طلب بصفر: دوستين من غير خطأ ومن غير سطر');
+reset role;
 
 -- السعر اتغير والجهاز معاه منيو قديم
 update public.products set price = 15, cost = 6 where id = (select p from l);

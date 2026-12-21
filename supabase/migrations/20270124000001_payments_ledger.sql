@@ -16,6 +16,8 @@ alter table public.orders
 create index orders_paid_at_idx on public.orders (tenant_id, paid_at) where paid_at is not null;
 create index orders_cancelled_at_idx on public.orders (tenant_id, cancelled_at) where cancelled_at is not null;
 
+-- NaN >= 0 صح في Postgres، وسطر واحد منه بيبوّظ الدفتر للأبد
+alter table public.products add constraint products_money_is_number check (price <> 'NaN' and cost <> 'NaN');
 alter table public.shifts add constraint shifts_tenant_id_uq unique (tenant_id, id);
 alter table public.invoices add constraint invoices_tenant_id_uq unique (tenant_id, id);
 alter table public.invoice_counters add column last_credit_note bigint not null default 0;
@@ -28,7 +30,7 @@ create table public.payments (
   shift_id uuid,
   kind app.payment_kind not null,
   method app.payment_method not null check (method <> 'later'),
-  amount numeric(12, 2) not null check (amount <> 0), -- السالب = فلوس خارجة
+  amount numeric(12, 2) not null check (amount <> 0 and amount <> 'NaN'), -- السالب = فلوس خارجة
   bank_account_id uuid,
   at timestamptz not null,                            -- وقت الحركة الحقيقي
   recorded_at timestamptz not null default clock_timestamp(),
@@ -124,6 +126,16 @@ cross join lateral (
 ) m
 where o.total > 0;
 
+-- فواتير اترجعت فلوسها زمان من غير إشعار دائن
+insert into public.credit_notes (tenant_id, number, invoice_id, total, vat, issued_at, qr_tlv)
+select i.tenant_id, row_number() over (partition by i.tenant_id order by x.at, i.number), i.id, i.total, coalesce(i.vat, 0), x.at,
+       case when i.vat_number is not null then app.zatca_tlv(i.seller_name, i.vat_number, x.at, i.total, i.vat) end
+from public.invoices i join public.orders o on o.tenant_id = i.tenant_id and o.id = i.order_id
+cross join lateral (select coalesce(o.cancelled_at, o.paid_at) at) x
+where o.payment_status::text = 'refunded';
+update public.invoice_counters c set last_credit_note = x.n
+from (select tenant_id, max(number) n from public.credit_notes group by 1) x where x.tenant_id = c.tenant_id;
+
 -- ---------- 3) يوم العربة ----------
 -- اليوم بيبدأ الساعة day_cutoff بتوقيت الرياض: بيع 2 الفجر بيتحسب على اليوم اللي قبله
 create or replace function app.business_day(t uuid, ts timestamptz) returns date
@@ -179,12 +191,12 @@ begin
   return (select jsonb_agg(x order by (x ->> 'amount')::numeric desc) from jsonb_array_elements(v_out) x);
 end $$;
 
-create or replace function app.write_sale(o public.orders, p_parts jsonb, p_at timestamptz) returns void
+create or replace function app.write_sale(o public.orders, p_parts jsonb, p_at timestamptz, p_shift uuid) returns void
 language sql volatile security definer set search_path = '' as $$
   insert into public.payments (id, tenant_id, truck_id, order_id, shift_id, kind, method, amount, bank_account_id, at, by)
-  select coalesce((x ->> 'id')::uuid, gen_random_uuid()), o.tenant_id, o.truck_id, o.id, s.id, 'sale', (x ->> 'method')::app.payment_method,
+  select coalesce((x ->> 'id')::uuid, gen_random_uuid()), o.tenant_id, o.truck_id, o.id, p_shift, 'sale', (x ->> 'method')::app.payment_method,
          (x ->> 'amount')::numeric, (x ->> 'bank_account_id')::uuid, p_at, auth.uid()
-  from (select app.shift_at(o.tenant_id, o.truck_id, p_at) id) s, jsonb_array_elements(p_parts) x
+  from jsonb_array_elements(p_parts) x
   where (x ->> 'amount')::numeric > 0
 $$;
 
@@ -206,7 +218,7 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 
 revoke execute on function app.payments_immutable(), app.log_product_price(), app.shift_at(uuid, uuid, timestamptz), app.clean_parts(uuid, numeric, jsonb),
-  app.write_sale(public.orders, jsonb, timestamptz), app.order_balance(uuid), app.vat_of(uuid, numeric), app.log_order(uuid, uuid, text, jsonb)
+  app.write_sale(public.orders, jsonb, timestamptz, uuid), app.order_balance(uuid), app.vat_of(uuid, numeric), app.log_order(uuid, uuid, text, jsonb)
   from public, anon, authenticated;
 
 -- ---------- 5) قفل الجداول ----------
@@ -271,6 +283,7 @@ begin
   if not found or not app.can_run_shift(o.tenant_id, o.truck_id) then raise exception 'forbidden' using errcode = '42501'; end if;
   if o.payment_status <> 'unpaid' then
     -- نفس الدفعة اتبعتت تاني (دوستين، أو الرد ضاع): نرجّع نفس النتيجة
+    if o.payment_status = 'paid' and o.total = 0 then return o; end if; -- مفيش سطر نقارن بيه
     if o.payment_status = 'paid' and jsonb_typeof(p_parts) = 'array' and jsonb_array_length(p_parts) > 0 and not exists (
       select 1 from jsonb_array_elements(p_parts) x
       where not exists (select 1 from public.payments p where p.order_id = o.id and p.kind = 'sale' and p.id::text = lower(x ->> 'id') and p.method::text = x ->> 'method'
@@ -282,7 +295,7 @@ begin
   if o.status = 'cancelled' then raise exception 'order_closed'; end if;
 
   v_parts := app.clean_parts(o.tenant_id, o.total, p_parts);
-  perform app.write_sale(o, v_parts, now());
+  perform app.write_sale(o, v_parts, now(), app.shift_at(o.tenant_id, o.truck_id, now()));
   select * into v_vat from app.vat_of(o.tenant_id, o.total);
   update public.orders set payment_status = 'paid', paid_at = now(), payment_method = (v_parts -> 0 ->> 'method')::app.payment_method,
     bank_account_id = (v_parts -> 0 ->> 'bank_account_id')::uuid, vat_rate = v_vat.rate, vat_amount = v_vat.amount
@@ -401,6 +414,8 @@ declare
   v_real timestamptz;
   v_at timestamptz;
   v_parts jsonb;
+  v_shift uuid;
+  v_flag text;
   v_vat record;
   v_day date;
   v_num int;
@@ -418,6 +433,8 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
   if not app.can_see_truck(p_tenant, v_truck) then raise exception 'forbidden_truck' using errcode = '42501'; end if;
+
+  if v_client = 'NaN' or v_client < 0 then v_client := null; end if;
 
   -- نفس الطلب انرفع قبل؟ نرجّعه بدون ما نكرره
   select * into v_existing from public.orders o where o.id = v_id;
@@ -461,6 +478,18 @@ begin
   end if;
   select * into v_vat from app.vat_of(p_tenant, v_total);
 
+  -- الوردية قبل العميل (نفس ترتيب القفل في pay_order وcancel_order، وإلا deadlock مع التقفيل)
+  if v_parts is not null then
+    v_shift := app.shift_at(p_tenant, v_truck, v_at);
+    if v_shift is null and v_at < now() then
+      -- وقت الجهاز وقع بين ورديتين: على الوردية المفتوحة، عشان الكاش ما يختفيش بتأخير ساعة الجهاز
+      v_shift := app.shift_at(p_tenant, v_truck, now());
+      if v_shift is not null then v_flag := 'outside_shift'; end if;
+    elsif exists (select 1 from public.shifts s where s.id = v_shift and s.closed_at is not null) then
+      v_flag := 'late_cash';
+    end if;
+  end if;
+
   -- العميل باللوحة (أو الجوال لو ما فيه لوحة)
   if v_plate is not null then
     insert into public.customers (tenant_id, plate, car_type, car_color, phone)
@@ -497,7 +526,7 @@ begin
          (x ->> 'sugar')::app.sugar_level, x ->> 'note'
   from jsonb_array_elements(v_items) x;
 
-  if v_parts is not null then perform app.write_sale(v_order, v_parts, v_at); end if;
+  if v_parts is not null then perform app.write_sale(v_order, v_parts, v_at, v_shift); end if;
 
   if v_customer is not null then
     update public.customers c set orders_count = c.orders_count + 1, last_order_at = greatest(c.last_order_at, v_at),
@@ -507,6 +536,10 @@ begin
 
   if v_real < now() - interval '24 hours' then
     perform app.log_order(p_tenant, v_id, 'late_upload', jsonb_build_object('device_at', v_device, 'counted_at', v_at, 'total', v_total, 'paid', v_parts is not null));
+  end if;
+  if v_flag is not null and exists (select 1 from jsonb_array_elements(v_parts) x where x ->> 'method' = 'cash') then
+    perform app.log_order(p_tenant, v_id, v_flag, jsonb_build_object('at', v_at, 'shift_id', v_shift,
+      'cash', (select sum((x ->> 'amount')::numeric) from jsonb_array_elements(v_parts) x where x ->> 'method' = 'cash')));
   end if;
   if v_old <> '[]' then perform app.log_order(p_tenant, v_id, 'old_price', jsonb_build_object('menu_at', v_menu, 'items', v_old)); end if;
   if v_client <> v_total then
