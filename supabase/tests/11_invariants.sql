@@ -56,6 +56,9 @@ begin
     if (r ->> 'revenue')::numeric <> (select coalesce(sum((x ->> 'revenue')::numeric), 0) from jsonb_array_elements(r -> 'days') x) then
       rule := 'I-5'; detail := 'الإيراد لا يساوي مجموع الأيام ' || t.tenant_id; return next;
     end if;
+    if (r ->> 'net')::numeric <> (r ->> 'revenue')::numeric - (r ->> 'vat')::numeric - (r ->> 'cost')::numeric - (r ->> 'waste')::numeric - (r ->> 'expenses')::numeric then
+      rule := 'I-5'; detail := 'الصافي غلط ' || t.tenant_id; return next;
+    end if;
   end loop;
   perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 
