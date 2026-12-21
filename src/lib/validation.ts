@@ -95,3 +95,27 @@ export const bankAccountSchema = z.object({
   label: z.string().trim().min(1, "اكتب اسم البنك").max(40),
   account: z.string().trim().min(4, "اكتب رقم الحساب أو الآيبان").max(40),
 });
+
+// ---------- الحسابات (الأسبوع 5) ----------
+export const EXPENSE_CATEGORIES = ["fuel", "gas", "generator", "location", "salaries", "supplies", "maintenance", "other"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+const amount = (msg: string, min = 0) =>
+  z.coerce.number({ message: msg }).min(min, msg).max(1_000_000, msg).transform((n) => Math.round(n * 100) / 100);
+
+export const expenseSchema = z.object({
+  category: z.enum(EXPENSE_CATEGORIES, { message: "اختار البند" }),
+  amount: amount("المبلغ لازم يكون رقم أكبر من صفر", 0.01),
+  truckId: z.guid().nullable(),
+  spentOn: z.iso.date({ message: "التاريخ غلط" }),
+  note: optText(100),
+});
+
+export const cashSchema = amount("المبلغ لازم يكون رقم");
+
+/** الرقم الضريبي في السعودية: 15 رقم يبدأ وينتهي بـ 3 */
+export const VAT_RE = /^3\d{13}3$/;
+export const settingsSchema = z.object({
+  name: z.string().trim().min(2, "اسم العربة حرفين على الأقل").max(80),
+  vatNumber: z.string().trim().refine((v) => v === "" || VAT_RE.test(v), "الرقم الضريبي 15 رقم يبدأ وينتهي بـ 3").transform((v) => v || null),
+});

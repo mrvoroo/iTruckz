@@ -2,11 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Banknote, LoaderCircle } from "lucide-react";
+import { Ban, Banknote, LoaderCircle, ReceiptText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { advanceOrder, cancelOrder, payOrder } from "@/app/t/[slug]/order-actions";
+import { issueInvoice } from "@/app/t/[slug]/accounts-actions";
+import { InvoicePanel } from "@/components/accounts/invoice-panel";
 import type { PaymentMethod } from "@/lib/validation";
 import { PAYMENT_LABEL, STATUS_LABEL, SUGAR_LABEL, money } from "./labels";
 import type { BankAccount } from "./order-screen";
@@ -28,7 +30,7 @@ const TONE: Record<string, string> = {
 };
 
 // قائمة الطلبات: كل طلب عليه الخطوة الجاية بزرار وحد، والدفع قبل التسليم
-export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; orders: OrderCard[]; banks: BankAccount[]; canUnpay: boolean }) {
+export function OrdersList({ slug, base, orders, banks, canUnpay }: { slug: string; base: string; orders: OrderCard[]; banks: BankAccount[]; canUnpay: boolean }) {
   const [tab, setTab] = useState<"active" | "done">("active");
 
   const active = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
@@ -50,7 +52,7 @@ export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; or
         <AnimatePresence initial={false}>
           {list.map((o) => (
             <motion.li key={o.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
-              <Order slug={slug} o={o} banks={banks} canUnpay={canUnpay} />
+              <Order slug={slug} base={base} o={o} banks={banks} canUnpay={canUnpay} />
             </motion.li>
           ))}
         </AnimatePresence>
@@ -59,8 +61,9 @@ export function OrdersList({ slug, orders, banks, canUnpay }: { slug: string; or
   );
 }
 
-function Order({ slug, o, banks, canUnpay }: { slug: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
-  const [panel, setPanel] = useState<"pay" | "cancel" | null>(null);
+function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
+  const [panel, setPanel] = useState<"pay" | "cancel" | "invoice" | null>(null);
+  const [invoice, setInvoice] = useState<{ url: string; number: number } | null>(null);
   const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
   const [reason, setReason] = useState("");
   const [refunded, setRefunded] = useState<boolean | null>(null);
@@ -117,6 +120,22 @@ function Order({ slug, o, banks, canUnpay }: { slug: string; o: OrderCard; banks
         </div>
       ) : null}
       {next?.to === "delivered" && !paid ? <p className="-mt-1 text-xs text-ink-3">لازم يتدفع الأول قبل التسليم.</p> : null}
+      {paid ? (
+        <Button variant="ghost" size="sm" className="justify-self-start text-sky-700" disabled={pending}
+          onClick={() => {
+            if (panel === "invoice") { setPanel(null); return; }
+            start(async () => {
+              setError(null);
+              const r = await issueInvoice(slug, o.id);
+              if (r.error || !r.id) { setError(r.error ?? "ما قدرناش نطلّع الفاتورة"); return; }
+              setInvoice({ url: `${window.location.origin}${base}/r/${r.id}`, number: r.number ?? 0 });
+              setPanel("invoice");
+            });
+          }}>
+          <ReceiptText /> {panel === "invoice" ? "اقفل الفاتورة" : "الفاتورة"}
+        </Button>
+      ) : null}
+      {panel === "invoice" && invoice ? <InvoicePanel url={invoice.url} number={invoice.number} /> : null}
 
       {panel === "pay" ? (
         <div className="grid gap-2 rounded-xl bg-sky-50 p-3">

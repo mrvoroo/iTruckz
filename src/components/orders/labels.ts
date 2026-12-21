@@ -24,3 +24,14 @@ export const STATUS_LABEL: Record<string, string> = { new: "جديد", preparing
 export function money(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2);
 }
+
+/** وقت بتوقيت الرياض: «6 ديسمبر · 4:30 م» */
+export function riyadhTime(iso: string, withDay = true): string {
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", {
+    timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit", ...(withDay ? { day: "numeric", month: "long" } : {}),
+  }).format(new Date(iso));
+}
+
+export const EXPENSE_LABEL: Record<string, string> = {
+  fuel: "بنزين", gas: "غاز", generator: "مولد", location: "إيجار الموقع", salaries: "رواتب", supplies: "مستلزمات", maintenance: "صيانة", other: "غيره",
+};

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, ClipboardList, Clock, Landmark, PlusCircle, Truck as TruckIcon, UtensilsCrossed, Users } from "lucide-react";
+import { ChartColumn, ChevronLeft, ClipboardList, Clock, FileText, History, Landmark, PlusCircle, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet } from "lucide-react";
 import { Badge } from "@/components/kit";
 import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
@@ -80,6 +80,20 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           ))}
         </section>
 
+        {/* الحسابات */}
+        <section aria-label="الحسابات" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { href: `${base}/reports`, icon: ChartColumn, label: "التقارير" },
+            { href: `${base}/expenses`, icon: Receipt, label: "المصاريف" },
+            { href: `${base}/shift`, icon: Wallet, label: "الوردية" },
+            { href: `${base}/activity`, icon: History, label: "سجل العمليات" },
+          ].map((x) => (
+            <Link key={x.href} href={x.href} className="flex h-14 items-center gap-2.5 rounded-2xl border border-line bg-card px-4 font-semibold shadow-[var(--shadow-card)] transition hover:border-sky-200">
+              <x.icon className="size-5 shrink-0 text-sky-700" /> {x.label}
+            </Link>
+          ))}
+        </section>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <Link href={`${base}/menu`} className="group rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200 sm:col-span-2">
             <div className="flex items-center gap-3">
@@ -130,6 +144,17 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
             </div>
             <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
           </Link>
+
+          {m.role === "owner" ? (
+            <Link href={`${base}/settings`} className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)] transition hover:border-sky-200">
+              <span className="grid size-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><FileText className="size-5" /></span>
+              <div className="flex-1">
+                <h2 className="font-display text-lg font-bold">بيانات الفاتورة</h2>
+                <p className="text-sm text-ink-3">الاسم والرقم الضريبي</p>
+              </div>
+              <ChevronLeft className="size-5 text-ink-3 transition group-hover:-translate-x-0.5" />
+            </Link>
+          ) : null}
 
           <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
             <DeviceCard slug={m.tenant.slug} trucks={trucks ?? []} linked={linkedTruck && device ? { name: device.name, truckName: linkedTruck.name } : null} />
