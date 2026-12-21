@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, homeFor } from "@/lib/session";
+import { currentMember, homeFor, landing } from "@/lib/session";
 import { emailSchema, otpSchema, signupSchema, firstError } from "@/lib/validation";
 import { SLUG_RE, slugAlternatives } from "@/lib/slug";
 import { safeNext, publicOrigin } from "@/lib/host";
@@ -46,11 +46,7 @@ export async function verifyCode(email: string, token: string, next?: string): P
   const { error } = await supabase.auth.verifyOtp({ email: parsed.data.email, token: parsed.data.token, type: "email" });
   if (error) return { error: authError(error.message, error.status) };
 
-  const me = await currentMember();
-  if (!me?.member) redirect("/signup");
-  const n = safeNext(next);
-  if (n) redirect(n);
-  redirect(await homeFor(me.member.tenant.slug));
+  redirect((await landing(next)) ?? "/login");
 }
 
 export async function signOut(): Promise<void> {
