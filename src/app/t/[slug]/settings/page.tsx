@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { SettingsForm } from "@/components/accounts/settings-form";
+import { EInvoiceCard } from "@/components/accounts/einvoice-card";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
@@ -22,6 +23,7 @@ async function Settings({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <ManageShell tenantName={me.member.tenant.name} base={base} title="بيانات العربة والفاتورة" subtitle="الاسم اللي بيظهر في الإيصال، والرقم الضريبي لو العربة مسجلة في ضريبة القيمة المضافة.">
       <SettingsForm slug={slug} name={t?.name ?? me.member.tenant.name} vatNumber={t?.vat_number ?? ""} city={t?.city ?? ""} />
+      {t?.vat_number ? <EInvoiceCard tenantId={me.member.tenant.id} /> : null}
     </ManageShell>
   );
 }
