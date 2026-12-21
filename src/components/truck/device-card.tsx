@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, LoaderCircle, Smartphone } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Choice, IconTile, Notice } from "@/components/kit";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { linkDevice, unlinkDevice } from "@/app/t/[slug]/actions";
 
 type Truck = { id: string; name: string };
@@ -33,12 +33,10 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="flex items-center gap-3">
-        <span className={cn("grid size-11 place-items-center rounded-xl", linked ? "bg-good-bg text-good" : "bg-sky-50 text-sky-700")}>
-          {linked ? <Check className="size-5" /> : <Smartphone className="size-5" />}
-        </span>
+        <IconTile icon={linked ? Check : Smartphone} tone={linked ? "good" : "info"} />
         <div>
-          <h2 className="font-display text-lg font-bold">الجهاز ده</h2>
-          <p className="text-sm text-ink-3">{linked ? `مربوط بـ ${linked.truckName} · ${linked.name}` : "اربطه عشان الموظفين يدخلون منه بالرمز"}</p>
+          <h2 className="font-display text-lg font-bold">هذا الجهاز</h2>
+          <p className="text-sm text-ink-3">{linked ? `مربوط بـ ${linked.truckName} · ${linked.name}` : "اربطه عشان يدخل منه الموظفين بالرمز"}</p>
         </div>
       </div>
 
@@ -47,7 +45,7 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
           {pending ? <LoaderCircle className="animate-spin" /> : null} فك الربط
         </Button>
       ) : !open ? (
-        <Button className="mt-auto" onClick={() => setOpen(true)}>اربط الجهاز ده بالعربة</Button>
+        <Button variant="secondary" className="mt-auto" onClick={() => setOpen(true)}>اربط هذا الجهاز بالعربة</Button>
       ) : (
         <form
           className="mt-auto grid gap-3"
@@ -60,10 +58,7 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
           {trucks.length > 1 ? (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="العربة">
               {trucks.map((t) => (
-                <button key={t.id} type="button" role="radio" aria-checked={truckId === t.id} onClick={() => setTruckId(t.id)}
-                  className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", truckId === t.id ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line text-ink-2")}>
-                  {t.name}
-                </button>
+                <Choice key={t.id} on={truckId === t.id} onClick={() => setTruckId(t.id)}>{t.name}</Choice>
               ))}
             </div>
           ) : null}
@@ -72,7 +67,7 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
           </Button>
         </form>
       )}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
     </div>
   );
 }

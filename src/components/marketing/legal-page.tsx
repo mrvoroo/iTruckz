@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, Truck } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { BrandMark } from "@/components/kit";
 
 export type LegalSection = { title: string; body: string[] };
 
@@ -7,8 +8,8 @@ export type LegalSection = { title: string; body: string[] };
 export function LegalPage({ title, updated, intro, sections }: { title: string; updated: string; intro: string; sections: LegalSection[] }) {
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-5 py-8">
-      <Link href="/" className="inline-flex items-center gap-2 font-display text-lg font-bold">
-        <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 text-white"><Truck className="size-4.5" /></span> iTruckz
+      <Link href="/" className="inline-flex min-h-12 items-center gap-2 font-display text-lg font-bold">
+        <BrandMark /> iTruckz
       </Link>
       <header>
         <h1 className="font-display text-3xl font-bold">{title}</h1>
@@ -23,7 +24,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
           {s.body.map((p, k) => <p key={k} className="leading-loose text-ink-2">{p}</p>)}
         </section>
       ))}
-      <Link href="/" className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> الرئيسية</Link>
+      <Link href="/" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> الرئيسية</Link>
     </main>
   );
 }

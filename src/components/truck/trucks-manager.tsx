@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { LoaderCircle, Pencil, Plus, Power, Truck, X } from "lucide-react";
+import { CircleAlert, LoaderCircle, Pencil, Plus, Power, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { IconTile, Notice } from "@/components/kit";
 import { addTruck, renameTruck, setTruckActive } from "@/app/t/[slug]/manage-actions";
 
 export type TruckRow = { id: string; name: string; active: boolean; staff: number };
@@ -19,9 +20,12 @@ export function TrucksManager({ slug, trucks, limit }: { slug: string; trucks: T
 
   return (
     <div className="grid gap-4">
-      <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-ink-2">
-        شغّال <b className="num">{activeCount}</b> من <b className="num">{limit}</b> عربات في باقتك.
-      </p>
+      <div className="flex items-center gap-3 rounded-2xl bg-sky-100 px-4 py-3 text-sm font-semibold text-sky-900">
+        <span className="flex gap-1" aria-hidden>
+          {Array.from({ length: Math.min(limit, 8) }, (_, i) => <span key={i} className={cn("h-2.5 w-6 rounded-full", i < activeCount ? "bg-sky-700" : "bg-sky-200")} />)}
+        </span>
+        <span><span className="num">{activeCount}</span> شغّالة من <span className="num">{limit}</span> في باقتك</span>
+      </div>
       <ul className="grid gap-3">
         {trucks.map((t) => <TruckItem key={t.id} slug={slug} t={t} />)}
       </ul>
@@ -38,8 +42,8 @@ export function TrucksManager({ slug, trucks, limit }: { slug: string; trucks: T
           <Plus /> أضف عربة
         </Button>
       )}
-      {full && !adding ? <p className="text-center text-sm text-ink-3">عايز عربات أكتر؟ باقة الأسطول لحد 3 عربات، والزيادة 129 ر.س للعربة.</p> : null}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {full && !adding ? <p className="text-center text-sm text-ink-3">تبغى عربات أكثر؟ باقة الأسطول حتى 3 عربات، والزيادة 129 ر.س للعربة.</p> : null}
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
     </div>
   );
 }
@@ -52,7 +56,7 @@ function TruckItem({ slug, t }: { slug: string; t: TruckRow }) {
   const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); else setRenaming(false); });
 
   return (
-    <li className={cn("rounded-2xl border border-line bg-card p-4", !t.active && "bg-muted")}>
+    <li className={cn("rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70", !t.active && "bg-muted shadow-none")}>
       {renaming ? (
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); run(() => renameTruck(slug, t.id, name)); }}>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus aria-label="اسم العربة" />
@@ -61,10 +65,10 @@ function TruckItem({ slug, t }: { slug: string; t: TruckRow }) {
         </form>
       ) : (
         <div className="flex items-center gap-3">
-          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", t.active ? "bg-sky-50 text-sky-700" : "bg-card text-ink-3")}><Truck className="size-5" /></span>
+          <IconTile icon={Truck} tone={t.active ? "info" : "muted"} />
           <div className="min-w-0 flex-1">
             <p className={cn("truncate font-semibold", !t.active && "text-ink-3")}>{t.name}</p>
-            <p className="text-sm text-ink-3">{t.active ? (t.staff ? `${t.staff} موظف` : "مفيش موظفين لسه") : "موقوفة"}</p>
+            <p className="text-sm text-ink-3">{t.active ? (t.staff ? `${t.staff} موظف` : "ما فيه موظفين للحين") : "موقوفة"}</p>
           </div>
           <Button size="icon" variant="ghost" aria-label="غيّر الاسم" onClick={() => setRenaming(true)}><Pencil className="size-4.5" /></Button>
           <Button size="icon" variant="ghost" aria-label={t.active ? "أوقف العربة" : "شغّل العربة"} disabled={pending} onClick={() => run(() => setTruckActive(slug, t.id, !t.active))}>
