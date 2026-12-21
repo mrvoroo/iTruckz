@@ -81,16 +81,16 @@ select coalesce(sum(total) filter (where payment_status = 'paid'), 0) revenue,
        coalesce(sum(cost_total) filter (where payment_status = 'paid' and status <> 'cancelled'), 0) cost,
        count(*) filter (where status <> 'cancelled') orders,
        coalesce(sum(total) filter (where payment_status = 'paid' and payment_method = 'cash'), 0) cash
-from public.orders where tenant_id = (select ta from w7) and business_day = (now() at time zone 'Asia/Riyadh')::date;
+from public.orders where tenant_id = (select ta from w7) and business_day = app.business_day((select ta from w7), now());
 create temp table manual_truck as
 select coalesce(sum(total) filter (where payment_status = 'paid'), 0) revenue
-from public.orders where tenant_id = (select ta from w7) and truck_id = (select truck_a from w7) and business_day = (now() at time zone 'Asia/Riyadh')::date;
+from public.orders where tenant_id = (select ta from w7) and truck_id = (select truck_a from w7) and business_day = app.business_day((select ta from w7), now());
 grant select on manual, manual_truck to authenticated;
 
 select tests.login('00000000-0000-0000-0000-0000000000a1');
 set role authenticated;
-create temp table rep as select public.profit_report(ta, (now() at time zone 'Asia/Riyadh')::date, (now() at time zone 'Asia/Riyadh')::date) r from w7;
-create temp table rep_truck as select public.profit_report(ta, (now() at time zone 'Asia/Riyadh')::date, (now() at time zone 'Asia/Riyadh')::date, truck_a) r from w7;
+create temp table rep as select public.profit_report(ta, app.business_day(ta, now()), app.business_day(ta, now())) r from w7;
+create temp table rep_truck as select public.profit_report(ta, app.business_day(ta, now()), app.business_day(ta, now()), truck_a) r from w7;
 select tests.ok((select (r ->> 'revenue')::numeric from rep) = (select revenue from manual), 'الإيراد = مجموع المدفوع');
 select tests.ok((select (r ->> 'cost')::numeric from rep) = (select cost from manual), 'التكلفة = تكلفة المباع وقت البيع');
 select tests.ok((select (r ->> 'expenses')::numeric from rep) = 250, 'المصاريف = 50 + 200');
@@ -117,10 +117,12 @@ update public.tenants set vat_number = '300000000000003' where slug = 'karak-a';
 
 select tests.login('00000000-0000-0000-0000-0000000000a2');
 set role authenticated;
-create temp table inv as select public.issue_invoice(card1) i from w7;
+-- البيع بعد التسجيل بس هو اللي عليه ضريبة
+create temp table inv as select public.issue_invoice((public.place_order(ta, jsonb_build_object('id', gen_random_uuid(), 'truck_id', truck_a, 'paid', true, 'payment_method', 'card',
+  'items', jsonb_build_array(jsonb_build_object('product_id', karak, 'qty', 1))))).id) i from w7;
 reset role;
 select tests.ok((select (i).number from inv) = (select (public.issue_invoice((select cash1 from w7))).number) + 1, 'أرقام الفواتير متسلسلة');
-select tests.ok((select (i).vat from inv) = round((select card from tot) * 15 / 115, 2), 'الضريبة 15% من السعر الشامل');
+select tests.ok((select (i).vat from inv) = round((select (i).total from inv) * 15 / 115, 2), 'الضريبة 15% من السعر الشامل');
 select tests.ok(get_byte(decode((select (i).qr_tlv from inv), 'base64'), 0) = 1, 'QR يبدأ بالحقل 1 (اسم البائع)');
 select tests.ok(convert_from(substring(decode((select (i).qr_tlv from inv), 'base64') from 3 for get_byte(decode((select (i).qr_tlv from inv), 'base64'), 1)), 'UTF8')
   = (select name from public.tenants where slug = 'karak-a'), 'اسم البائع في QR بالعربي');

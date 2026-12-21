@@ -122,7 +122,7 @@ select tests.ok((select orders_count from public.customers where plate = 'أبج
 select tests.throws($$select public.place_order((select ta from ids), jsonb_build_object('id', gen_random_uuid(), 'truck_id', (select truck_a2 from ids), 'items', jsonb_build_array(jsonb_build_object('product_id', '11111111-1111-1111-1111-111111111111'))))$$, 'المندوب ما يقدر يطلب على عربة ثانية');
 select tests.throws($$select public.place_order((select ta from ids), jsonb_build_object('id', gen_random_uuid(), 'truck_id', (select truck_a from ids), 'items', jsonb_build_array(jsonb_build_object('product_id', '22222222-2222-2222-2222-222222222222'))))$$, 'ما ينفع منتج عميل ثاني في الطلب');
 select tests.throws($$insert into public.orders (id, tenant_id, truck_id, created_by) select gen_random_uuid(), ta, truck_a, auth.uid() from ids$$, 'الطلب ما ينحفظ مباشرة بدون place_order');
-select tests.throws($$update public.orders set status = 'delivered' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'ما ينفع تسليم قبل الجاهزية والدفع');
+select tests.throws($$select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'delivered')$$, 'ما ينفع تسليم قبل الجاهزية والدفع');
 select tests.throws($$update public.orders set total = 1 where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'ما ينفع تعديل إجمالي الطلب');
 reset role;
 
@@ -134,22 +134,22 @@ reset role;
 select tests.login('00000000-0000-0000-0000-0000000000a3'); -- المطبخ
 set role authenticated;
 select tests.ok(tests.cnt('select * from public.orders') = 1, 'المطبخ يشوف طلبات عربته');
-update public.orders set status = 'preparing' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
-update public.orders set status = 'ready' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'preparing');
+select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'ready');
 select tests.ok((select ready_at is not null from public.orders where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'المطبخ جهّز الطلب ووقت الجاهزية انحفظ');
-select tests.throws($$update public.orders set payment_status = 'paid', payment_method = 'cash' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'المطبخ ما يقبض');
+select tests.throws($$select public.pay_order('aaaaaaaa-0000-0000-0000-000000000001', '[{"method": "cash"}]')$$, 'المطبخ ما يقبض');
 select tests.throws($$select public.place_order((select ta from ids), jsonb_build_object('id', gen_random_uuid(), 'truck_id', (select truck_a from ids), 'items', jsonb_build_array(jsonb_build_object('product_id', '11111111-1111-1111-1111-111111111111'))))$$, 'المطبخ ما يسوي طلبات');
 reset role;
 
 select tests.login('00000000-0000-0000-0000-0000000000a2'); -- المندوب يقبض ويسلّم
 set role authenticated;
-select tests.throws($$update public.orders set payment_status = 'paid' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'الدفع لازم معه طريقة');
-update public.orders set payment_status = 'paid', payment_method = 'cash' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select tests.throws($$select public.pay_order('aaaaaaaa-0000-0000-0000-000000000001', '[{}]')$$, 'الدفع لازم معه طريقة');
+select public.pay_order('aaaaaaaa-0000-0000-0000-000000000001', '[{"method": "cash"}]');
 select tests.ok((select total_paid from public.customers where plate = 'أبج123') = 6, 'المدفوع انضاف لسجل العميل');
-select tests.throws($$update public.orders set status = 'cancelled', cancel_reason = 'غلط' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'المندوب ما يلغي طلب مدفوع');
+select tests.throws($$select public.cancel_order('aaaaaaaa-0000-0000-0000-000000000001', 'غلط', false)$$, 'المندوب ما يلغي طلب مدفوع');
 select tests.throws($$update public.orders set payment_status = 'unpaid' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'المندوب ما يرجّع الدفع');
-update public.orders set status = 'delivered' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select tests.throws($$update public.orders set status = 'new' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'الطلب المسلّم مقفول');
+select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'delivered');
+select tests.throws($$select public.advance_order('aaaaaaaa-0000-0000-0000-000000000001', 'ready')$$, 'الطلب المسلّم مقفول');
 reset role;
 
 -- ---------- الأدمن والموظفين ----------

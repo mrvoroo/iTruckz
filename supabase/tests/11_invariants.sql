@@ -71,6 +71,20 @@ begin
            or (i.vat_number is not null and (tests.tlv(i.qr_tlv, 1), tests.tlv(i.qr_tlv, 2), tests.tlv(i.qr_tlv, 4)::numeric, tests.tlv(i.qr_tlv, 5)::numeric)
                is distinct from (i.seller_name, i.vat_number, i.total, i.vat)));
 
+  return query
+    select 'I-6', 'إشعارات فيها فراغ ' || c.tenant_id from public.credit_notes c
+    where p_tenant is null or c.tenant_id = p_tenant group by c.tenant_id having count(*) <> max(c.number) or min(c.number) <> 1;
+  return query -- فاتورة اترجعت فلوسها = إشعار دائن بنفس المبلغ، والعكس
+    select 'I-6', i.id::text from public.invoices i join public.orders o on o.id = i.order_id left join public.credit_notes c on c.invoice_id = i.id
+    where (p_tenant is null or i.tenant_id = p_tenant)
+      and ((o.payment_status::text = 'refunded') <> (c.id is not null) or c.total <> i.total or c.vat <> i.vat);
+
+  -- I-14: دفتر الطلب = إجماليه لو مدفوع، وصفر لو مرتجع أو مش مدفوع
+  return query
+    select 'I-14', o.id::text from public.orders o
+    where (p_tenant is null or o.tenant_id = p_tenant)
+      and coalesce((select sum(p.amount) from public.payments p where p.order_id = o.id), 0) <> case when o.payment_status = 'paid' then o.total else 0 end;
+
   -- I-8: رقم الطلب اليومي ما يتكررش
   return query
     select 'I-8', format('%s رقم %s', o.truck_id, o.number) from public.orders o
@@ -92,7 +106,8 @@ begin
     select 'I-11', o.id::text from public.orders o
     join public.trucks k on k.id = o.truck_id left join public.customers c on c.id = o.customer_id
     where (p_tenant is null or o.tenant_id = p_tenant) and (k.tenant_id <> o.tenant_id or c.tenant_id <> o.tenant_id
-      or exists (select 1 from public.order_items i where i.order_id = o.id and i.tenant_id <> o.tenant_id));
+      or exists (select 1 from public.order_items i where i.order_id = o.id and i.tenant_id <> o.tenant_id)
+      or exists (select 1 from public.payments p where p.order_id = o.id and (p.tenant_id, p.truck_id) <> (o.tenant_id, o.truck_id)));
 end $$;
 
 select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
