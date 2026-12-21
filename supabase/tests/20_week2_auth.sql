@@ -98,5 +98,7 @@ reset role;
 select tests.ok(not exists (select 1 from public.pin_attempts), 'العداد اتمسح بعد الدخول الصح');
 select tests.ok((select last_seen_at from public.devices where token_hash = 'hash-a') is not null, 'آخر ظهور للجهاز اتسجّل');
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 2 TESTS PASSED

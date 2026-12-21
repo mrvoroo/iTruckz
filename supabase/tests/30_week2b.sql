@@ -108,5 +108,7 @@ update public.products set price = 0 where tenant_id = (select ta from w3);
 select tests.ok((select price from public.products where id = (select karak from w3)) = 3.5, 'المندوب ما يغيّر الأسعار');
 reset role;
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 2B TESTS PASSED

@@ -12,10 +12,10 @@ import { normalizeNumber } from "@/lib/validation";
 import { money, riyadhTime } from "@/components/orders/labels";
 
 export type ShiftNumbers = {
-  cash: number; card: number; transfer: number; paid_count: number; cash_refunds: number;
+  cash: number; card: number; transfer: number; paid_count: number; cash_refunds: number; cash_corrections?: number;
   unpaid_count: number; unpaid_total: number; opening_cash: number; expected_cash: number;
 };
-export type ClosedShift = { id: string; openedAt: string; closedAt: string; summary: ShiftNumbers & { counted_cash: number; difference: number } };
+export type ClosedShift = { id: string; openedAt: string; closedAt: string; summary: ShiftNumbers & { counted_cash: number; difference: number; late_cash?: number; corrected_difference?: number } };
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -46,8 +46,11 @@ export function ShiftPanel({ slug, open, closed }: {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{riyadhTime(s.openedAt)} ← {riyadhTime(s.closedAt, false)}</p>
                   <p className="text-xs text-ink-3">المفروض <span className="num">{money(n(s.summary?.expected_cash))}</span> · اتعدّ <span className="num">{money(n(s.summary?.counted_cash))}</span></p>
+                  {n(s.summary?.late_cash) ? (
+                    <p className="text-xs font-semibold text-amber-900">كاش اترفع بعد التقفيل <span className="num">{money(n(s.summary?.late_cash))}</span> ومحسوب في الفرق</p>
+                  ) : null}
                 </div>
-                <Diff value={n(s.summary?.difference)} small />
+                <Diff value={n(s.summary?.corrected_difference ?? s.summary?.difference)} small />
               </li>
             ))}
           </ul>
@@ -95,6 +98,7 @@ function OpenShift({ slug, shift, onClosed }: { slug: string; shift: { id: strin
     ["فكّة أول الوردية", n(x?.opening_cash)],
     ["كاش", n(x?.cash)],
     ...(n(x?.cash_refunds) ? [["مرتجع كاش", -n(x?.cash_refunds)] as [string, number]] : []),
+    ...(n(x?.cash_corrections) ? [["تصحيح طريقة الدفع", n(x?.cash_corrections)] as [string, number]] : []),
   ];
 
   return (

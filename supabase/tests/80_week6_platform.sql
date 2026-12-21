@@ -143,5 +143,7 @@ reset role;
 -- نرجّع العميل زي ما كان
 update public.tenants set status = 'trial', plan = 'basic', paid_until = null, trial_ends_at = now() + interval '14 days' where slug = 'coffee-b';
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 6 PLATFORM TESTS PASSED

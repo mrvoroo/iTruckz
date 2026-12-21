@@ -24,11 +24,17 @@ const ORDER_ERRORS: Record<string, string> = {
   deliver_requires_payment: "لازم الطلب يتدفع قبل التسليم.",
   cancel_requires_reason: "اكتب سبب الإلغاء.",
   runner_cannot_cancel_paid: "الطلب مدفوع. المدير بس يلغيه.",
-  only_manager_unpay: "المدير بس يرجّع الدفع.",
   order_closed: "الطلب اتقفل خلاص.",
   kitchen_forbidden: "المطبخ ما يقدرش يعمل كده.",
-  only_manager_refund: "المدير بس يرجّع الفلوس.",
-  refund_requires_cancel: "إرجاع الفلوس بيكون مع الإلغاء بس.",
+  // أكواد دفتر الدفعات
+  already_paid: "الطلب مدفوع من قبل. حدّث الصفحة.",
+  payment_mismatch: "المبلغ ما يطابق إجمالي الطلب. حدّث الصفحة وجرّب مرة ثانية.",
+  unknown_bank: "الحساب البنكي هذا غير موجود. اختر حساب ثاني.",
+  invalid_qty: "الكمية لازم تكون من 1 إلى 99.",
+  not_paid: "الطلب ما هو مدفوع. حدّث الصفحة.",
+  reason_required: "اكتب سبب التغيير.",
+  refund_choice_required: "حدّد أول: رجّعت الفلوس للعميل أو لا؟",
+  invalid_phone: "رقم الجوال غير صحيح.",
 };
 const orderError = (msg: string) => Object.entries(ORDER_ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
 
@@ -55,6 +61,9 @@ export async function placeOrder(slug: string, input: unknown): Promise<{ ok?: b
       paid: o.paymentMethod !== "later",
       bank_account_id: o.paymentMethod === "transfer" ? o.bankAccountId : "",
       device_created_at: o.deviceCreatedAt ?? new Date().toISOString(),
+      sent_at: o.sentAt ?? "",
+      menu_at: o.menuAt ?? "",
+      client_total: o.clientTotal ?? "",
       items: o.items.map((i) => ({ product_id: i.productId, qty: i.qty, sugar: i.sugar ?? "", note: i.note ?? "" })),
     },
   });
@@ -97,23 +106,23 @@ export async function advanceOrder(slug: string, id: string, to: "preparing" | "
   const m = await member(slug);
   if (!m) return { error: "سجّل دخولك تاني" };
   const supabase = await supabaseServer();
-  const { error } = await supabase.from("orders").update({ status: to }).eq("id", id).eq("tenant_id", m.tenant.id);
+  const { error } = await supabase.rpc("advance_order", { p_order: id, p_to: to });
   if (error) return { error: orderError(error.message) };
   refresh();
   return { ok: true };
 }
 
-export async function payOrder(slug: string, id: string, method: PaymentMethod, bankAccountId: string | null): Promise<ActionResult> {
+/** دفع الطلب كله. المبلغ من السيرفر، وpaymentId من الجهاز عشان دوستين ورا بعض ما يتسجلوش مرتين */
+export async function payOrder(slug: string, id: string, paymentId: string, method: PaymentMethod, bankAccountId: string | null): Promise<ActionResult> {
   const m = await member(slug);
   if (!m) return { error: "سجّل دخولك تاني" };
   if (!PAYMENT_METHODS.includes(method) || method === "later") return { error: "اختار طريقة الدفع" };
   if (method === "transfer" && !bankAccountId) return { error: "اختار الحساب اللي اتحوّل عليه" };
   const supabase = await supabaseServer();
-  const { error } = await supabase
-    .from("orders")
-    .update({ payment_status: "paid", payment_method: method, bank_account_id: method === "transfer" ? bankAccountId : null })
-    .eq("id", id)
-    .eq("tenant_id", m.tenant.id);
+  const { error } = await supabase.rpc("pay_order", {
+    p_order: id,
+    p_parts: [{ id: paymentId, method, bank_account_id: method === "transfer" ? bankAccountId : null }],
+  });
   if (error) return { error: orderError(error.message) };
   refresh();
   return { ok: true };
@@ -129,13 +138,7 @@ export async function cancelOrder(slug: string, id: string, reason: string, refu
   const r = reason.trim().slice(0, 140);
   if (!r) return { error: "اكتب سبب الإلغاء" };
   const supabase = await supabaseServer();
-  const { data: cur } = await supabase.from("orders").select("payment_status").eq("id", id).eq("tenant_id", m.tenant.id).maybeSingle();
-  if (!cur) return { error: "الطلب مش موجود" };
-  const wasPaid = cur.payment_status === "paid";
-  if (wasPaid && !isManager(m.role)) return { error: ORDER_ERRORS.runner_cannot_cancel_paid };
-  if (wasPaid && refunded === null) return { error: "قول الأول: الفلوس اترجعت للعميل ولا لأ؟" };
-  const patch = wasPaid && refunded ? { status: "cancelled", cancel_reason: r, payment_status: "refunded" } : { status: "cancelled", cancel_reason: r };
-  const { error } = await supabase.from("orders").update(patch).eq("id", id).eq("tenant_id", m.tenant.id);
+  const { error } = await supabase.rpc("cancel_order", { p_order: id, p_reason: r, p_refund: refunded });
   if (error) return { error: orderError(error.message) };
   refresh();
   return { ok: true };

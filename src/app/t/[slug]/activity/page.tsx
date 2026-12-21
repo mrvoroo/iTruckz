@@ -29,6 +29,21 @@ function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; t
       if (e.action === "cancel") {
         return { icon: Ban, tone: "bad", text: `ألغى طلب${no}${d.reason ? ` · «${d.reason}»` : ""}${d.refunded ? " · الفلوس اترجعت" : ""}` };
       }
+      if (e.action === "payment_method") {
+        const from = ((d.from ?? []) as Row[]).map((x) => PAYMENT_LABEL[String(x.method) as keyof typeof PAYMENT_LABEL] ?? "").join(" + ");
+        const method = PAYMENT_LABEL[String(((d.to ?? {}) as Row).method) as keyof typeof PAYMENT_LABEL] ?? "";
+        return { icon: CircleDollarSign, tone: "warn", text: `غيّر دفع طلب${no} من ${from} لـ ${method} · «${String(d.reason ?? "")}»` };
+      }
+      if (e.action === "late_upload") return { icon: Clock, tone: "warn", text: `طلب${no} اترفع بعد أكتر من يوم، فاتحسب على وقت الرفع` };
+      if (e.action === "late_cash") return { icon: Clock, tone: "warn", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س اترفع بعد ما ورديته اتقفلت · وقته ${riyadhTime(String(d.at))}` };
+      if (e.action === "outside_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س وقته بره أي وردية (${riyadhTime(String(d.at))})، فاتحسب على المفتوحة` };
+      if (e.action === "old_price") {
+        const items = ((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}» ${money(Number(x.used))} بدل ${money(Number(x.current))}`).join("، ");
+        return { icon: Clock, tone: "warn", text: `طلب${no} اتباع بسعر قديم (الجهاز ما كانش متحدّث) · ${items}` };
+      }
+      if (e.action === "price_mismatch") {
+        return { icon: CircleDollarSign, tone: "bad", text: `طلب${no}: الموظف شاف ${money(Number(d.client_total ?? 0))} ر.س والمتسجل ${money(Number(d.total ?? 0))} ر.س` };
+      }
       const to = (d.to ?? {}) as Row;
       if (to.payment === "paid") return { icon: CircleDollarSign, text: `سجّل دفع طلب${no} · ${PAYMENT_LABEL[String(to.method) as keyof typeof PAYMENT_LABEL] ?? ""}` };
       return { icon: CircleDollarSign, tone: "warn", text: `رجّع طلب${no} لـ «ما اتدفعش»` };

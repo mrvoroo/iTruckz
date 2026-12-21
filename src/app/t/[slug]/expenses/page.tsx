@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { ExpensesManager } from "@/components/accounts/expenses-manager";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, riyadhToday } from "@/lib/session";
+import { currentMember, baseFor, isManager, today as businessDay } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "المصاريف" };
@@ -17,7 +17,7 @@ async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
   if (!me?.member || me.member.tenant.slug !== slug) redirect(`${base}/login`);
   if (!isManager(me.member.role)) redirect(base || "/");
 
-  const today = riyadhToday();
+  const today = businessDay(me.member);
   const monthStart = `${today.slice(0, 8)}01`;
   const supabase = await supabaseServer();
   const [{ data: trucks }, { data: rows }] = await Promise.all([

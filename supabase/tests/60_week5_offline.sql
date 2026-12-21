@@ -28,10 +28,10 @@ select public.place_order(ta, jsonb_build_object('id', fresh, 'truck_id', truck_
   'items', jsonb_build_array(jsonb_build_object('product_id', karak, 'qty', 2)))) from w6;
 reset role;
 
-select tests.ok((select business_day from public.orders where id = (select late from w6)) = ((now() - interval '20 hours') at time zone 'Asia/Riyadh')::date,
+select tests.ok((select business_day from public.orders where id = (select late from w6)) = app.business_day((select ta from w6), now() - interval '20 hours'),
   'الطلب المتأخر يتحسب على يوم الجهاز');
 select tests.ok((select device_created_at from public.orders where id = (select late from w6)) < now() - interval '19 hours', 'وقت الجهاز اتحفظ');
-select tests.ok((select business_day from public.orders where id = (select old from w6)) = (now() at time zone 'Asia/Riyadh')::date,
+select tests.ok((select business_day from public.orders where id = (select old from w6)) = app.business_day((select ta from w6), now()),
   'وقت جهاز أقدم من 24 ساعة يتحسب النهارده');
 select tests.ok((select count(*) from public.orders where id = (select fresh from w6)) = 1, 'الرفع مرتين ما يكررش الطلب');
 select tests.ok((select orders_count from public.customers where plate = 'OFF1') = 2, 'الرفع مرتين ما يزوّدش عدد طلبات العميل');
@@ -65,6 +65,8 @@ insert into public.memberships (tenant_id, user_id, display_name, role) select t
 delete from public.tenants where id = (select t from gone);
 select tests.ok(not exists (select 1 from public.tenants where slug = 'gone-test'), 'مسح العميل كله اشتغل');
 select tests.ok(not exists (select 1 from public.memberships where tenant_id = (select t from gone)), 'الموظفين اتمسحوا معاه');
+
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
 
 \o
 \echo ALL WEEK 5 OFFLINE TESTS PASSED

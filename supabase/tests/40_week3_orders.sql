@@ -46,11 +46,11 @@ reset role;
 -- ---------- الدفع والتسليم ----------
 select tests.login('00000000-0000-0000-0000-0000000000a2');
 set role authenticated;
-update public.orders set status = 'ready' where id = (select o1 from w4);
-select tests.throws($$update public.orders set status = 'delivered' where id = (select o1 from w4)$$, 'ما ينفع تسليم قبل الدفع');
-update public.orders set payment_status = 'paid', payment_method = 'transfer', bank_account_id = (select bank from w4) where id = (select o1 from w4);
+select public.advance_order((select o1 from w4), 'ready');
+select tests.throws($$select public.advance_order((select o1 from w4), 'delivered')$$, 'ما ينفع تسليم قبل الدفع');
+select public.pay_order(o1, jsonb_build_array(jsonb_build_object('method', 'transfer', 'bank_account_id', bank))) from w4;
 select tests.ok((select bank_account_id from public.orders where id = (select o1 from w4)) = (select bank from w4), 'التحويل اتسجّل على الحساب المحدد');
-update public.orders set status = 'delivered' where id = (select o1 from w4);
+select public.advance_order((select o1 from w4), 'delivered');
 select tests.ok((select status from public.orders where id = (select o1 from w4)) = 'delivered', 'التسليم بعد الدفع');
 reset role;
 
@@ -65,10 +65,12 @@ select tests.ok((select cost_total from public.orders where id = (select o1 from
 select tests.login('00000000-0000-0000-0000-0000000000a2');
 set role authenticated;
 select public.place_order(ta, jsonb_build_object('id', o2, 'truck_id', truck_a, 'items', jsonb_build_array(jsonb_build_object('product_id', karak, 'qty', 1)))) from w4;
-select tests.throws($$update public.orders set status = 'cancelled' where id = (select o2 from w4)$$, 'الإلغاء لازم سبب');
-update public.orders set status = 'cancelled', cancel_reason = 'العميل مشي' where id = (select o2 from w4);
+select tests.throws($$select public.cancel_order((select o2 from w4), null, null)$$, 'الإلغاء لازم سبب');
+select public.cancel_order((select o2 from w4), 'العميل مشي', null);
 select tests.ok((select cancelled_by from public.orders where id = (select o2 from w4)) = auth.uid(), 'اسم اللي ألغى اتسجّل');
 reset role;
+
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
 
 \o
 \echo ALL WEEK 3 TESTS PASSED

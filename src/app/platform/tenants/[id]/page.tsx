@@ -36,7 +36,7 @@ type Detail = {
 const ROLE: Record<string, string> = { owner: "مالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 const ENTITY: Record<string, string> = { order: "طلب", shift: "وردية", expenses: "مصروف", products: "منتج", memberships: "موظف", categories: "تصنيف",
   trucks: "عربة", bank_accounts: "حساب بنكي", tenant: "الحساب", subscription: "اشتراك" };
-const ACTION: Record<string, string> = { insert: "إضافة", update: "تعديل", delete: "حذف", cancel: "إلغاء", payment: "دفع", open: "فتح", close: "تقفيل",
+const ACTION: Record<string, string> = { insert: "إضافة", update: "تعديل", delete: "حذف", cancel: "إلغاء", payment: "دفع", payment_method: "تغيير دفع", late_upload: "رفع متأخر", late_cash: "كاش متأخر", outside_shift: "كاش بره الوردية", old_price: "سعر قديم", price_mismatch: "فرق سعر", open: "فتح", close: "تقفيل",
   create: "تسجيل", activate: "تفعيل", suspend: "إيقاف", resume: "رجوع", extend_trial: "مدّ التجربة" };
 const shortDay = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const hourLabel = (h: number) => (h === 0 ? "12ص" : h < 12 ? `${h}ص` : h === 12 ? "12م" : `${h - 12}م`);

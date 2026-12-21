@@ -6,7 +6,7 @@ import { OrdersNav } from "@/components/orders/orders-nav";
 import { KitchenBoard, type KitchenOrder } from "@/components/orders/kitchen-board";
 import { SubscriptionEnded } from "@/components/truck/subscription-ended";
 import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, canSell, workingTruck, riyadhToday } from "@/lib/session";
+import { currentMember, baseFor, canSell, workingTruck, today as businessDay } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "المطبخ" };
@@ -28,7 +28,7 @@ async function Kitchen({ params }: { params: Promise<{ slug: string }> }) {
         .select("id, number, status, created_at, device_created_at, car_type, car_color, note, order_items(name, qty, sugar, note)")
         .eq("truck_id", truck.id)
         .in("status", ["new", "preparing", "ready"])
-        .eq("business_day", riyadhToday())
+        .eq("business_day", businessDay(m))
         .order("created_at")
     : { data: [] };
   const orders: KitchenOrder[] = (rows ?? []).map((o) => ({
