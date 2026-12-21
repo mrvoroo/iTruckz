@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
+import { CircleAlert, KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { Avatar, Choice, Notice } from "@/components/kit";
 import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
 import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
 import { ROLE_LABEL } from "./pin-login";
@@ -15,7 +16,7 @@ type Truck = { id: string; name: string };
 export type StaffRow = { id: string; displayName: string; role: "owner" | "admin" | "runner" | "kitchen"; truckId: string | null; active: boolean };
 
 const ROLES = [
-  { value: "runner", label: "مندوب", hint: "ياخد الطلب من السيارة ويقبض" },
+  { value: "runner", label: "مندوب", hint: "ياخذ الطلب من السيارة ويحاسب" },
   { value: "kitchen", label: "مطبخ", hint: "يشوف الطلبات ويجهزها" },
   { value: "admin", label: "أدمن", hint: "يدير الموظفين والمنيو" },
 ] as const;
@@ -34,10 +35,9 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
       {trucks.length > 1 ? (
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist" aria-label="فلتر بالعربة">
           {[{ id: "all", name: "الكل" }, ...trucks].map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={filter === t.id} onClick={() => setFilter(t.id)}
-              className={cn("h-10 shrink-0 rounded-full border-2 px-4 text-sm font-semibold", filter === t.id ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2")}>
-              {t.name} <span className="num text-ink-3">{t.id === "all" ? staff.length : staff.filter((s) => s.truckId === t.id).length}</span>
-            </button>
+            <Choice key={t.id} role="tab" on={filter === t.id} onClick={() => setFilter(t.id)}>
+              {t.name} <span className="num opacity-75">{t.id === "all" ? staff.length : staff.filter((s) => s.truckId === t.id).length}</span>
+            </Choice>
           ))}
         </div>
       ) : null}
@@ -49,7 +49,7 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
 
       <AnimatePresence initial={false}>
         {adding ? (
-          <motion.div key="form" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+          <motion.div key="form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             <AddForm slug={slug} trucks={trucks} canAddAdmin={canManageAdmins} onDone={() => setAdding(false)} />
           </motion.div>
         ) : (
@@ -71,15 +71,15 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
   const [pending, start] = useTransition();
 
   return (
-    <li className={cn("rounded-2xl border border-line bg-card p-4", !s.active && "opacity-60")}>
+    <li className={cn("rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70", !s.active && "bg-muted shadow-none")}>
       <div className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-100 font-display font-bold text-sky-800">{s.displayName.trim().charAt(0)}</span>
+        <Avatar name={s.displayName} className={cn("size-12", !s.active && "grayscale")} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{s.displayName}</p>
           <p className="text-sm text-ink-3">{ROLE_LABEL[s.role]}{s.role === "runner" || s.role === "kitchen" ? ` · ${truck}` : ""}{!s.active ? " · موقوف" : ""}</p>
         </div>
         {canEdit ? (
-          <div className="flex gap-1.5">
+          <div className="flex">
             {canMove ? (
               <Button size="icon" variant="ghost" aria-label="غيّر العربة" onClick={() => { setTruckOpen((v) => !v); setPinOpen(false); setMsg(null); }}>
                 <TruckIcon />
@@ -103,11 +103,10 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
       {truckOpen ? (
         <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="العربة">
           {trucks.map((t) => (
-            <button key={t.id} type="button" role="radio" aria-checked={s.truckId === t.id} disabled={pending}
-              onClick={() => start(async () => { const r = await setStaffTruck(slug, s.id, t.id); setMsg(r.error ? { text: r.error } : { ok: true, text: `اتنقل لـ ${t.name}` }); if (!r.error) setTruckOpen(false); })}
-              className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", s.truckId === t.id ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line text-ink-2")}>
+            <Choice key={t.id} on={s.truckId === t.id} disabled={pending}
+              onClick={() => start(async () => { const r = await setStaffTruck(slug, s.id, t.id); setMsg(r.error ? { text: r.error } : { ok: true, text: `انتقل إلى ${t.name}` }); if (!r.error) setTruckOpen(false); })}>
               {t.name}
-            </button>
+            </Choice>
           ))}
         </div>
       ) : null}
@@ -118,7 +117,7 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
             e.preventDefault();
             start(async () => {
               const r = await setStaffPin(slug, s.id, pin);
-              setMsg(r.error ? { text: r.error } : { ok: true, text: "الرمز اتغيّر" });
+              setMsg(r.error ? { text: r.error } : { ok: true, text: "تغيّر الرمز" });
               if (!r.error) { setPin(""); setPinOpen(false); }
             });
           }}
@@ -143,7 +142,7 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
 
   return (
     <form
-      className="grid gap-5 rounded-2xl border-2 border-sky-200 bg-sky-50/50 p-4"
+      className="grid gap-5 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-2 ring-sky-200"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -163,11 +162,11 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
         <Input id="staff-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: سالم" maxLength={60} autoFocus />
       </div>
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-base font-semibold">بيشتغل إيه؟</legend>
+        <legend className="mb-2 text-base font-semibold">وش شغله؟</legend>
         <div className="grid gap-2" role="radiogroup">
           {roles.map((r) => (
             <button key={r.value} type="button" role="radio" aria-checked={role === r.value} onClick={() => setRole(r.value)}
-              className={cn("flex items-center justify-between rounded-xl border-2 bg-card px-4 py-3 text-start", role === r.value ? "border-sky-600" : "border-line")}>
+              className={cn("flex min-h-14 items-center justify-between gap-3 rounded-[14px] border-2 bg-card px-4 py-3 text-start transition-colors", role === r.value ? "border-sky-700 bg-sky-50 text-sky-800" : "border-line")}>
               <span className="font-semibold">{r.label}</span>
               <span className="text-xs text-ink-3">{r.hint}</span>
             </button>
@@ -176,13 +175,10 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
       </fieldset>
       {role !== "admin" && trucks.length > 1 ? (
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-base font-semibold">على أنهي عربة؟</legend>
+          <legend className="mb-2 text-base font-semibold">على أي عربة؟</legend>
           <div className="flex flex-wrap gap-2" role="radiogroup">
             {trucks.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={truckId === t.id} onClick={() => setTruckId(t.id)}
-                className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", truckId === t.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
-                {t.name}
-              </button>
+              <Choice key={t.id} on={truckId === t.id} onClick={() => setTruckId(t.id)}>{t.name}</Choice>
             ))}
           </div>
         </fieldset>
@@ -190,9 +186,9 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
       <div className="grid gap-2">
         <Label htmlFor="staff-pin" className="text-base">رمز الدخول (4 أرقام)</Label>
         <Input id="staff-pin" dir="ltr" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(onlyDigits(e.target.value))} placeholder="••••" className="text-center text-xl tracking-[0.6em]" />
-        <p className="text-xs text-ink-3">قول الرمز للموظف. بيدخل بيه من جهاز العربة بس.</p>
+        <p className="text-xs text-ink-3">عطِ الموظف الرمز. يدخل به من جهاز العربة بس.</p>
       </div>
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
       <Button type="submit" size="xl" disabled={pending || !name.trim() || pin.length !== 4}>
         {pending ? <LoaderCircle className="animate-spin" /> : null} أضف الموظف
       </Button>

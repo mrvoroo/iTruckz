@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Landmark, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { CircleAlert, Landmark, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Badge, IconTile, Notice } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,10 +22,10 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
     <div className="grid gap-4">
       <ul className="grid gap-3">
         {banks.map((b) => (
-          <li key={b.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><Landmark className="size-5" /></span>
+          <li key={b.id} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70">
+            <IconTile icon={Landmark} />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{b.label}{b.isDefault ? <span className="ms-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">الأساسي</span> : null}</p>
+              <p className="flex items-center gap-2 font-semibold">{b.label}{b.isDefault ? <Badge className="py-0.5">الأساسي</Badge> : null}</p>
               <p dir="ltr" className="num truncate text-end text-sm text-ink-3">{b.account}</p>
             </div>
             <Button size="icon" variant="ghost" aria-label={`احذف ${b.label}`} disabled={pending}
@@ -35,7 +36,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
         ))}
       </ul>
       {adding ? (
-        <form className="grid gap-4 rounded-2xl border-2 border-sky-200 bg-sky-50/50 p-4"
+        <form className="grid gap-4 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-2 ring-sky-200"
           onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await saveBankAccount(slug, { label, account }); if (r.error) setError(r.error); else { setAdding(false); setLabel(""); setAccount(""); } }); }}>
           <div className="flex items-center justify-between">
             <h3 className="font-display text-lg font-bold">حساب جديد</h3>
@@ -54,9 +55,9 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
           </Button>
         </form>
       ) : (
-        <Button size="xl" variant="secondary" onClick={() => setAdding(true)}><Plus /> أضف حساب</Button>
+        <Button size="xl" onClick={() => setAdding(true)}><Plus /> أضف حساب</Button>
       )}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
     </div>
   );
 }

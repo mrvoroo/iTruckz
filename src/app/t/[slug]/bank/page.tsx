@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/kit";
 import { notFound, redirect } from "next/navigation";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { BankAccounts } from "@/components/orders/bank-accounts";
@@ -19,7 +20,7 @@ async function Bank({ params }: { params: Promise<{ slug: string }> }) {
   const supabase = await supabaseServer();
   const { data } = await supabase.from("bank_accounts").select("id, label, account, is_default").order("label");
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="الحسابات البنكية" subtitle="لما العميل يدفع بالتحويل، المندوب يختار الحساب اللي اتحوّل عليه.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} title="الحسابات البنكية" subtitle="إذا دفع العميل بالتحويل، المندوب يختار الحساب اللي انحوّل عليه.">
       <BankAccounts slug={slug} banks={(data ?? []).map((b) => ({ id: b.id, label: b.label, account: b.account, isDefault: b.is_default }))} />
     </ManageShell>
   );
@@ -27,7 +28,7 @@ async function Bank({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function BankPage(props: PageProps<"/t/[slug]/bank">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton rows={2} />}>
       <Bank params={props.params} />
     </Suspense>
   );

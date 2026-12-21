@@ -24,6 +24,6 @@ export async function TruckLogin({ slug, base }: { slug: string; base: string })
 }
 
 function OwnerLink({ base }: { base: string }) {
-  return <Link className="font-semibold text-sky-700" href={`${base}/login`}>دخول المالك بالإيميل</Link>;
+  return <Link href={`${base}/login`}>دخول المالك بالإيميل</Link>;
 }
 

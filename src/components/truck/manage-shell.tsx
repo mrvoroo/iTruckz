@@ -9,8 +9,8 @@ export function ManageShell({ tenantName, base, title, subtitle, children }: { t
       <TruckHeader name={tenantName} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-5 p-5">
         <div>
-          <Link href={base || "/"} className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> الرئيسية</Link>
-          <h1 className="mt-2 font-display text-2xl font-bold">{title}</h1>
+          <Link href={base || "/"} className="-mt-2 inline-flex min-h-12 items-center gap-1 rounded-lg pe-3 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> الرئيسية</Link>
+          <h1 className="font-display text-3xl font-bold">{title}</h1>
           <p className="mt-1 text-ink-3">{subtitle}</p>
         </div>
         {children}

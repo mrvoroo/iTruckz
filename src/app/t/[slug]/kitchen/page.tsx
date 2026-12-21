@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/kit";
 import { notFound, redirect } from "next/navigation";
 import { TruckHeader } from "@/components/truck/truck-header";
+import { Unplug } from "lucide-react";
+import { Notice } from "@/components/kit";
 import { OrdersNav } from "@/components/orders/orders-nav";
 import { KitchenBoard, type KitchenOrder } from "@/components/orders/kitchen-board";
 import { SubscriptionEnded } from "@/components/truck/subscription-ended";
@@ -40,25 +43,25 @@ async function Kitchen({ params }: { params: Promise<{ slug: string }> }) {
   }));
 
   return (
-    <>
+    <div className="dark min-h-dvh bg-background text-foreground">
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-6xl gap-4 p-5">
+      <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:p-5">
         <div className="mx-auto w-full max-w-xl"><OrdersNav base={base} active="kitchen" role={m.role} truckName={truck?.name} /></div>
         {!canSell(m.tenant) ? (
           <SubscriptionEnded status={m.tenant.status} />
         ) : !truck ? (
-          <p className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">إنت مش مربوط بعربة. كلّم صاحب العربة.</p>
+          <Notice tone="warn" icon={Unplug} role="alert">حسابك غير مربوط بعربة. كلّم صاحب العربة يربطك.</Notice>
         ) : (
           <KitchenBoard slug={slug} tenantId={m.tenant.id} orders={orders} />
         )}
       </main>
-    </>
+    </div>
   );
 }
 
 export default function KitchenPage(props: PageProps<"/t/[slug]/kitchen">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton dark width="max-w-6xl" />}>
       <Kitchen params={props.params} />
     </Suspense>
   );

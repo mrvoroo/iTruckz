@@ -4,8 +4,8 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
 
-const arabic = IBM_Plex_Sans_Arabic({ variable: "--font-arabic", subsets: ["arabic", "latin"], weight: ["400", "500", "600", "700"] });
-const display = Readex_Pro({ variable: "--font-display-ar", subsets: ["arabic", "latin"], weight: ["500", "600", "700"] });
+const arabic = IBM_Plex_Sans_Arabic({ variable: "--font-arabic", subsets: ["arabic", "latin"], weight: ["400", "600", "700"] });
+const display = Readex_Pro({ variable: "--font-display-ar", subsets: ["arabic", "latin"] });
 
 export const metadata: Metadata = {
   title: { default: "iTruckz — نظام الفود ترك", template: "%s · iTruckz" },
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#0369a1", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#08202f", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
