@@ -132,5 +132,7 @@ select tests.throws($$select public.issue_invoice((select card1 from w7))$$, 'م
 reset role;
 update public.tenants set vat_number = null where slug = 'karak-a';
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 5 ACCOUNTS TESTS PASSED

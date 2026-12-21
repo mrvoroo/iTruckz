@@ -68,5 +68,7 @@ select public.place_order(ta, jsonb_build_object('id', runner_paid, 'truck_id', 
 select tests.throws($$update public.orders set status = 'cancelled', cancel_reason = 'x' where id = (select runner_paid from w5)$$, 'المندوب ما يلغي طلب مدفوع');
 reset role;
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL CANCEL/REFUND TESTS PASSED

@@ -66,5 +66,7 @@ delete from public.tenants where id = (select t from gone);
 select tests.ok(not exists (select 1 from public.tenants where slug = 'gone-test'), 'مسح العميل كله اشتغل');
 select tests.ok(not exists (select 1 from public.memberships where tenant_id = (select t from gone)), 'الموظفين اتمسحوا معاه');
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 5 OFFLINE TESTS PASSED

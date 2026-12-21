@@ -70,5 +70,7 @@ update public.orders set status = 'cancelled', cancel_reason = 'العميل م�
 select tests.ok((select cancelled_by from public.orders where id = (select o2 from w4)) = auth.uid(), 'اسم اللي ألغى اتسجّل');
 reset role;
 
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+
 \o
 \echo ALL WEEK 3 TESTS PASSED
