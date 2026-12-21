@@ -124,7 +124,7 @@ function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
           <Stat label="الإيراد" value={N(r.revenue)} />
           {N(r.vat) ? <Stat label="الضريبة" value={-N(r.vat)} /> : null}
           <Stat label="تكلفة البضاعة" value={-N(r.cost)} />
-          {N(r.waste) ? <Stat label="هدر (اتجهز واتلغى)" value={-N(r.waste)} /> : null}
+          {N(r.waste) ? <Stat label="هدر (اتجهز واتلغى أو رجع)" value={-N(r.waste)} /> : null}
           <Stat label="المصاريف" value={-N(r.expenses)} />
         </dl>
       </section>

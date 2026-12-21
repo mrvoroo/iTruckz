@@ -2,19 +2,20 @@
 
 import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Banknote, LoaderCircle, ReceiptText } from "lucide-react";
+import { Ban, Banknote, LoaderCircle, Phone, ReceiptText, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { advanceOrder, cancelOrder, payOrder } from "@/app/t/[slug]/order-actions";
+import { advanceOrder, cancelOrder, payOrder, refundOrder, type ActionResult } from "@/app/t/[slug]/order-actions";
 import { issueInvoice } from "@/app/t/[slug]/accounts-actions";
 import { InvoicePanel } from "@/components/accounts/invoice-panel";
+import { StartShiftSheet } from "@/components/accounts/start-shift";
 import type { PaymentMethod } from "@/lib/validation";
 import { PAYMENT_LABEL, STATUS_LABEL, SUGAR_LABEL, money } from "./labels";
 import type { BankAccount } from "./order-screen";
 
 export type OrderCard = {
-  id: string; number: number; status: string; paymentStatus: string; paymentMethod: string; total: number; createdAt: string;
+  id: string; truckId: string; phone: string | null; refundReason: string | null; number: number; status: string; paymentStatus: string; paymentMethod: string; total: number; createdAt: string;
   carType: string | null; carColor: string | null; plate: string | null; cancelReason: string | null;
   items: { name: string; qty: number; sugar: string | null; note: string | null }[];
 };
@@ -62,12 +63,14 @@ export function OrdersList({ slug, base, orders, banks, canUnpay }: { slug: stri
 }
 
 function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
-  const [panel, setPanel] = useState<"pay" | "cancel" | "invoice" | null>(null);
+  const [panel, setPanel] = useState<"pay" | "cancel" | "refund" | "invoice" | null>(null);
   const [invoice, setInvoice] = useState<{ url: string; number: number } | null>(null);
   const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
   const [reason, setReason] = useState("");
   const [refunded, setRefunded] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // خطوة كاش احتاجت وردية: نحفظها ونكمّلها بعد الفتح
+  const [retry, setRetry] = useState<(() => Promise<ActionResult>) | null>(null);
   // رقم الدفعة ثابت لنفس الاختيار، فلو الرد ضاع وداس تاني ما تتسجلش مرتين
   const payment = useRef<{ key: string; id: string } | null>(null);
   const pay = (method: PaymentMethod) => {
@@ -84,7 +87,13 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
   const time = new Date(o.createdAt).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
   const car = [o.carType, o.carColor, o.plate].filter(Boolean).join(" · ");
 
-  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); else setPanel(null); });
+  const run = (fn: () => Promise<ActionResult>) => start(async () => {
+    setError(null);
+    const r = await fn();
+    if (r.code === "shift_required") setRetry(() => fn);
+    else if (r.error) setError(r.error);
+    else setPanel(null);
+  });
 
   return (
     <article className={cn("grid gap-3 rounded-[var(--radius-card)] border border-line bg-card p-4 shadow-[var(--shadow-card)]", closed && "opacity-75")}>
@@ -96,7 +105,13 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
         </span>
         <span className="ms-auto text-xs text-ink-3">{time}</span>
       </header>
-      {car ? <p className="font-semibold text-ink-2">{car}</p> : null}
+      {retry ? <StartShiftSheet slug={slug} truckId={o.truckId} onClose={() => setRetry(null)} onOpened={() => { setRetry(null); run(retry); }} /> : null}
+      {car || o.phone ? (
+        <div className="flex items-center gap-2">
+          <p className="flex-1 font-semibold text-ink-2">{car}</p>
+          {o.phone ? <a href={`tel:${o.phone}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-sky-700"><Phone className="size-4" /> اتصل</a> : null}
+        </div>
+      ) : null}
       <ul className="grid gap-1 text-sm">
         {o.items.map((i, k) => (
           <li key={k} className="flex flex-wrap items-baseline gap-x-2">
@@ -108,6 +123,7 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
         ))}
       </ul>
       {o.status === "cancelled" && o.cancelReason ? <p className="text-sm text-bad">سبب الإلغاء: {o.cancelReason}</p> : null}
+      {o.refundReason ? <p className="text-sm text-bad">سبب المرتجع: {o.refundReason}</p> : null}
       <div className="flex items-center justify-between">
         <span className="text-sm text-ink-3">الإجمالي</span>
         <span className="num font-display text-xl font-bold">{money(o.total)} <small className="text-sm font-normal text-ink-3">ر.س</small></span>
@@ -187,6 +203,19 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
             <Button type="submit" variant="destructive" className="flex-1" disabled={pending || !reason.trim() || (paid && refunded === null)}>
               {pending ? <LoaderCircle className="animate-spin" /> : null} إلغاء الطلب
             </Button>
+            <Button type="button" variant="outline" onClick={() => setPanel(null)}>رجوع</Button>
+          </div>
+        </form>
+      ) : null}
+      {o.status === "delivered" && paid && canUnpay && panel !== "refund" ? (
+        <Button variant="ghost" size="sm" className="justify-self-start text-bad" onClick={() => { setReason(""); setPanel("refund"); }}><Undo2 /> رجّع الفلوس</Button>
+      ) : null}
+      {panel === "refund" ? (
+        <form className="grid gap-3 rounded-xl bg-bad-bg/60 p-3" onSubmit={(e) => { e.preventDefault(); run(() => refundOrder(slug, o.id, reason)); }}>
+          <p className="font-semibold">ترجّع للعميل <span className="num">{money(o.total)}</span> ر.س كاملة، بنفس طريقة الدفع.</p>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب المرتجع" autoFocus maxLength={140} aria-label="سبب المرتجع" className="bg-card" />
+          <div className="flex gap-2">
+            <Button type="submit" variant="destructive" className="flex-1" disabled={pending || !reason.trim()}>{pending ? <LoaderCircle className="animate-spin" /> : null} رجّع الفلوس</Button>
             <Button type="button" variant="outline" onClick={() => setPanel(null)}>رجوع</Button>
           </div>
         </form>

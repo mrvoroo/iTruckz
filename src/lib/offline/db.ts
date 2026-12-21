@@ -13,10 +13,11 @@ export type OutboxOrder = {
   state: "pending" | "failed";
   error?: string;
   tries: number;
+  seq?: number; // رقمه المتسلسل على الجهاز، عشان لو اتمسح يبان عند المالك
 };
 
 export type LocalCustomer = { key: string; slug: string; plate: string; info: CustomerInfo };
-export type Meta = { key: string; value: number };
+export type Meta = { key: string; value: number | string };
 
 class OfflineDB extends Dexie {
   outbox!: Table<OutboxOrder, string>;
@@ -28,6 +29,11 @@ class OfflineDB extends Dexie {
       outbox: "id, slug, state, createdAt",
       customers: "key, slug",
       meta: "key",
+    });
+    // نسخة العملاء القديمة كان فيها جوالات كاملة: نمسحها وتنزل من جديد من غيرها
+    this.version(2).upgrade(async (tx) => {
+      await tx.table("customers").clear();
+      await tx.table("meta").clear();
     });
   }
 }

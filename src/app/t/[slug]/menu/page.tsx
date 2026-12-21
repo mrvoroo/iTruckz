@@ -20,9 +20,9 @@ async function Menu({ params }: { params: Promise<{ slug: string }> }) {
   const supabase = await supabaseServer();
   const [{ data: cats }, { data: rows }] = await Promise.all([
     supabase.from("categories").select("id, name").order("sort").order("name"),
-    supabase.from("products").select("id, name, price, cost, category_id, has_sugar, active").order("sort").order("name"),
+    supabase.rpc("products_with_cost", { p_tenant: me.member.tenant.id }), // التكلفة للمدير بس، ومن الدالة دي
   ]);
-  const products: Product[] = (rows ?? []).map((p) => ({
+  const products: Product[] = ((rows ?? []) as { id: string; name: string; price: number; cost: number; category_id: string | null; has_sugar: boolean; active: boolean }[]).map((p) => ({
     id: p.id, name: p.name, price: Number(p.price), cost: Number(p.cost), categoryId: p.category_id, hasSugar: p.has_sugar, active: p.active,
   }));
 

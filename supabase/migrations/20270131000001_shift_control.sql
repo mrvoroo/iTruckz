@@ -70,6 +70,7 @@ create table public.alert_rules (
   cancel_min int not null default 3 check (cancel_min between 1 and 100),
   unpaid_minutes int not null default 30 check (unpaid_minutes between 5 and 1440),
   open_hours int not null default 16 check (open_hours between 1 and 168),
+  expense_limit numeric(8, 2) not null default 100 check (expense_limit between 0 and 10000), -- مصاريف المندوب من الدرج في الوردية
   check (repeat_count <= repeat_window)
 );
 
@@ -169,10 +170,12 @@ create or replace function public.active_phones(p_tenant uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if coalesce(app.my_role(p_tenant) not in ('owner', 'admin', 'runner'), true) then raise exception 'forbidden' using errcode = '42501'; end if;
-  return (select coalesce(jsonb_object_agg(o.id, coalesce(o.phone, c.phone)), '{}'::jsonb)
+  return (select coalesce(jsonb_object_agg(o.id, x.phone), '{}'::jsonb)
     from public.orders o left join public.customers c on c.tenant_id = o.tenant_id and c.id = o.customer_id
+    -- المندوب: الرقم اللي اتكتب في الطلب بس. من غير كده طلب وهمي على أي لوحة يطلّع جوال صاحبها
+    cross join lateral (select case when app.is_manager(p_tenant) then coalesce(o.phone, c.phone) else o.phone end phone) x
     where o.tenant_id = p_tenant and o.status not in ('delivered', 'cancelled') and o.business_day >= app.business_day(p_tenant, now()) - 1
-      and app.can_see_truck(p_tenant, o.truck_id) and coalesce(o.phone, c.phone) is not null);
+      and app.can_see_truck(p_tenant, o.truck_id) and x.phone is not null);
 end $$;
 
 -- العميل باللوحة. المندوب: آخر 3 أرقام من الجوال، وأصناف آخر طلب من عربته بس
@@ -220,7 +223,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare r public.alert_rules;
 begin
   select * into r from public.alert_rules x where x.tenant_id = t;
-  if not found then r := row(t, true, 10, 3, 10, 5, 3, 30, 16)::public.alert_rules; end if;
+  if not found then r := row(t, true, 10, 3, 10, 5, 3, 30, 16, 100)::public.alert_rules; end if;
   return r;
 end $$;
 
@@ -324,7 +327,7 @@ begin
   begin
     v_new := jsonb_populate_record(v_old, p_rules - 'tenant_id');
     update public.alert_rules x set blind_count = v_new.blind_count, shortage_limit = v_new.shortage_limit, repeat_count = v_new.repeat_count, repeat_window = v_new.repeat_window,
-      cancel_pct = v_new.cancel_pct, cancel_min = v_new.cancel_min, unpaid_minutes = v_new.unpaid_minutes, open_hours = v_new.open_hours
+      cancel_pct = v_new.cancel_pct, cancel_min = v_new.cancel_min, unpaid_minutes = v_new.unpaid_minutes, open_hours = v_new.open_hours, expense_limit = v_new.expense_limit
     where x.tenant_id = p_tenant returning * into v_new;
   exception when check_violation or not_null_violation or invalid_text_representation or numeric_value_out_of_range then
     raise exception 'invalid_rule';
@@ -380,14 +383,16 @@ declare v public.shifts; v_last public.shifts; v_left numeric(12, 2); v_gap nume
 begin
   if not app.can_run_shift(p_tenant, p_truck) then raise exception 'forbidden' using errcode = '42501'; end if;
   if coalesce(p_opening, 0) < 0 or p_opening > 1000000 then raise exception 'invalid_amount'; end if;
-  -- قفل آخر وردية: تسليم كاشها ما يتسجلش في نفس اللحظة
-  select * into v_last from public.shifts s where s.tenant_id = p_tenant and s.truck_id = p_truck and s.closed_at is not null order by s.closed_at desc limit 1 for update;
+  -- فتح واحد في المرة للعربة، قبل ما نقرا آخر وردية: من غيره فتح مستني وقت التقفيل يقارن بوردية أقدم والفرق يضيع
+  perform 1 from public.trucks x where x.tenant_id = p_tenant and x.id = p_truck for no key update;
   select * into v from public.shifts s where s.tenant_id = p_tenant and s.truck_id = p_truck and s.closed_at is null;
   if found then
     -- نفس الشخص داس مرتين (أو الرد ضاع): نفس الوردية. غير كده: فيه وردية شغالة من جهاز تاني
     if v.opened_by = auth.uid() and v.opening_cash = coalesce(p_opening, 0) and v.opened_at > now() - interval '2 minutes' then return v; end if;
     raise exception 'shift_already_open';
   end if;
+  -- قفل آخر وردية: تسليم كاشها ما يتسجلش في نفس اللحظة
+  select * into v_last from public.shifts s where s.tenant_id = p_tenant and s.truck_id = p_truck and s.closed_at is not null order by s.closed_at desc limit 1 for update;
   if v_last.id is not null then
     select v_last.counted_cash - coalesce(sum(m.amount), 0) into v_left from public.cash_movements m where m.shift_id = v_last.id and m.after_close;
     v_gap := coalesce(p_opening, 0) - v_left;
@@ -451,6 +456,11 @@ begin
     perform app.raise_alert(s.tenant_id, s.truck_id, case when v_diff < 0 then 'shortage' else 'overage' end, case when v_diff < 0 then 'bad' else 'warn' end, s.opened_by, 'diff:' || s.id,
       jsonb_build_object('shift_id', s.id, 'difference', v_diff, 'expected_cash', v_expected, 'counted_cash', p_counted, 'closed_by', s.closed_by, 'note', s.note));
   end if;
+  -- «ادفع بعدين» لسه مفتوح وقت التقفيل: ممكن فلوسه اتقبضت وما اتسجلتش
+  if (v_sum ->> 'unpaid_count')::int > 0 then
+    perform app.raise_alert(s.tenant_id, s.truck_id, 'unpaid_at_close', 'bad', auth.uid(), 'unpaid_close:' || s.id,
+      jsonb_build_object('shift_id', s.id, 'count', v_sum -> 'unpaid_count', 'total', v_sum -> 'unpaid_total'));
+  end if;
   -- عجز متكرر: أي عجز من ريال وفوق (حتى لو تحت حد التنبيه)، لأي حد فتح أو قفل، ما عدا المالك
   if v_diff <= -1 then
     for v_who in
@@ -459,7 +469,9 @@ begin
     loop
       select count(*) into v_short from (
         select x.counted_cash - x.expected_cash d from public.shifts x
-        where x.tenant_id = s.tenant_id and x.closed_at is not null and v_who in (x.opened_by, x.closed_by) order by x.closed_at desc limit r.repeat_window) z where z.d <= -1;
+        where x.tenant_id = s.tenant_id and x.closed_at is not null and v_who in (x.opened_by, x.closed_by)
+          -- وردية فاضية ومظبوطة ما تتعدّش، عشان ما تزقّش العجز بره الحساب
+          and (x.counted_cash <> x.expected_cash or exists (select 1 from public.payments p where p.tenant_id = x.tenant_id and p.shift_id = x.id and p.method = 'cash')) order by x.closed_at desc limit r.repeat_window) z where z.d <= -1;
       if v_short >= r.repeat_count then
         perform app.raise_alert(s.tenant_id, s.truck_id, 'repeat_shortage', 'bad', v_who, 'repeat:' || v_who || ':' || s.id,
           jsonb_build_object('shift_id', s.id, 'count', v_short, 'window', r.repeat_window));
@@ -499,7 +511,7 @@ end $$;
 
 create or replace function public.add_cash_movement(p_shift uuid, p_kind app.cash_movement_kind, p_amount numeric, p_category app.expense_category, p_note text) returns public.cash_movements
 language plpgsql security definer set search_path = '' as $$
-declare s public.shifts;
+declare s public.shifts; m public.cash_movements; v_total numeric(12, 2);
 begin
   select * into s from public.shifts x where x.id = p_shift;
   if not found or not app.can_run_shift(s.tenant_id, s.truck_id) then raise exception 'forbidden' using errcode = '42501'; end if;
@@ -510,7 +522,17 @@ begin
     if p_kind = 'expense' and p_category is not null and nullif(trim(coalesce(p_note, '')), '') is null then raise exception 'note_required'; end if;
   end if;
   -- المدير بيسجل إنه هو اللي استلم
-  return app.write_movement(p_shift, p_kind, p_amount, p_category, p_note, auth.uid(), auth.uid());
+  m := app.write_movement(p_shift, p_kind, p_amount, p_category, p_note, auth.uid(), auth.uid());
+  if p_kind = 'handover' and not app.is_owner(s.tenant_id) then
+    -- أدمن استلم من غير تأكيد حد تاني
+    perform app.raise_alert(s.tenant_id, s.truck_id, 'admin_handover', 'warn', auth.uid(), 'handover:' || m.id, jsonb_build_object('shift_id', s.id, 'amount', m.amount, 'note', m.note));
+  elsif p_kind = 'expense' and not app.is_manager(s.tenant_id) then
+    select sum(x.amount) into v_total from public.cash_movements x where x.tenant_id = s.tenant_id and x.shift_id = s.id and x.kind = 'expense';
+    if v_total > (app.alert_rules_of(s.tenant_id)).expense_limit then
+      perform app.raise_alert(s.tenant_id, s.truck_id, 'big_expense', 'warn', auth.uid(), 'expense:' || m.id, jsonb_build_object('shift_id', s.id, 'amount', m.amount, 'total', v_total, 'note', m.note));
+    end if;
+  end if;
+  return m;
 end $$;
 
 -- للسيرفر بس (service_role)، بعد ما يتأكد من رمز المستلم
@@ -543,6 +565,9 @@ begin
   values (m.tenant_id, m.truck_id, m.shift_id, m.kind, -m.amount, m.category, v_reason, auth.uid(), m.received_by, m.expense_id, m.id) returning * into r;
   delete from public.expenses where id = m.expense_id;
   insert into public.audit_log (tenant_id, actor, action, entity, entity_id, data) values (m.tenant_id, auth.uid(), 'void', 'cash', m.id::text, to_jsonb(r));
+  if not app.is_owner(m.tenant_id) then
+    perform app.raise_alert(m.tenant_id, m.truck_id, 'movement_void', 'bad', auth.uid(), 'void:' || m.id, jsonb_build_object('shift_id', m.shift_id, 'kind', m.kind, 'amount', m.amount, 'reason', v_reason));
+  end if;
   return r;
 end $$;
 

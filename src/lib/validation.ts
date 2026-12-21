@@ -96,6 +96,10 @@ export const orderSchema = z
     // إمتى المنيو ده نزل من السيرفر، والإجمالي اللي الموظف شافه (للمراجعة بس، السعر من السيرفر)
     menuAt: z.iso.datetime().optional(),
     clientTotal: z.number().min(0).max(9_999_999).optional(),
+    // اتحفظ على الجهاز واترفع بعدين (فالكاش يتقبل من غير وردية بعلامة)، ورقمه المتسلسل على الجهاز (عشان الناقص يبان)
+    offline: z.boolean().optional(),
+    deviceId: z.guid().optional(),
+    deviceSeq: z.number().int().min(1).max(1_000_000_000).optional(),
     items: z
       .array(z.object({ productId: z.guid(), qty: z.number().int().min(1).max(99), sugar: z.enum(SUGAR_LEVELS).nullable(), note: optText(80) }))
       .min(1, "السلة فاضية"),
@@ -123,6 +127,45 @@ export const expenseSchema = z.object({
 });
 
 export const cashSchema = amount("المبلغ لازم يكون رقم");
+
+/** حركة على درج الوردية: فكّة داخلة، أو مصروف طالع (بيدخل المصاريف لوحده) */
+export const cashMovementSchema = z
+  .object({
+    shiftId: z.guid(),
+    kind: z.enum(["in", "expense"]),
+    amount: amount("اكتب مبلغ أكبر من صفر", 0.01),
+    category: z.enum(EXPENSE_CATEGORIES).nullable(),
+    note: optText(200),
+  })
+  .refine((v) => v.kind !== "expense" || v.category !== null, { message: "اختر نوع المصروف", path: ["category"] });
+
+/** تسليم كاش: المندوب محتاج رمز المستلم. المدير بيسجل إنه هو اللي استلم */
+export const handoverSchema = z.object({
+  shiftId: z.guid(),
+  amount: amount("اكتب مبلغ أكبر من صفر", 0.01),
+  receiverId: z.guid().nullable(),
+  pin: z.string().max(4),
+  note: optText(200),
+});
+
+export const alertRulesSchema = z.object({
+  blind_count: z.boolean(),
+  shortage_limit: z.coerce.number().min(0).max(10_000),
+  expense_limit: z.coerce.number().min(0).max(10_000),
+  cancel_pct: z.coerce.number().min(0).max(100),
+  cancel_min: z.coerce.number().int().min(1).max(100),
+  unpaid_minutes: z.coerce.number().int().min(5).max(1440),
+  open_hours: z.coerce.number().int().min(1).max(168),
+}).partial();
+
+/** طلب اترفض رفعه من الجهاز: بيوصل للمدير بمحتواه زي ما هو */
+export const rejectedSchema = z.object({
+  id: z.guid(), truckId: z.guid(), label: optText(120), count: z.number().int().min(0).max(9999).optional(),
+  clientTotal: z.number().min(0).max(9_999_999).optional(), paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  plate: optText(40), carType: optText(40), carColor: optText(40), phone: optText(40), deviceCreatedAt: optText(40),
+  deviceId: z.guid().optional(), deviceSeq: z.number().int().min(1).max(1_000_000_000).optional(),
+  items: z.array(z.object({ productId: optText(60), qty: z.number() })).max(200).optional(),
+});
 
 /** الرقم الضريبي في السعودية: 15 رقم يبدأ وينتهي بـ 3 */
 export const VAT_RE = /^3\d{13}3$/;

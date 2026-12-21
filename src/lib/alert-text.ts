@@ -1,0 +1,42 @@
+// جملة لكل تنبيه، بأرقام السيرفر زي ما هي. الاختبار بيتأكد إن كل نوع في الداتابيز له جملة هنا.
+export const ALERT_KINDS = [
+  "shortage", "overage", "repeat_shortage", "opening_gap", "device_gap", "rejected_order", "no_shift", "cancel_after_prep", "many_cancels",
+  "method_change", "price_mismatch", "refund", "ready_unpaid", "shift_open_long", "late_cash", "outside_shift", "late_upload", "old_price",
+  "new_device", "off_hours", "rules_changed", "unpaid_at_close", "big_expense", "admin_handover", "movement_void",
+] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
+
+export function alertText(kind: string, d: Record<string, unknown>, names: Map<string, string>): string {
+  const sum = (v: unknown) => { const x = Math.abs(Number(v ?? 0)); return Number.isInteger(x) ? String(x) : x.toFixed(2); };
+  const order = d.number ? `طلب #${d.number}` : "طلب";
+  const who = (id: unknown) => names.get(String(id)) ?? "الموظف";
+  const reason = d.reason ? ` · «${d.reason}»` : "";
+  switch (kind) {
+    case "shortage": return `عجز ${sum(d.difference)} ر.س في الدرج. المفروض ${sum(d.expected_cash)} وانعدّ ${sum(d.counted_cash)}${d.note ? ` · «${d.note}»` : ""}`;
+    case "overage": return `زيادة ${sum(d.difference)} ر.س في الدرج. ممكن فيه بيع ما تسجّل`;
+    case "repeat_shortage": return `عجز متكرر: ${sum(d.count)} مرات في آخر ${sum(d.window)} ورديات`;
+    case "opening_gap": return `الدرج بدأ ${Number(d.gap ?? 0) < 0 ? "ناقص" : "زايد"} ${sum(d.gap)} ر.س. ${who(d.closed_by)} ترك ${sum(d.left_cash)} وانعدّ ${sum(d.opening_cash)}`;
+    case "device_gap": return Number(d.count ?? 1) === 1 ? "طلب انكتب على الجهاز وما وصل. اسأل الموظف عنه" : `${sum(d.count)} طلبات انكتبت على الجهاز وما وصلت. اسأل الموظف عنها`;
+    case "rejected_order": return `طلب من الجهاز ما انقبل بـ ${sum(d.total)} ر.س${reason}. راجعه تحت`;
+    case "no_shift": return `${order} كاش ${sum(d.cash ?? d.total)} ر.س من غير وردية مفتوحة`;
+    case "cancel_after_prep": return `${order} تلغى بعد ما بدأ تجهيزه${d.refunded ? "، والفلوس رجعت" : ""} · ${sum(d.total)} ر.س${reason}`;
+    case "many_cancels": return `إلغاء كثير اليوم: ${sum(d.cancels)} إلغاء من ${sum(d.orders)} طلب`;
+    case "method_change": return `${order} تغيّرت طريقة دفعه بعد ما اندفع · ${sum(d.total)} ر.س${reason}`;
+    case "price_mismatch": return `${order}: الشاشة قالت ${sum(d.client_total)} ر.س والمتسجل ${sum(d.total)} ر.س`;
+    case "refund": return `${order} رجعت فلوسه · ${sum(d.total)} ر.س${reason}`;
+    case "ready_unpaid": return `${order} جاهز وتأخر دفعه · ${sum(d.total)} ر.س`;
+    case "shift_open_long": return "الوردية مفتوحة من وقت طويل وما تقفّلت";
+    case "late_cash": return `${order} كاش ${sum(d.cash ?? d.total)} ر.س وصل بعد ما تقفّلت ورديته`;
+    case "outside_shift": return `${order} كاش ${sum(d.cash ?? d.total)} ر.س وقته برّا أي وردية`;
+    case "late_upload": return `${order} وصل من الجهاز بعد أكثر من يوم`;
+    case "old_price": return `${order} انباع بسعر قديم`;
+    case "new_device": return `جهاز جديد بدأ يبيع${d.number ? ` من طلب #${d.number}` : ""}. لو ما تعرفه اسأل الموظف`;
+    case "off_hours": return "بيع بعد ما تقفّلت الوردية ومن غير وردية جديدة";
+    case "rules_changed": return "تغيّرت قواعد التنبيهات";
+    case "unpaid_at_close": return `الوردية تقفّلت وفيها ${sum(d.count)} طلب ما اندفع بـ ${sum(d.total)} ر.س`;
+    case "big_expense": return `مصاريف المندوب من الدرج وصلت ${sum(d.total)} ر.س في الوردية. آخرها ${sum(d.amount)}${d.note ? ` · «${d.note}»` : ""}`;
+    case "admin_handover": return `سجّل إنه استلم كاش ${sum(d.amount)} ر.س من الدرج بنفسه`;
+    case "movement_void": return `تراجع عن ${d.kind === "handover" ? "تسليم كاش" : d.kind === "expense" ? "مصروف" : "إضافة فكّة"} ${sum(d.amount)} ر.س${reason}`;
+    default: return "تنبيه يحتاج مراجعة";
+  }
+}

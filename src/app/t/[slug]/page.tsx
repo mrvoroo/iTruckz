@@ -10,6 +10,7 @@ import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, today as businessDay, type Membership } from "@/lib/session";
+import { AlertsBanner } from "@/components/alerts/alerts-banner";
 import { LiveAlerts } from "@/components/orders/live-alerts";
 import { money } from "@/components/orders/labels";
 import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
@@ -56,6 +57,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
       <TruckHeader name={m.tenant.name} home={base || "/"} right={m.tenant.status === "trial" ? <Badge tone={days > 3 ? "info" : "warn"}><Clock className="size-3.5" /> {days} يوم تجربة</Badge> : null} />
       <main className="mx-auto grid max-w-3xl gap-4 p-5">
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={todayOrders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />
+        <AlertsBanner tenantId={m.tenant.id} base={base} />
         <section>
           <h1 className="font-display text-2xl font-bold">أهلاً {m.displayName} 👋</h1>
           <p className="mt-1 text-ink-3">عربتك جاهزة على <b dir="ltr" className="font-semibold text-ink-2">{m.tenant.slug}</b></p>
