@@ -39,7 +39,7 @@ export function BarChart({ bars, title, labelEvery = 1, height = 140 }: { bars: 
       </div>
       <div className="flex gap-0.5 text-[10px] text-ink-3" dir="ltr" aria-hidden>
         {bars.map((b, i) => (
-          <span key={b.key} className="num min-w-0 flex-1 truncate text-center">{i % labelEvery === 0 ? b.label : ""}</span>
+          <span key={b.key} className="num flex min-w-0 flex-1 justify-center overflow-visible whitespace-nowrap">{i % labelEvery === 0 ? b.label : ""}</span>
         ))}
       </div>
       <table className="sr-only">

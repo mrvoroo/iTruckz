@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveSettings } from "@/app/t/[slug]/accounts-actions";
-import { VAT_RE, normalizeNumber } from "@/lib/validation";
+import { SAUDI_CITIES, VAT_RE, normalizeNumber } from "@/lib/validation";
 
-export function SettingsForm({ slug, name: initialName, vatNumber: initialVat }: { slug: string; name: string; vatNumber: string }) {
+export function SettingsForm({ slug, name: initialName, vatNumber: initialVat, city: initialCity }: { slug: string; name: string; vatNumber: string; city: string }) {
   const [name, setName] = useState(initialName);
+  const [city, setCity] = useState(initialCity);
   const [vat, setVat] = useState(initialVat);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -22,13 +23,21 @@ export function SettingsForm({ slug, name: initialName, vatNumber: initialVat }:
         e.preventDefault();
         start(async () => {
           setError(null); setSaved(false);
-          const r = await saveSettings(slug, { name, vatNumber: vat });
+          const r = await saveSettings(slug, { name, city: city || null, vatNumber: vat });
           if (r.error) setError(r.error); else setSaved(true);
         });
       }}>
       <div className="grid gap-2">
         <Label htmlFor="s-name" className="text-base">اسم العربة</Label>
         <Input id="s-name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} maxLength={80} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="s-city" className="text-base">المدينة</Label>
+        <select id="s-city" value={city} onChange={(e) => { setCity(e.target.value); setSaved(false); }}
+          className="h-12 rounded-xl border border-input bg-card px-3 text-base outline-none focus:border-ring focus:ring-3 focus:ring-ring/50">
+          <option value="">مش محددة</option>
+          {SAUDI_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="s-vat" className="text-base">الرقم الضريبي (اختياري)</Label>

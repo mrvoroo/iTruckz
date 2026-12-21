@@ -12,11 +12,17 @@ export const otpSchema = z.object({
   token: z.string().trim().regex(/^\d{6}$/, "الكود 6 أرقام"),
 });
 
+/** المدن (لقرارات التوسع). «أخرى» للباقي */
+export const SAUDI_CITIES = ["الرياض", "جدة", "مكة", "المدينة", "الدمام", "الخبر", "الظهران", "الأحساء", "القطيف", "الجبيل", "الطائف",
+  "تبوك", "بريدة", "عنيزة", "حائل", "أبها", "خميس مشيط", "جازان", "نجران", "ينبع", "الباحة", "عرعر", "سكاكا", "أخرى"] as const;
+const citySchema = z.enum(SAUDI_CITIES, { message: "اختار المدينة" });
+
 export const signupSchema = z.object({
   businessType: z.enum(BUSINESS_TYPES, { message: "اختار نوع النشاط" }),
   name: z.string().trim().min(2, "اسم العربة حرفين على الأقل").max(80),
   slug: z.string().trim().toLowerCase().regex(SLUG_RE, "الرابط حروف إنجليزية وأرقام وشرطة، من 3 لـ 32 حرف"),
   displayName: z.string().trim().min(1, "اكتب اسمك").max(60),
+  city: citySchema,
 });
 
 export const STAFF_ROLES = ["admin", "runner", "kitchen"] as const;
@@ -117,5 +123,6 @@ export const cashSchema = amount("المبلغ لازم يكون رقم");
 export const VAT_RE = /^3\d{13}3$/;
 export const settingsSchema = z.object({
   name: z.string().trim().min(2, "اسم العربة حرفين على الأقل").max(80),
+  city: citySchema.nullable(),
   vatNumber: z.string().trim().refine((v) => v === "" || VAT_RE.test(v), "الرقم الضريبي 15 رقم يبدأ وينتهي بـ 3").transform((v) => v || null),
 });

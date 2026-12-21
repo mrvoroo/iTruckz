@@ -89,6 +89,7 @@ export async function createTenant(input: unknown): Promise<ActionResult> {
     p_slug: v.slug,
     p_business_type: v.businessType,
     p_display_name: v.displayName,
+    p_city: v.city,
   });
   if (error) {
     if (error.message.includes("slug_unavailable")) return { error: "الرابط ده اتاخد. اختار رابط ثاني" };

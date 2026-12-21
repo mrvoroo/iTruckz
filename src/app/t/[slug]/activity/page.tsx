@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { Ban, CircleDollarSign, Landmark, Lock, Receipt, Truck, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Ban, CircleDollarSign, Clock, Landmark, Lock, Receipt, Truck, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager } from "@/lib/session";
@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "سجل العمليات" };
 type Entry = { id: number; actor: string | null; action: string; entity: string; entity_id: string | null; data: Record<string, unknown> | null; at: string };
 type Row = Record<string, unknown>;
 
+const PLAN_LABEL: Record<string, string> = { basic: "أساسي", pro: "احترافي", fleet: "أسطول" };
 const ROLE: Record<string, string> = { owner: "مالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 
 /** جملة بسيطة لكل عملية */
@@ -62,7 +63,12 @@ function describe(e: Entry, orderNo: Map<string, number>): { icon: LucideIcon; t
     case "bank_accounts":
       return { icon: Landmark, text: `${e.action === "insert" ? "ضاف" : e.action === "delete" ? "مسح" : "عدّل"} حساب بنكي «${name}»` };
     case "tenant":
+      if (e.action === "suspend") return { icon: Ban, tone: "bad", text: "الاشتراك اتوقف" };
+      if (e.action === "resume") return { icon: Truck, text: "الاشتراك رجع" };
+      if (e.action === "extend_trial") return { icon: Clock, text: `التجربة اتمدّت ${Number(d.days ?? 0)} أيام` };
       return { icon: Truck, text: "سجّل العربة على iTruckz" };
+    case "subscription":
+      return { icon: BadgeCheck, text: `اتفعّل الاشتراك (${PLAN_LABEL[String(d.plan)] ?? ""}) لحد ${String(d.until ?? "")}` };
     default:
       return { icon: Receipt, text: `${e.action} ${e.entity}` };
   }
@@ -100,7 +106,7 @@ async function Activity({ params }: { params: Promise<{ slug: string }> }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-relaxed">{x.text}</p>
-                <p className="text-xs text-ink-3">{(e.actor && names.get(e.actor)) || "النظام"} · {riyadhTime(e.at)}</p>
+                <p className="text-xs text-ink-3">{(e.actor && names.get(e.actor)) || "iTruckz"} · {riyadhTime(e.at)}</p>
               </div>
             </li>
           );

@@ -97,7 +97,7 @@ export async function saveSettings(slug: string, input: unknown): Promise<Action
   const p = settingsSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const supabase = await supabaseServer();
-  const { error } = await supabase.from("tenants").update({ name: p.data.name, vat_number: p.data.vatNumber }).eq("id", m.tenant.id);
+  const { error } = await supabase.from("tenants").update({ name: p.data.name, city: p.data.city, vat_number: p.data.vatNumber }).eq("id", m.tenant.id);
   if (error) return { error: err(error.message) };
   refresh();
   return { ok: true };

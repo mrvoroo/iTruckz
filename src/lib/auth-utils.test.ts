@@ -51,7 +51,9 @@ test("اقتراح الرابط من الاسم", () => {
 });
 
 test("التحقق من نموذج التسجيل", () => {
-  const ok = signupSchema.safeParse({ businessType: "tea_karak", name: "كرك", slug: "Karak-1", displayName: "أبو فهد" });
+  const ok = signupSchema.safeParse({ businessType: "tea_karak", name: "كرك", slug: "Karak-1", displayName: "أبو فهد", city: "الرياض" });
+  assert.ok(!signupSchema.safeParse({ businessType: "tea_karak", name: "كرك", slug: "karak-1", displayName: "أبو فهد" }).success, "المدينة مطلوبة");
+  assert.ok(!signupSchema.safeParse({ businessType: "tea_karak", name: "كرك", slug: "karak-1", displayName: "أبو فهد", city: "القاهرة" }).success, "مدينة من القايمة بس");
   assert.ok(ok.success);
   assert.equal(ok.success && ok.data.slug, "karak-1", "الرابط يتحول لحروف صغيرة");
   assert.ok(!signupSchema.safeParse({ businessType: "pizza", name: "كرك", slug: "karak", displayName: "x" }).success);
@@ -87,7 +89,7 @@ test("روابط العربة حسب الدومين", () => {
 test("صفحات الدخول مشتركة على app", () => {
   assert.equal(internalPath({ kind: "platform" }, "/login"), null);
   assert.equal(internalPath({ kind: "platform" }, "/signup"), null);
-  assert.equal(internalPath({ kind: "platform" }, "/loginx"), "/platform/loginx");
+  assert.equal(internalPath({ kind: "platform" }, "/loginx"), null); // أي حاجة تانية على app: 404 من الـ proxy
   assert.equal(internalPath({ kind: "tenant", slug: "karak" }, "/login"), "/t/karak/login", "على رابط العربة: صفحة دخول العربة");
 });
 
