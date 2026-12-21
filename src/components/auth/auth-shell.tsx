@@ -9,7 +9,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       {/* نور الشباك */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_32rem_at_50%_22%,rgb(251_178_36/0.20),transparent_70%)]" />
       <div className="relative w-full max-w-md">
-        <Link href="/" className="mx-auto mb-7 flex w-fit items-center gap-2.5 rounded-xl font-display text-2xl font-bold text-white">
+        <Link href="/" className="mx-auto mb-7 flex min-h-12 w-fit items-center gap-2.5 rounded-xl font-display text-2xl font-bold text-white">
           <BrandMark /> iTruckz
         </Link>
         <div className="relative">
@@ -20,7 +20,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
             <div className="mt-6">{children}</div>
           </div>
         </div>
-        {footer ? <div className="mt-6 text-center text-sm leading-relaxed text-night-ink-2 [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">{footer}</div> : null}
+        {footer ? <div className="mt-6 text-center text-sm leading-relaxed text-night-ink-2 [&_a]:inline-flex [&_a]:min-h-12 [&_a]:items-center [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">{footer}</div> : null}
       </div>
     </main>
   );

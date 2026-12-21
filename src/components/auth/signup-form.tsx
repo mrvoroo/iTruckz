@@ -115,7 +115,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
 
       <div className="grid gap-2">
         <Label htmlFor="slug" className="text-base">رابط عربتك</Label>
-        <div dir="ltr" className="flex h-12 items-center rounded-[14px] border border-input bg-card ps-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <div dir="ltr" className="flex h-[50px] items-center rounded-[14px] border border-input bg-card ps-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
           <input
             id="slug"
             className="h-full w-0 min-w-0 flex-1 bg-transparent text-base outline-none"

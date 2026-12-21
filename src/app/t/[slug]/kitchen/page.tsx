@@ -44,8 +44,9 @@ async function Kitchen({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <div className="dark min-h-dvh bg-background text-foreground">
-      <TruckHeader name={m.tenant.name} home={base || "/"} />
+      <TruckHeader name={m.tenant.name} home={base || "/"} wide />
       <main className="mx-auto grid max-w-7xl gap-4 p-4 sm:p-5">
+        <h1 className="sr-only">المطبخ</h1>
         <div className="mx-auto w-full max-w-xl"><OrdersNav base={base} active="kitchen" role={m.role} truckName={truck?.name} /></div>
         {!canSell(m.tenant) ? (
           <SubscriptionEnded status={m.tenant.status} />

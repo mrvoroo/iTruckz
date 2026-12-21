@@ -20,7 +20,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
 
   return (
     <div className="grid gap-4">
-      <ul className="grid gap-3">
+      <ul className="grid gap-3 [&>li]:min-w-0">
         {banks.map((b) => (
           <li key={b.id} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70">
             <IconTile icon={Landmark} />
@@ -39,7 +39,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
         <form className="grid gap-4 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-2 ring-sky-200"
           onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await saveBankAccount(slug, { label, account }); if (r.error) setError(r.error); else { setAdding(false); setLabel(""); setAccount(""); } }); }}>
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold">حساب جديد</h3>
+            <h2 className="font-display text-lg font-bold">حساب جديد</h2>
             {banks.length ? <Button type="button" size="icon" variant="ghost" aria-label="إلغاء" onClick={() => setAdding(false)}><X /></Button> : null}
           </div>
           <div className="grid gap-2">

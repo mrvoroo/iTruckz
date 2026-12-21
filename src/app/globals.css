@@ -160,6 +160,12 @@
   border-radius: 0.875rem;
   animation: skeleton 1.4s ease-in-out infinite alternate;
 }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  }
+}
+@keyframes reveal { from { transform: translateY(36px); } to { transform: none; } }
 @keyframes skeleton { from { opacity: 0.9; } to { opacity: 0.4; } }
 
 .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }

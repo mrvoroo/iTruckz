@@ -154,7 +154,7 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
       }}
     >
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-lg font-bold">موظف جديد</h3>
+        <h2 className="font-display text-lg font-bold">موظف جديد</h2>
         <Button type="button" size="icon" variant="ghost" aria-label="إلغاء" onClick={onDone}><X /></Button>
       </div>
       <div className="grid gap-2">
