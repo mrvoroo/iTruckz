@@ -65,7 +65,7 @@ test("خصائص التوقيع: hash الشهادة والمُصدر والرق
   assert.equal(pick(props, /X509SerialNumber[^>]*>([^<]+)/), "123456789012345678901234567890");
   assert.equal(pick(props, /X509IssuerName[^>]*>([^<]+)/), "CN=Test Sub CA, DC=test, DC=local");
   assert.equal(pick(props, /SigningTime>([^<]+)/), "2026-12-20T00:00:00Z");
-  assert.equal(pick(doc.xml, /URI="#xadesSignedProperties".*?<ds:DigestValue>([^<]+)/), createHash("sha256").update(props).digest("base64"));
+  assert.equal(pick(doc.xml, /URI="#xadesSignedProperties".*?<ds:DigestValue>([^<]+)/), Buffer.from(createHash("sha256").update(props).digest("hex")).toString("base64")); // أداة الهيئة 3.4.9 بترفض غيره
 });
 
 test("الـ QR: العلامات 1 لـ 9 بالترتيب (SEC 4.1، GL 6)", () => {
