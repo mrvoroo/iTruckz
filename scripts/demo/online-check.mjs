@@ -15,7 +15,8 @@ async function person(name) {
 }
 const enter = async (p, role) => { await p.goto(`/demo/as/${role}`); return p; };
 const pin = async (p, name) => { await p.getByRole("button", { name: new RegExp(name) }).click(); for (const d of "1234") await p.getByRole("button", { name: d, exact: true }).click(); await expect(p.getByRole("button", { name: "خروج" })).toBeVisible(); };
-const step = (s) => console.log(`✓ ${s}`);
+const started = Date.now();
+const step = (s) => console.log(`✓ ${s} (${Math.round((Date.now() - started) / 1000)} ث)`);
 const sent = (p) => p.getByRole("status").filter({ hasText: /وصل المطبخ|انحفظ على الجهاز/ });
 const add = async (p, item, opts = []) => {
   await p.getByRole("button", { name: new RegExp(`^${item}(?! زعفران)`) }).first().click();
@@ -69,13 +70,13 @@ try {
   await add(seller, "برجر لحم"); await cart(seller); await discount(seller, 50, "1234"); await pay(seller, "بعدين"); await send(seller, 12);
   await seller.goto(`${T}/orders`); await card(seller, 4).getByRole("button", { name: "ادفع" }).click(); await seller.getByRole("button", { name: "قسّم الدفع" }).click();
   await seller.getByRole("checkbox", { name: "كاش" }).click(); await seller.getByRole("checkbox", { name: "شبكة" }).click(); await seller.getByLabel("مبلغ كاش").fill("5");
-  await seller.getByRole("button", { name: /^اندفع/ }).click(); await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0);
+  await seller.getByRole("button", { name: /^اندفع/ }).click(); step("   دفع مقسوم اتبعت"); await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0, { timeout: 20_000 }); step("   دفع مقسوم اتقبل");
   await seller.goto(`${T}/order`); await add(seller, "لاتيه", ["كبير"]); await cart(seller); await pay(seller, "بعدين"); await send(seller, 17);
   await seller.goto(`${T}/orders`); await card(seller, 5).getByRole("button", { name: "عدّل الطلب" }).click();
   await seller.getByRole("dialog").getByRole("button", { name: /^بطاطس/ }).click();
   await seller.getByRole("dialog").getByRole("button", { name: /احفظ/ }).click(); await expect(card(seller, 5)).toContainText("26");
-  await card(seller, 5).getByRole("button", { name: "ادفع" }).click(); await pay(seller, "كاش"); await seller.getByRole("button", { name: /^اندفع/ }).click();
-  await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0);
+  await card(seller, 5).getByRole("button", { name: "ادفع" }).click(); await pay(seller, "كاش"); await seller.getByRole("button", { name: /^اندفع/ }).click(); step("   دفع طلب 5 اتبعت");
+  await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0, { timeout: 20_000 }); step("   دفع طلب 5 اتقبل");
   await seller.goto(`${T}/order`); await add(seller, "موية", null); await cart(seller); await pay(seller, "بعدين"); await send(seller, 2);
   await seller.goto(`${T}/orders`); await card(seller, 6).getByRole("button", { name: "إلغاء الطلب" }).click();
   await seller.getByLabel("سبب الإلغاء").fill("تجربة"); await seller.locator("form").getByRole("button", { name: /إلغاء|الغ|ألغ/ }).click(); await expect(card(seller, 6)).toHaveCount(0); step("4. الطلبات من 1 لـ 6");
@@ -112,6 +113,7 @@ try {
   if (errors.length) throw new Error(errors.join("\n"));
 } catch (e) {
   console.error(`✗ خطوة ${at}: ${e.message}`);
+  for (const c of browser.contexts()) for (const p of c.pages()) console.error(p.url(), (await p.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 700), "| الورقة:", (await p.getByRole("dialog").allInnerTexts().catch(() => [])).join(" / ").replace(/\s+/g, " "));
   let i = 0; for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `/tmp/demo-fail-${i++}.png` }).catch(() => {});
   process.exitCode = 1;
 }

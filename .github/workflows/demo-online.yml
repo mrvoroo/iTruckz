@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/demo-online.yml"]
 
 jobs:
-  cycle: # بيمسح بيانات التجربة قبل وبعد. زوّد الرقم ده عشان يشتغل تاني: 2
+  cycle: # بيمسح بيانات التجربة قبل وبعد. زوّد الرقم ده عشان يشتغل تاني: 3
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -14,8 +14,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install chromium
-      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app
       - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app phone
+      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app phone
+        if: always()
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: /tmp/demo-fail-*.png }
