@@ -28,7 +28,7 @@ begin
     case when o.cr < 0.6 then (select c.id from hc c where c.n = 1 + floor(o.cr * o.cr * (select count(*) from hc))::int) end customer, null::timestamptz back_at
   from ho o join (select id, sum(qty * price) sub, sum(qty * cost) cost from hi group by 1) i on i.id = o.id;
   -- المرتجع بعد التسليم: ساعات منه اليوم اللي بعده
-  update hx set back_at = case kind when 'refund' then case when pay < 0.5 and day < v_today - 1 then at + interval '1 day' else at + interval '10 minutes' end when 'ok' then null when 'unpaid' then null else at + interval '5 minutes' end where true; -- where: الـ API في نسخة التجربة بيرفض update من غيرها
+  update hx set back_at = case kind when 'refund' then case when pay < 0.5 and day < v_today - 1 then at + interval '1 day' else at + interval '10 minutes' end when 'ok' then null when 'unpaid' then null else at + interval '5 minutes' end;
 
   insert into public.shifts (id, tenant_id, truck_id, opened_by, opened_at, closed_at, closed_by, opening_cash) select id, p_tenant, truck, runner, a, b, runner, 200 from hs;
   insert into public.orders (id, tenant_id, truck_id, number, business_day, customer_id, status, payment_status, payment_method, subtotal, discount_amount, total, cost_total, vat_rate, vat_amount,

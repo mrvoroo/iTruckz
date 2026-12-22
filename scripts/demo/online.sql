@@ -1,6 +1,14 @@
 -- نسخة التجربة الأونلاين بس. مش migration، وممنوع يتشغّل على الموقع التجريبي ولا الحقيقي: بيمسح كل العربات.
 -- محتاج قبله tests.seed_history من supabase/tests/reports_seed.sql
 create schema if not exists demo;
+-- الـ API بيرفض update من غير where، وفي seed_history واحدة على جدول مؤقت. بنعدّلها هنا بس، وملف الاختبارات زي ما هو
+do $$ declare f text := pg_get_functiondef('tests.seed_history(uuid, int, int)'::regprocedure); begin
+  if f not like '%interval ''5 minutes'' end where true;%' then
+    f := replace(f, 'interval ''5 minutes'' end;', 'interval ''5 minutes'' end where true;');
+    if f not like '%end where true;%' then raise exception 'seed_history اتغيرت، راجع التعديل ده'; end if;
+    execute f;
+  end if;
+end $$;
 revoke all on schema demo from public, anon, authenticated;
 revoke all on schema tests from public, anon, authenticated;
 

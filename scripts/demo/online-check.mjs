@@ -8,7 +8,7 @@ const errors = [];
 const view = PHONE ? devices["Pixel 7"] : { viewport: { width: 1366, height: 800 } };
 async function person(name) {
   const c = await browser.newContext({ ...view, defaultBrowserType: undefined, baseURL: SITE, locale: "ar-SA", timezoneId: "Asia/Riyadh" });
-  c.setDefaultTimeout(15_000);
+  c.setDefaultTimeout(8_000);
   const p = await c.newPage();
   p.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   return p;
@@ -20,8 +20,8 @@ const sent = (p) => p.getByRole("status").filter({ hasText: /وصل المطبخ
 const add = async (p, item, opts = []) => {
   await p.getByRole("button", { name: new RegExp(`^${item}(?! زعفران)`) }).first().click();
   if (opts === null) return;
-  for (const o of opts) await p.getByRole("dialog").getByText(o, { exact: true }).click();
-  await p.getByRole("button", { name: /^أضف/ }).last().click();
+  for (const o of opts) await p.getByRole("dialog").getByRole("checkbox", { name: new RegExp(`^${o}`) }).click();
+  await p.getByRole("dialog").getByRole("button", { name: /^أضف/ }).click();
 };
 const cart = async (p) => { const b = p.getByRole("button", { name: /السلة والدفع/ }); if (await b.isVisible()) await b.click(); };
 const pay = (p, m) => p.getByRole("radiogroup", { name: "طريقة الدفع" }).getByRole("radio", { name: m, exact: true }).click();
@@ -38,7 +38,7 @@ const send = async (p, total) => {
   await expect(sent(p)).toContainText(new RegExp(`(^|\\D)${total}(\\.00)?(\\D|$)`));
   await sent(p).getByRole("button", { name: "إخفاء" }).click();
 };
-const card = (p, n) => p.getByRole("listitem").filter({ hasText: new RegExp(`#${n}(\\D|$)`) }).first();
+const card = (p, n) => p.getByRole("listitem").filter({ has: p.getByText(`#${n}`, { exact: true }) }).first();
 
 let at = "";
 try {
@@ -72,15 +72,15 @@ try {
   await seller.getByRole("button", { name: /^اندفع/ }).click(); await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0);
   await seller.goto(`${T}/order`); await add(seller, "لاتيه", ["كبير"]); await cart(seller); await pay(seller, "بعدين"); await send(seller, 17);
   await seller.goto(`${T}/orders`); await card(seller, 5).getByRole("button", { name: "عدّل الطلب" }).click();
-  await seller.getByRole("button", { name: "أضف صنف" }).click(); await seller.getByRole("button", { name: /^بطاطس/ }).click();
-  await seller.getByRole("button", { name: /احفظ/ }).click(); await expect(card(seller, 5)).toContainText("26");
+  await seller.getByRole("dialog").getByRole("button", { name: /^بطاطس/ }).click();
+  await seller.getByRole("dialog").getByRole("button", { name: /احفظ/ }).click(); await expect(card(seller, 5)).toContainText("26");
   await card(seller, 5).getByRole("button", { name: "ادفع" }).click(); await pay(seller, "كاش"); await seller.getByRole("button", { name: /^اندفع/ }).click();
   await expect(seller.getByRole("button", { name: "ادفع" })).toHaveCount(0);
   await seller.goto(`${T}/order`); await add(seller, "موية", null); await cart(seller); await pay(seller, "بعدين"); await send(seller, 2);
   await seller.goto(`${T}/orders`); await card(seller, 6).getByRole("button", { name: "إلغاء الطلب" }).click();
   await seller.getByLabel("سبب الإلغاء").fill("تجربة"); await seller.locator("form").getByRole("button", { name: /إلغاء|الغ|ألغ/ }).click(); await expect(card(seller, 6)).toHaveCount(0); step("4. الطلبات من 1 لـ 6");
 
-  at = "5"; const k1 = kitchen.getByRole("listitem").filter({ hasText: /#1(\D|$)/ }).first();
+  at = "5"; const k1 = kitchen.getByRole("article").filter({ has: kitchen.getByText("#1", { exact: true }) }).first();
   await k1.getByRole("button", { name: "ابدأ التجهيز" }).click(); await k1.getByRole("button", { name: "جاهز" }).click();
   await card(seller, 1).getByRole("button", { name: /سلّم/ }).click(); await expect(card(seller, 1)).toHaveCount(0); step("5. التجهيز والتسليم");
 
@@ -89,12 +89,12 @@ try {
   await add(seller, "شاي أحمر", null); await cart(seller); await pay(seller, "شبكة"); await send(seller, 3);
   await seller.context().setOffline(false); await expect(kitchen.getByText("شاي أحمر")).toHaveCount(1, { timeout: 40_000 }); step("6. النت يقطع ويرجع");
 
-  at = "7"; await seller.goto(`${T}/shift`); await seller.getByRole("button", { name: "مصروف" }).click(); await seller.getByLabel(/المبلغ|كم/).first().fill("15");
+  at = "7"; await seller.goto(`${T}/shift`); await seller.getByRole("button", { name: "مصروف" }).click(); await seller.getByRole("radio", { name: "بضاعة" }).or(seller.getByRole("radio")).first().click(); await seller.getByLabel("المبلغ").fill("15");
   await seller.getByLabel("ملاحظة").fill("ثلج"); await seller.getByRole("button", { name: "سجّل", exact: true }).click(); await expect(seller.locator("main")).toContainText("15");
   await seller.getByRole("button", { name: "شي تلف" }).click(); await seller.getByLabel("كم حبة؟").fill("1"); await seller.getByRole("radio", { name: "خرب" }).click(); await seller.getByRole("button", { name: "سجّل", exact: true }).click(); await expect(seller.getByText("تسجّل التالف")).toBeVisible();
   const manager = await person("manager"); await enter(manager, "manager"); await pin(manager, "ريم"); await manager.goto(`${T}/orders`); await manager.getByRole("tab", { name: /خلصت/ }).click();
-  await card(manager, 1).getByRole("button", { name: "رجّع الفلوس" }).click(); await manager.getByLabel("سبب المرتجع").fill("تجربة"); await manager.locator("form").getByRole("button", { name: /رجّع|تأكيد|أكّد/ }).last().click();
-  await expect(card(manager, 1)).toContainText(/مرتجع|رجعت|انرجع/); step("7. مصروف وتالف ومرتجع");
+  await card(manager, 1).getByRole("button", { name: "رجّع الفلوس" }).click(); await manager.getByLabel("سبب المرتجع").fill("تجربة"); await manager.locator("form").getByRole("button", { name: "رجّع الفلوس" }).click();
+  await expect(card(manager, 1)).toContainText("سبب المرتجع: تجربة"); step("7. مصروف وتالف ومرتجع");
 
   at = "8"; await seller.goto(`${T}/shift`); await seller.getByRole("button", { name: "عدّ وقفّل الوردية" }).click(); await seller.getByLabel("كم طلع؟").fill("205"); await seller.getByRole("button", { name: "التالي" }).click();
   await expect(seller.locator("main")).not.toContainText("225"); await seller.getByRole("button", { name: "العدّ نهائي، قفّل" }).click(); await expect(seller.getByText(/عجز\s*20/).first()).toBeVisible(); step("8. عجز 20 (يعني الدرج 225)");
