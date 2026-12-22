@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, isManager } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkPin } from "@/lib/check-pin";
+import { errorCode, errorText, LOGIN_TEXT } from "@/lib/errors";
 import {
   orderSchema, rejectedSchema, bankAccountSchema, approveDiscountSchema, discountSchema, editOrderSchema, paymentPartsSchema, PAYMENT_METHODS, type PaymentMethod, firstError,
 } from "@/lib/validation";
@@ -18,47 +19,7 @@ async function member(slug: string) {
   return me && m && m.tenant.slug === slug ? { ...m, userId: me.userId } : null;
 }
 
-const ORDER_ERRORS: Record<string, string> = {
-  // الاختيارات والخصم والتعديل
-  sold_out: "فيه صنف خلص اليوم. شيله من السلة.",
-  option_required: "فيه صنف ناقصه اختيار. افتح السلة وكمّله.",
-  option_limit: "فيه صنف اختياراته أكثر من المسموح.",
-  option_twice: "فيه اختيار مكرر في نفس الصنف.",
-  option_unavailable: "فيه اختيار انشال من المنيو. حدّث الصفحة.",
-  unknown_option: "فيه اختيار انشال من المنيو. حدّث الصفحة.",
-  discount_after_payment: "الطلب مدفوع، فما ينفع خصم. المدير يقدر يرجّع الفلوس.",
-  discount_needs_manager: "الخصم أكبر من حدّك. لازم مدير يوافق برمزه.",
-  discount_exists: "الطلب عليه خصم من قبل.",
-  discount_reason: "اكتب سبب الخصم.",
-  invalid_discount: "الخصم غير صحيح.",
-  invalid_receiver: "المدير هذا موقوف. اختر مدير ثاني.",
-  invalid_item: "الطلب تغيّر من جهاز ثاني. حدّث الصفحة.",
-  subscription_inactive: "اشتراك العربة متوقف، فالبيع واقف.",
-  forbidden_truck: "أنت غير مسجّل على هذه العربة.",
-  forbidden: "ما عندك صلاحية.",
-  unknown_product: "فيه منتج انشال من المنيو. حدّث الصفحة.",
-  empty_order: "ما بقى في الطلب شي. لو العميل ما يبيه، ألغِ الطلب.",
-  paid_needs_method: "اختر طريقة الدفع.",
-  invalid_transition: "هذه الخطوة ما تنفع الحين.",
-  deliver_requires_payment: "لازم الطلب يندفع قبل التسليم.",
-  cancel_requires_reason: "اكتب سبب الإلغاء.",
-  runner_cannot_cancel_paid: "الطلب مدفوع. المدير بس يلغيه.",
-  order_closed: "الطلب تقفّل خلاص.",
-  kitchen_forbidden: "المطبخ ما يقدر يسوي هذا.",
-  // أكواد دفتر الدفعات
-  already_paid: "الطلب مدفوع من قبل. حدّث الصفحة.",
-  payment_mismatch: "المبلغ ما يطابق إجمالي الطلب. حدّث الصفحة وجرّب مرة ثانية.",
-  unknown_bank: "الحساب البنكي هذا غير موجود. اختر حساب ثاني.",
-  invalid_qty: "الكمية لازم تكون من 1 إلى 99.",
-  not_paid: "الطلب ما هو مدفوع. حدّث الصفحة.",
-  reason_required: "اكتب سبب التغيير.",
-  refund_choice_required: "حدّد أول: رجّعت الفلوس للعميل أو لا؟",
-  invalid_phone: "رقم الجوال غير صحيح.",
-  shift_required: "ابدأ الوردية أول عشان الكاش ينحسب.",
-  not_delivered: "الطلب ما تسلّم بعد. استخدم «إلغاء».",
-};
-const orderError = (msg: string) => Object.entries(ORDER_ERRORS).find(([k]) => msg.includes(k))?.[1] ?? "صارت مشكلة. جرّب مرة ثانية";
-const fail = (msg: string): ActionResult => ({ error: orderError(msg), code: msg.includes("shift_required") ? "shift_required" : undefined });
+const fail = (msg: string): ActionResult => ({ error: errorText(msg), code: errorCode(msg) === "shift_required" ? "shift_required" : undefined });
 
 /** طلب جديد. الـ id من الجهاز، فلو اتبعت مرتين ما يتكررش. */
 export async function placeOrder(slug: string, input: unknown): Promise<ActionResult & { retry?: boolean; number?: number; total?: number }> {
@@ -95,9 +56,10 @@ export async function placeOrder(slug: string, input: unknown): Promise<ActionRe
     },
   });
   if (error) {
-    // غلط معروف (منتج اتشال، اشتراك متوقف…) يتعرض للموظف. أي غلط تاني غالباً مؤقت فنحاول تاني
-    const known = Object.keys(ORDER_ERRORS).some((k) => error.message.includes(k));
-    return known ? fail(error.message) : { error: "السيرفر ما يرد. بنحاول مرة ثانية", retry: true };
+    // غلط معروف (منتج اتشال، اشتراك متوقف…) يتعرض للموظف. أي غلط تاني، أو دخول انتهى، مؤقت: الطلب يفضل محفوظ ونحاول تاني
+    const code = errorCode(error.message);
+    if (code === "not_authenticated") return { error: LOGIN_TEXT, retry: true };
+    return code ? fail(error.message) : { error: "السيرفر ما يرد. بنحاول مرة ثانية", retry: true };
   }
   const row = data as { number: number; total: number } | null;
   return { ok: true, number: row?.number, total: Number(row?.total ?? 0) };
@@ -131,10 +93,10 @@ export async function customersSnapshot(slug: string): Promise<CustomerInfo[] | 
 // ---------- حالة الطلب ----------
 export async function advanceOrder(slug: string, id: string, to: "preparing" | "ready" | "delivered"): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("advance_order", { p_order: id, p_to: to });
-  if (error) return { error: orderError(error.message) };
+  if (error) return { error: errorText(error.message) };
   refresh();
   return { ok: true };
 }
@@ -145,7 +107,7 @@ export async function advanceOrder(slug: string, id: string, to: "preparing" | "
  */
 export async function payOrder(slug: string, id: string, input: unknown): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const p = paymentPartsSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const supabase = await supabaseServer();
@@ -174,7 +136,7 @@ export async function changePaymentMethod(slug: string, id: string, method: Paym
 // ---------- التعديل والخصم و«خلص» ----------
 export async function editOrder(slug: string, id: string, input: unknown): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const p = editOrderSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const supabase = await supabaseServer();
@@ -189,7 +151,7 @@ export async function editOrder(slug: string, id: string, input: unknown): Promi
 
 export async function discountOrder(slug: string, id: string, input: unknown): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const p = discountSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const supabase = await supabaseServer();
@@ -202,7 +164,7 @@ export async function discountOrder(slug: string, id: string, input: unknown): P
 /** خصم فوق حد المندوب: رمز المدير بيتأكد هنا، والداتابيز بتاخد «مين وافق» بس (الرمز ما بيوصلهاش) */
 export async function approveDiscount(slug: string, input: unknown): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m || m.role === "kitchen") return { error: "سجّل دخولك مرة ثانية" };
+  if (!m || m.role === "kitchen") return { error: LOGIN_TEXT };
   const p = approveDiscountSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const v = p.data;
@@ -216,7 +178,7 @@ export async function approveDiscount(slug: string, input: unknown): Promise<Act
 
 export async function setSoldOut(slug: string, productId: string, out: boolean): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("set_sold_out", { p_product: productId, p_out: out });
   if (error) return fail(error.message);
@@ -230,7 +192,7 @@ export async function setSoldOut(slug: string, productId: string, out: boolean):
  */
 export async function cancelOrder(slug: string, id: string, reason: string, refunded: boolean | null = null): Promise<ActionResult> {
   const m = await member(slug);
-  if (!m) return { error: "سجّل دخولك مرة ثانية" };
+  if (!m) return { error: LOGIN_TEXT };
   const r = reason.trim().slice(0, 140);
   if (!r) return { error: "اكتب سبب الإلغاء" };
   const supabase = await supabaseServer();
@@ -281,7 +243,7 @@ export async function saveBankAccount(slug: string, input: unknown): Promise<Act
   const supabase = await supabaseServer();
   const { count } = await supabase.from("bank_accounts").select("id", { count: "exact", head: true });
   const { error } = await supabase.from("bank_accounts").insert({ tenant_id: m.tenant.id, ...p.data, is_default: !count });
-  if (error) return { error: "ما قدرنا نحفظ الحساب" };
+  if (error) return { error: "ما قدرنا نحفظ الحساب. جرّب مرة ثانية." };
   refresh();
   return { ok: true };
 }
@@ -291,7 +253,7 @@ export async function deleteBankAccount(slug: string, id: string): Promise<Actio
   if (!m || !isManager(m.role)) return { error: "المالك أو الأدمن بس" };
   const supabase = await supabaseServer();
   const { error } = await supabase.from("bank_accounts").delete().eq("id", id).eq("tenant_id", m.tenant.id);
-  if (error) return { error: "الحساب ده عليه طلبات، فما ينفع يتحذف" };
+  if (error) return { error: "الحساب عليه طلبات، فما ينحذف. أضف حساب جديد واستخدمه." };
   refresh();
   return { ok: true };
 }

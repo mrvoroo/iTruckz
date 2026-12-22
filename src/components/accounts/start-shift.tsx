@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, Lock, Unlock } from "lucide-react";
+import { LoaderCircle, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { IconTile, Notice } from "@/components/kit";
+import { IconTile } from "@/components/kit";
 import { openShift } from "@/app/t/[slug]/accounts-actions";
 import { normalizeNumber } from "@/lib/validation";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 /** بداية الوردية: عدّ الفكّة إجباري (صفر مقبول، بس يكتبه بنفسه) */
 export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ الوردية", autoFocus }: {
@@ -22,7 +24,7 @@ export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ ال
         e.preventDefault();
         start(async () => {
           setError(null);
-          const r = await openShift(slug, opening, truckId);
+          const r = await safely(openShift(slug, opening, truckId));
           // مفتوحة من جهاز ثاني: المطلوب حصل، نكمّل
           if (r.error && !(r.code === "shift_already_open" && onOpened)) setError(r.error);
           else onOpened?.();
@@ -41,7 +43,7 @@ export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ ال
           placeholder="0" className="num h-18 text-center font-display text-4xl font-bold" />
       </div>
       <Button type="submit" size="xl" disabled={pending || opening === ""}>{pending ? <LoaderCircle className="animate-spin" /> : <Unlock />} ابدأ الوردية</Button>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </form>
   );
 }

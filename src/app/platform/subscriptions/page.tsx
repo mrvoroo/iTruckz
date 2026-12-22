@@ -36,20 +36,20 @@ async function Subscriptions() {
     <PlatformShell base={base} active="subscriptions">
       <div>
         <h1 className="font-display text-3xl font-bold">الاشتراكات</h1>
-        <p className="text-ink-3">مين في التجربة، ومين مشترك، وباقي له قد إيه، ومين محتاج تكلّمه.</p>
+        <p className="text-ink-3">مين في التجربة، ومين مشترك، وكم باقي له، ومين يحتاج تكلّمه.</p>
       </div>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="محتاجين متابعة" value={String(soon.length)} hint="تجربة قربت تخلص أو اشتراك قرب ينتهي" tone={soon.length ? "warn" : undefined} />
+        <Stat label="يحتاجون متابعة" value={String(soon.length)} hint="تجربة قربت تخلص أو اشتراك قرب ينتهي" tone={soon.length ? "warn" : undefined} />
         <Stat label="في التجربة" value={String(trial.length + soon.filter((r) => r.t.status === "trial").length)} />
         <Stat label="مشتركين" value={String(paying.length + soon.filter((r) => r.t.status === "active").length)} tone="good" />
         <Stat label="تجديدات متوقعة (30 يوم)" value={sar(renewals)} hint={`${upcoming.length} اشتراك`} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section base={base} title="قرب ينتهي، كلّمهم" items={soon} empty="مفيش حد قرب ينتهي" />
-        <Section base={base} title="خلص أو موقوف" items={stopped} empty="مفيش" />
-        <Section base={base} title="في التجربة" items={trial} empty="مفيش حد في التجربة" />
-        <Section base={base} title="مشتركين" items={paying} empty="لسه مفيش مشتركين" />
+        <Section base={base} title="قرب ينتهي، كلّمهم" items={soon} empty="ما فيه أحد قرّب ينتهي" />
+        <Section base={base} title="خلص أو موقوف" items={stopped} empty="ما فيه" />
+        <Section base={base} title="في التجربة" items={trial} empty="ما فيه أحد في التجربة" />
+        <Section base={base} title="مشتركين" items={paying} empty="للحين ما فيه مشتركين" />
       </div>
 
       {s ? (
@@ -70,7 +70,7 @@ async function Subscriptions() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-ink-3">لسه مفيش مدفوعات</p>}
+            ) : <p className="text-sm text-ink-3">للحين ما فيه مدفوعات</p>}
           </Panel>
         </div>
       ) : null}

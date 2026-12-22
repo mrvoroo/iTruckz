@@ -12,6 +12,8 @@ import { EXPENSE_LABEL, money, riyadhTime } from "@/components/orders/labels";
 import { Choice, IconTile, Notice, listCard } from "@/components/kit";
 import { CategoryPicker } from "./category-picker";
 import { expenseIcon } from "./expense-icons";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type MoveKind = "expense" | "in" | "handover";
 export type Receiver = { id: string; name: string };
@@ -77,8 +79,8 @@ function MoveForm({ slug, shiftId, kind, manager, receivers, onDone }: {
         start(async () => {
           setError(null);
           const r = kind === "handover"
-            ? await handover(slug, { shiftId, amount, receiverId: withPin ? receiver : null, pin, note })
-            : await addCashMovement(slug, { shiftId, kind, amount, category, note });
+            ? await safely(handover(slug, { shiftId, amount, receiverId: withPin ? receiver : null, pin, note }))
+            : await safely(addCashMovement(slug, { shiftId, kind, amount, category, note }));
           setPin("");
           if (r.error) setError(r.error);
           else onDone();
@@ -109,9 +111,9 @@ function MoveForm({ slug, shiftId, kind, manager, receivers, onDone }: {
           <Input id="mv-pin" type="password" inputMode="numeric" autoComplete="off" dir="ltr" maxLength={4} value={pin}
             onChange={(e) => setPin(normalizeNumber(e.target.value).replace(/\D/g, "").slice(0, 4))} placeholder="••••" className="num h-14 text-center text-2xl tracking-[.5em]" />
         </div>
-      ) : kind === "handover" ? <p className="text-sm text-ink-3">بيتسجل إنك إنت اللي استلمت المبلغ.</p> : null}
+      ) : kind === "handover" ? <p className="text-sm text-ink-3">بينكتب إنك أنت اللي استلمت المبلغ.</p> : null}
       <Button type="submit" size="xl" disabled={pending || !ready}>{pending ? <LoaderCircle className="animate-spin" /> : null} {kind === "handover" && manager ? "استلمت المبلغ" : "سجّل"}</Button>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </form>
   );
 }
@@ -144,12 +146,12 @@ export function MovementList({ slug, items, manager, canVoid }: { slug: string; 
               ) : null}
             </div>
             {voiding === m.id ? (
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await voidMovement(slug, m.id, reason); setError(r.error ?? null); if (!r.error) setVoiding(null); }); }}>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await safely(voidMovement(slug, m.id, reason)); setError(r.error ?? null); if (!r.error) setVoiding(null); }); }}>
                 <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value.slice(0, 200))} placeholder="سبب التراجع" aria-label="سبب التراجع" />
                 <Button type="submit" variant="destructive" disabled={pending || !reason.trim()}>تراجع</Button>
               </form>
             ) : null}
-            {voiding === m.id && error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+            {voiding === m.id && error ? <ErrorNote text={error} /> : null}
           </li>
         ))}
       </ul>

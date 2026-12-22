@@ -22,7 +22,7 @@ export async function startTotp(): Promise<{ factorId?: string; qr?: string; sec
   // محاولة ربط قديمة ما كملتش: نشيلها ونبدأ من جديد
   for (const f of list?.all ?? []) if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
   const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "iTruckz" });
-  if (error || !data) return { error: "ما قدرناش نجهّز الربط. جرّب تاني" };
+  if (error || !data) return { error: "ما قدرنا نجهّز الربط. جرّب مرة ثانية" };
   return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
 }
 
@@ -38,7 +38,7 @@ export async function verifyTotp(code: string, factorId?: string): Promise<AuthR
   }
   if (!id) return { error: "اربط التطبيق الأول" };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: id, code });
-  if (error) return { error: tooMany(error.message, error.status) ? "محاولات كتير. استنى شوية" : "الكود غلط أو انتهى. جرّب الكود الجديد" };
+  if (error) return { error: tooMany(error.message, error.status) ? "محاولات كثيرة. انتظر شوي وجرّب مرة ثانية" : "الكود غلط أو انتهى. جرّب الكود الجديد" };
   refresh();
   return { ok: true };
 }

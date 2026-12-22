@@ -23,7 +23,7 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
     case "cancel_after_prep": return `${order} تلغى بعد ما بدأ تجهيزه${d.refunded ? "، والفلوس رجعت" : ""} · ${sum(d.total)} ر.س${reason}`;
     case "many_cancels": return `إلغاء كثير اليوم: ${sum(d.cancels)} إلغاء من ${sum(d.orders)} طلب`;
     case "method_change": return `${order} تغيّرت طريقة دفعه بعد ما اندفع · ${sum(d.total)} ر.س${reason}`;
-    case "price_mismatch": return `${order}: الشاشة قالت ${sum(d.client_total)} ر.س والمتسجل ${sum(d.total)} ر.س`;
+    case "price_mismatch": return `${order}: الشاشة قالت ${sum(d.client_total)} ر.س والمسجّل ${sum(d.total)} ر.س`;
     case "refund": return `${order} رجعت فلوسه · ${sum(d.total)} ر.س${reason}`;
     case "ready_unpaid": return `${order} جاهز وتأخر دفعه · ${sum(d.total)} ر.س`;
     case "shift_open_long": return "الوردية مفتوحة من وقت طويل وما تقفّلت";

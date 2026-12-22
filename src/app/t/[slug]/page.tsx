@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { ChartColumn, Check, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Avatar, Awning, Badge, Card, IconTile, Notice, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
 import { DeviceCard } from "@/components/truck/device-card";
@@ -18,6 +18,8 @@ import { money } from "@/components/orders/labels";
 import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
+import { FIRST_STEPS_COOKIE, firstSteps } from "@/lib/first-steps";
+import { FirstSteps } from "@/components/truck/first-steps";
 
 // رابط العربة (slug.itruckz.com): لوحة المالك، أو شاشة الموظف، أو الدخول
 async function Truck({ params }: { params: Promise<{ slug: string }> }) {
@@ -37,8 +39,10 @@ async function Truck({ params }: { params: Promise<{ slug: string }> }) {
 
 async function OwnerHome({ m, base }: { m: Membership; base: string }) {
   const supabase = await supabaseServer();
-  const [{ count }, { data: trucks }, { count: staffCount }, device, { data: today }, { data: anyOrder }] = await Promise.all([
+  const [{ count }, { count: samples }, jar, { data: trucks }, { count: staffCount }, device, { data: today }, { data: anyOrder }] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }).eq("active", true),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("sample_price", true),
+    cookies(),
     supabase.from("trucks").select("id, name").eq("active", true).order("created_at"),
     supabase.from("memberships").select("id", { count: "exact", head: true }).neq("role", "owner").eq("active", true),
     currentDevice(),
@@ -55,15 +59,11 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
   const renew = renewal(m.tenant);
   const linkedTruck = device && device.tenantId === m.tenant.id ? trucks?.find((t) => t.id === device.truckId) : null;
   const selling = canSell(m.tenant);
-  const steps: Step[] = [
-    { done: Boolean(count), href: `${base}/menu`, title: "المنيو", text: count ? `${count} ${count > 10 ? "صنف" : "أصناف"} جاهزة، راجع الأسعار` : "أضف أصنافك وأسعارك" },
-    { done: Boolean(staffCount), href: `${base}/staff`, title: "الموظفين", text: "أضف المندوب والمطبخ، كل واحد برمز" },
-    { done: Boolean(anyOrder?.length), href: `${base}/order`, title: "أول طلب", text: "سجّل طلب وشوفه يوصل المطبخ" },
-  ];
+  const steps = firstSteps(base, { products: count ?? 0, samplePrices: samples ?? 0, staff: staffCount ?? 0, hasOrder: Boolean(anyOrder?.length) });
 
   return (
     <>
-      <TruckHeader name={m.tenant.name} home={base || "/"} right={m.tenant.status === "trial" ? <Badge tone={days > 3 ? "info" : "warn"}><Clock className="size-3.5" /> باقي <span className="num">{days}</span> يوم</Badge> : null} />
+      <TruckHeader help="home" name={m.tenant.name} home={base || "/"} right={m.tenant.status === "trial" ? <Badge tone={days > 3 ? "info" : "warn"}><Clock className="size-3.5" /> باقي <span className="num">{days}</span> يوم</Badge> : null} />
       <main className="mx-auto grid max-w-3xl gap-5 p-4 pb-10 sm:p-5 sm:pb-12">
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={todayOrders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />
         <AlertsBanner tenantId={m.tenant.id} base={base} />
@@ -101,7 +101,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           </div>
         </section>
 
-        {steps.some((s) => !s.done) && selling ? <FirstSteps steps={steps} /> : null}
+        {steps.some((s) => !s.done) && selling && jar.get(FIRST_STEPS_COOKIE)?.value !== m.tenant.id ? <FirstSteps slug={m.tenant.slug} base={base} steps={steps} /> : null}
 
         <section aria-labelledby="work" className="grid gap-3">
           <h2 id="work" className="px-1 font-display text-lg font-bold">الشغل</h2>
@@ -152,35 +152,10 @@ function Row({ href, icon, title, text }: { href: string; icon: LucideIcon; titl
   );
 }
 
-type Step = { done: boolean; href: string; title: string; text: string };
-/** أول مرة: 3 خطوات، والخطوة الجاية وحدها اللي ملوّنة. تختفي لما تخلص */
-function FirstSteps({ steps }: { steps: Step[] }) {
-  const current = steps.findIndex((s) => !s.done);
-  return (
-    <section aria-labelledby="first" className="grid gap-3">
-      <h2 id="first" className="px-1 font-display text-lg font-bold">باقي {steps.filter((s) => !s.done).length === 1 ? "خطوة وحدة" : "خطوات بسيطة"} وتبدأ البيع</h2>
-      <ol className="grid gap-2.5 sm:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.title}>
-            <Link href={s.href} aria-current={i === current ? "step" : undefined}
-              className={cn("flex h-full min-h-18 items-center gap-3 rounded-[var(--radius-card)] p-4 transition-transform duration-150 active:scale-[0.98]",
-                i === current ? "bg-saffron-200 text-saffron-900 ring-2 ring-saffron-400" : "bg-card ring-1 ring-line/70")}>
-              <span className={cn("num grid size-9 shrink-0 place-items-center rounded-full font-display font-bold", s.done ? "bg-good text-white" : i === current ? "bg-saffron-900 text-saffron-200" : "bg-muted text-ink-2")}>
-                {s.done ? <Check aria-label="تم" className="size-5" strokeWidth={3} /> : i + 1}
-              </span>
-              <span className="min-w-0"><b className="block font-display text-lg font-bold leading-snug">{s.title}</b><span className={cn("block text-sm leading-snug", i !== current && "text-ink-3")}>{s.text}</span></span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 function StaffHome({ m, base }: { m: Membership; base: string }) {
   return (
     <>
-      <TruckHeader name={m.tenant.name} home={base || "/"} />
+      <TruckHeader help="home" name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-md justify-items-center gap-4 p-5 pt-12 text-center">
         <Avatar name={m.displayName} className="size-20 text-3xl" />
         <h1 className="font-display text-3xl font-bold">أهلاً {m.displayName}</h1>

@@ -37,7 +37,7 @@ type Detail = {
 const ROLE: Record<string, string> = { owner: "مالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 const ENTITY: Record<string, string> = { order: "طلب", shift: "وردية", expenses: "مصروف", products: "منتج", memberships: "موظف", categories: "تصنيف",
   trucks: "عربة", bank_accounts: "حساب بنكي", tenant: "الحساب", subscription: "اشتراك" };
-const ACTION: Record<string, string> = { insert: "إضافة", update: "تعديل", delete: "حذف", cancel: "إلغاء", payment: "دفع", payment_method: "تغيير دفع", late_upload: "رفع متأخر", late_cash: "كاش متأخر", outside_shift: "كاش بره الوردية", old_price: "سعر قديم", price_mismatch: "فرق سعر", open: "فتح", close: "تقفيل",
+const ACTION: Record<string, string> = { insert: "إضافة", update: "تعديل", delete: "حذف", cancel: "إلغاء", payment: "دفع", payment_method: "تغيير دفع", late_upload: "رفع متأخر", late_cash: "كاش متأخر", outside_shift: "كاش برّا الوردية", old_price: "سعر قديم", price_mismatch: "فرق سعر", open: "فتح", close: "تقفيل",
   create: "تسجيل", activate: "تفعيل", suspend: "إيقاف", resume: "رجوع", extend_trial: "مدّ التجربة" };
 const shortDay = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const hourLabel = (h: number) => (h === 0 ? "12ص" : h < 12 ? `${h}ص` : h === 12 ? "12م" : `${h - 12}م`);
@@ -95,8 +95,8 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
         <Stat label="الطلبات" value={String(N(x.orders))} hint={`ملغي ${N(x.cancelled)} (${pct(N(x.orders) + N(x.cancelled) ? (100 * N(x.cancelled)) / (N(x.orders) + N(x.cancelled)) : null)})`} />
         <Stat label="العملاء" value={String(N(x.customers))} hint={`جدد ${N(x.new_customers)} · رجعوا ${pct(N(x.customers) ? (100 * N(x.repeat_customers)) / N(x.customers) : null)}`} />
         <Stat label="وقت التجهيز" value={x.prep_min === null ? "—" : `${x.prep_min} د`} hint="من الطلب لحد ما يجهز" tone={N(x.prep_min) > 10 ? "warn" : undefined} />
-        <Stat label="طلبات بدون نت" value={String(N(x.offline))} hint="اترفعت متأخر" />
-        <Stat label="فواتير طلعت" value={String(N(x.invoices))} hint={t.has_vat ? "مسجّل ضريبياً" : "مش مسجّل ضريبياً"} />
+        <Stat label="طلبات بدون نت" value={String(N(x.offline))} hint="ارتفعت متأخر" />
+        <Stat label="فواتير طلعت" value={String(N(x.invoices))} hint={t.has_vat ? "مسجّل ضريبياً" : "غير مسجّل ضريبياً"} />
         <Stat label="المصاريف" value={sar(N(x.expenses))} />
       </section>
 
@@ -108,7 +108,7 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
           {hours.length ? (
             <BarChart title="الطلبات كل ساعة" labelEvery={maxH - minH > 12 ? 2 : 1}
               bars={Array.from({ length: maxH - minH + 1 }, (_, i) => { const h = minH + i; const c = hours.find((v) => v.hour === h)?.orders ?? 0; return { key: String(h), label: hourLabel(h), value: c, tip: `${c} طلب` }; })} />
-          ) : <p className="text-sm text-ink-3">مفيش طلبات لسه</p>}
+          ) : <p className="text-sm text-ink-3">ما فيه طلبات للحين</p>}
         </Panel>
       </div>
 
@@ -124,7 +124,7 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
                 <p className="flex items-center gap-1 text-xs text-ink-2"><MapPin className="size-3.5" />
                   {k.location ? (k.location.lat && k.location.lng
                     ? <a className="text-sky-700 underline" target="_blank" rel="noopener noreferrer" href={`https://maps.google.com/?q=${k.location.lat},${k.location.lng}`}>{k.location.name}</a>
-                    : k.location.name) : "المكان لسه ما اتحددش"} · {N(k.orders)} طلب</p>
+                    : k.location.name) : "المكان ما تحدّد للحين"} · {N(k.orders)} طلب</p>
               </li>
             ))}
           </ul>
@@ -132,14 +132,14 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
         <Panel title="الفريق وطرق الدفع">
           <Ranked rows={Object.entries(d.staff).map(([k, v]) => ({ name: ROLE[k] ?? k, value: N(v) }))} format={String} />
           <div className="border-t border-line pt-3">
-            <Ranked rows={Object.entries(d.methods).map(([k, v]) => ({ name: METHOD[k] ?? k, value: N(v) })).sort((a, b) => b.value - a.value)} empty="مفيش مدفوعات" />
+            <Ranked rows={Object.entries(d.methods).map(([k, v]) => ({ name: METHOD[k] ?? k, value: N(v) })).sort((a, b) => b.value - a.value)} empty="ما فيه مدفوعات" />
           </div>
         </Panel>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel title="المصاريف حسب البند">
-          <Ranked rows={Object.entries(d.expenses_by).map(([k, v]) => ({ name: EXPENSE_LABEL[k] ?? k, value: N(v) })).sort((a, b) => b.value - a.value)} empty="ما سجّلش مصاريف" />
+          <Ranked rows={Object.entries(d.expenses_by).map(([k, v]) => ({ name: EXPENSE_LABEL[k] ?? k, value: N(v) })).sort((a, b) => b.value - a.value)} empty="ما سجّل مصاريف" />
         </Panel>
         <Panel title="الاشتراكات اللي دفعها">
           {d.subscriptions.length ? (
@@ -151,14 +151,14 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-ink-3">لسه ما دفعش</p>}
+          ) : <p className="text-sm text-ink-3">للحين ما دفع</p>}
         </Panel>
         <Panel title="آخر نشاط">
           <ul className="grid gap-1.5 text-sm">
             {d.activity.map((a, i) => (
               <li key={i} className="flex justify-between gap-2"><span>{ACTION[a.action] ?? a.action} {ENTITY[a.entity] ?? a.entity}</span><span className="shrink-0 text-xs text-ink-3">{fmtDay(a.at)}</span></li>
             ))}
-            {!d.activity.length ? <li className="text-ink-3">مفيش نشاط</li> : null}
+            {!d.activity.length ? <li className="text-ink-3">ما فيه نشاط</li> : null}
           </ul>
         </Panel>
       </div>

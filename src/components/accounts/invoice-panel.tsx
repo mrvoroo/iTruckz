@@ -36,7 +36,7 @@ export function InvoicePanel({ url, number }: { url: string; number: number }) {
       <div className="size-44 rounded-xl bg-white p-2 shadow-sm [&_svg]:size-full" aria-label="رمز رابط الإيصال" role="img"
         dangerouslySetInnerHTML={svg ? { __html: svg } : undefined} />
       <div className="grid w-full grid-cols-2 gap-2">
-        <Button variant="outline" onClick={share}>{copied ? <Check /> : <Share2 />} {copied ? "اتنسخ" : "ابعت الرابط"}</Button>
+        <Button variant="outline" onClick={share}>{copied ? <Check /> : <Share2 />} {copied ? "انتسخ" : "أرسل الرابط"}</Button>
         <Button variant="outline" asChild><a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink /> افتح</a></Button>
       </div>
     </div>

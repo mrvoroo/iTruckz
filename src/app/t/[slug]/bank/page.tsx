@@ -20,7 +20,7 @@ async function Bank({ params }: { params: Promise<{ slug: string }> }) {
   const supabase = await supabaseServer();
   const { data } = await supabase.from("bank_accounts").select("id, label, account, is_default").order("label");
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="الحسابات البنكية" subtitle="إذا دفع العميل بالتحويل، المندوب يختار الحساب اللي انحوّل عليه.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} help="bank" title="الحسابات البنكية" subtitle="إذا دفع العميل بالتحويل، المندوب يختار الحساب اللي انحوّل عليه.">
       <BankAccounts slug={slug} banks={(data ?? []).map((b) => ({ id: b.id, label: b.label, account: b.account, isDefault: b.is_default }))} />
     </ManageShell>
   );

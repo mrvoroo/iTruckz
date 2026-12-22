@@ -13,6 +13,7 @@ import { addLine, defaultOptions, needsChoice, optionNames, unitHalalas, type Ca
 import { OptionsSheet } from "./options-sheet";
 import { ProductGrid } from "./product-grid";
 import type { OrderItem } from "./order-lines";
+import { ErrorNote } from "@/components/error-note";
 
 const REASONS = ["العميل غيّر رأيه", "انكتب غلط", "خلص الصنف"];
 
@@ -49,7 +50,7 @@ export function EditOrderSheet({ slug, order, menu, onClose }: {
   return (
     <Sheet title={<>عدّل طلب <span className="num">#{order.number}</span></>} onClose={onClose} footer={
       <div className="grid gap-2">
-        {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+        {error ? <ErrorNote text={error} /> : null}
         {empty ? <Notice tone="warn" icon={CircleAlert}>ما بقى شي في الطلب. لو العميل ما يبيه، ارجع وألغِ الطلب.</Notice> : null}
         <Button type="button" size="xl" className="w-full" disabled={pending || !changed || empty || (needsReason && !reason.trim())} onClick={save}>
           {pending ? <LoaderCircle className="animate-spin" /> : null} احفظ التعديل · <span className="num">{sar(subtotal)}</span> ر.س

@@ -45,7 +45,7 @@ export function TenantsTable({ rows, base, now }: { rows: TenantRow[]; base: str
         </div>
       </div>
       <p className="text-sm text-ink-3"><span className="num">{list.length}</span> ترك · الأرقام آخر 30 يوم</p>
-      {!list.length ? <EmptyState icon={Search} title="مفيش ترك بالشكل ده" text="غيّر البحث أو الفلتر." /> : null}
+      {!list.length ? <EmptyState icon={Search} title="ما فيه ترك بهالمواصفات" text="غيّر البحث أو الفلتر." /> : null}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {list.map(({ t, s }) => (
           <li key={t.id}>
@@ -63,7 +63,7 @@ export function TenantsTable({ rows, base, now }: { rows: TenantRow[]; base: str
                   <div key={k} className="flex flex-col-reverse rounded-xl bg-muted px-1 py-2"><dt className="text-ink-2">{k}</dt><dd className="num truncate font-display text-base font-bold">{v}</dd></div>
                 ))}
               </dl>
-              <p className="truncate text-xs text-ink-3">{t.owner?.name ?? "—"} · <span dir="ltr">{t.owner?.email ?? ""}</span> · {t.last_order_at ? `آخر طلب ${fmtDay(t.last_order_at)}` : "لسه ما باعش"}</p>
+              <p className="truncate text-xs text-ink-3">{t.owner?.name ?? "—"} · <span dir="ltr">{t.owner?.email ?? ""}</span> · {t.last_order_at ? `آخر طلب ${fmtDay(t.last_order_at)}` : "للحين ما باع"}</p>
             </Link>
           </li>
         ))}

@@ -49,7 +49,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
         return { icon: Clock, tone: "warn", text: `طلب${no} انباع بسعر قديم (الجهاز ما كان متحدّث) · ${items}` };
       }
       if (e.action === "price_mismatch") {
-        return { icon: CircleDollarSign, tone: "bad", text: `طلب${no}: الموظف شاف ${money(Number(d.client_total ?? 0))} ر.س والمتسجل ${money(Number(d.total ?? 0))} ر.س` };
+        return { icon: CircleDollarSign, tone: "bad", text: `طلب${no}: الموظف شاف ${money(Number(d.client_total ?? 0))} ر.س والمسجّل ${money(Number(d.total ?? 0))} ر.س` };
       }
       const list = (x: unknown) => ((x ?? []) as Row[]).map((i) => `${String(i.qty)}× ${String(i.name)}${i.options ? ` (${String(i.options)})` : ""}`).join("، ");
       if (e.action === "discount") {
@@ -62,7 +62,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
           text: `عدّل طلب${no} من ${money(Number(d.from ?? 0))} لـ ${money(Number(d.to ?? 0))} ر.س${plus ? ` · زاد ${plus}` : ""}${minus ? ` · شال ${minus}` : ""}${d.reason ? ` · «${String(d.reason)}»` : ""}` };
       }
       if (e.action === "old_menu") return { icon: Clock, tone: "warn", text: `طلب${no} انباع بمنيو قديم · ${((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}»`).join("، ")}` };
-      if (e.action === "sold_out_late") return { icon: Clock, tone: "warn", text: `طلب${no} بدون نت وفيه صنف كان خالص · ${((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}»`).join("، ")}` };
+      if (e.action === "sold_out_late") return { icon: Clock, tone: "warn", text: `طلب${no} بدون نت وفيه صنف كان خلصان · ${((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}»`).join("، ")}` };
       const to = (d.to ?? {}) as Row;
       if (to.payment === "paid") return { icon: CircleDollarSign, text: `سجّل دفع طلب${no} · ${PAYMENT_LABEL[String(to.method) as keyof typeof PAYMENT_LABEL] ?? ""}` };
       return { icon: CircleDollarSign, tone: "warn", text: `رجّع طلب${no} إلى «ما اندفع»` };
@@ -108,6 +108,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       if (e.action === "delete") return { icon: UtensilsCrossed, tone: "warn", text: `مسح منتج «${name}»` };
       if (old.price !== undefined && Number(old.price) !== Number(row.price)) return { icon: UtensilsCrossed, text: `غيّر سعر «${name}» من ${money(Number(old.price))} إلى ${money(Number(row.price))} ر.س` };
       if (old.active !== undefined && old.active !== row.active) return { icon: UtensilsCrossed, text: `${row.active ? "شغّل" : "وقّف"} «${name}»` };
+      if (old.sample_price && !row.sample_price) return { icon: UtensilsCrossed, text: `راجع سعر «${name}» · ${money(Number(row.price ?? 0))} ر.س` };
       return { icon: UtensilsCrossed, text: `عدّل منتج «${name}»` };
     }
     case "memberships": {
@@ -154,7 +155,7 @@ async function Activity({ params }: { params: Promise<{ slug: string }> }) {
   const orderNo = new Map((orders ?? []).map((o) => [o.id, o.number as number]));
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="سجل العمليات" subtitle="كل إلغاء ودفع وتعديل: مين سوّاه ومتى.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} help="activity" title="سجل العمليات" subtitle="كل إلغاء ودفع وتعديل: مين سوّاه ومتى.">
       <ActivityFeed items={entries.map((e) => {
         const x = describe(e, orderNo, names);
         return { id: e.id, group: GROUP[e.entity] ?? "setup", tone: x.tone, icon: <x.icon className="size-5" />, text: x.text, who: (e.actor && names.get(e.actor)) || "iTruckz", day: dayOf(e.at), time: riyadhTime(e.at, false) };

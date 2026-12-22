@@ -39,7 +39,7 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
   const truckName = (id: string | null) => ((trucks?.length ?? 0) > 1 ? trucks?.find((t) => t.id === id)?.name ?? null : null);
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="التنبيهات" subtitle="أي شي غريب في الكاش أو الطلبات: إيش صار ومين ومتى.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} help="alerts" title="التنبيهات" subtitle="أي شي غريب في الكاش أو الطلبات: إيش صار ومين ومتى.">
       <AlertsPanel slug={slug} owner={me.member.role === "owner"} rules={(rules as Rules | null) ?? DEFAULT_RULES}
         alerts={(rows ?? []).map((a) => {
           const guide = ALERT_GUIDE[a.kind as AlertKind];
