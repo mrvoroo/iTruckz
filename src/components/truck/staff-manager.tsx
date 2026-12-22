@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, Choice, Notice } from "@/components/kit";
 import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
 import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
-import { ROLE_LABEL } from "./pin-login";
+import { ROLE_LABEL } from "@/components/orders/labels";
 
 type Truck = { id: string; name: string };
 export type StaffRow = { id: string; displayName: string; role: "owner" | "admin" | "runner" | "kitchen"; truckId: string | null; active: boolean };

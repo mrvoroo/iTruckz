@@ -18,6 +18,89 @@ begin
   return null;
 end $$;
 
+-- I-17: أي تقسيم في أي تقرير = إجمالي profit_report لنفس الفترة، ومجموع الطلبات ورا أي رقم = الرقم. يرجّع اللي اختلف
+create or replace function tests.check_reports(p_t uuid, p_from date, p_to date, p_truck uuid) returns setof text language plpgsql as $$
+declare r jsonb := public.profit_report(p_t, p_from, p_to, p_truck); s jsonb := public.staff_report(p_t, p_from, p_to, p_truck) -> 'staff'; h jsonb := public.heatmap_report(p_t, p_from, p_to, p_truck);
+  c jsonb := public.customers_report(p_t, p_from, p_to, p_truck) -> 'segments'; m jsonb := public.menu_report(p_t, p_from, p_to, p_truck); f jsonb := public.cash_flow_report(p_t, p_from, p_to, p_truck);
+  k jsonb; v jsonb; x record;
+begin
+  for x in select * from (values
+    ('طرق الدفع', r -> 'revenue', (select coalesce(sum(value::numeric), 0) from jsonb_each_text(r -> 'by_method'))),
+    ('الأيام', r -> 'revenue', tests.jsum(r -> 'days', 'revenue')),
+    ('صافي الأيام', r -> 'net', tests.jsum(r -> 'days', 'net')),
+    ('طلبات الأيام', r -> 'orders', tests.jsum(r -> 'days', 'orders')),
+    ('قبل الخصم', r -> 'gross', (r ->> 'revenue')::numeric + (r ->> 'refunds')::numeric + (r ->> 'discounts')::numeric),
+    ('الموظفين: مبيعات', r -> 'revenue', tests.jsum(s, 'sales')),
+    ('الموظفين: طلبات', r -> 'orders', tests.jsum(s, 'orders')),
+    ('الموظفين: مرتجع', r -> 'refunds', tests.jsum(s, 'refunds')),
+    ('الموظفين: خصم', r -> 'discounts', tests.jsum(s, 'discounts')),
+    ('الموظفين: إلغاء', r -> 'cancelled', tests.jsum(s, 'cancelled')),
+    ('الموظفين: فرق الدرج', f -> 'differences', tests.jsum(s, 'shortage') + tests.jsum(s, 'overage')),
+    ('الساعات: مبيعات', r -> 'revenue', tests.jsum(h -> 'cells', 'revenue')),
+    ('الساعات: طلبات', r -> 'orders', tests.jsum(h -> 'cells', 'orders')),
+    ('أيام الأسبوع', r -> 'revenue', tests.jsum(h -> 'dows', 'revenue')),
+    ('العملاء: مبيعات', r -> 'revenue', tests.jsum(c, 'revenue')),
+    ('العملاء: طلبات', r -> 'orders', tests.jsum(c, 'orders')),
+    ('المنيو: مبيعات', r -> 'revenue', tests.jsum(m -> 'products', 'revenue') + (m -> 'other' ->> 'revenue')::numeric),
+    ('المنيو: من غير أصناف', to_jsonb(0), (m -> 'other' ->> 'revenue')::numeric),
+    ('المنيو: ربح', m -> 'profit', (r ->> 'revenue')::numeric - (r ->> 'vat')::numeric - (r ->> 'cost')::numeric),
+    ('المنيو: ربح الأصناف', m -> 'profit', tests.jsum(m -> 'products', 'profit')),
+    ('الكاش', coalesce(r -> 'by_method' -> 'cash', '0'), (f ->> 'sales')::numeric + (f ->> 'refunds')::numeric + (f ->> 'corrections')::numeric + (f ->> 'outside')::numeric),
+    ('الشبكة', coalesce(r -> 'by_method' -> 'card', '0'), (f ->> 'card')::numeric),
+    ('التحويل', coalesce(r -> 'by_method' -> 'transfer', '0'), tests.jsum(f -> 'banks', 'total')),
+    -- اختبارات قديمة بتغيّر وقت الورديات بالإيد (ورديات فوق بعض، أو تسليم بعد ما اللي بعدها بدأت). الدوال بتمنع ده، فالوقت المكسور مستثنى
+    ('الدرج: باقي مش مفهوم', to_jsonb(0), case when exists (
+        select 1 from public.shifts a join public.shifts b on b.truck_id = a.truck_id and b.id <> a.id and b.opened_at >= a.opened_at
+        where a.tenant_id = p_t and (b.opened_at < a.closed_at or exists (select 1 from public.cash_movements q where q.shift_id = a.id and q.after_close and q.at > b.opened_at)))
+      then 0 else (f ->> 'unexplained')::numeric end),
+    ('الدرج: آخر المدة', f -> 'closing', tests.jsum(f -> 'drawers', 'cash')),
+    ('الطلبات ورا: الإيراد', r -> 'revenue', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "revenue"}')),
+    ('الطلبات ورا: الضريبة', r -> 'vat', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "vat"}')),
+    ('الطلبات ورا: التكلفة', r -> 'cost', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "cost"}')),
+    ('الطلبات ورا: الهدر', r -> 'waste', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "waste"}')),
+    ('الطلبات ورا: الخصم', r -> 'discounts', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "discounts"}')),
+    ('الطلبات ورا: المرتجع', r -> 'refunds', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "refunds"}')),
+    ('الطلبات ورا: اللي ما اندفعش', r -> 'unpaid', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "unpaid"}')),
+    ('عدد الطلبات', r -> 'orders', (public.report_orders(p_t, p_from, p_to, p_truck, '{"metric": "orders"}', 1) ->> 'count')::numeric),
+    ('عدد الملغي', r -> 'cancelled', (public.report_orders(p_t, p_from, p_to, p_truck, '{"metric": "cancelled"}', 1) ->> 'count')::numeric)
+  ) z(what, want, got) loop
+    if x.want::text::numeric is distinct from x.got then return next format('%s: %s والتقسيم %s', x.what, x.want, x.got); end if;
+  end loop;
+
+  -- كل سطر في التقسيم: الطلبات اللي وراه = رقمه
+  for x in
+    select 'موظف' what, i ->> 'name' as name, (i ->> 'sales')::numeric want, jsonb_build_object('staff', i -> 'uid') flt from jsonb_array_elements(s) i where i ->> 'uid' is not null
+    union all select 'خصم موظف', i ->> 'name', (i ->> 'discounts')::numeric, jsonb_build_object('metric', 'discounts', 'staff', i -> 'uid') from jsonb_array_elements(s) i where i ->> 'uid' is not null
+    union all select 'مرتجع موظف', i ->> 'name', (i ->> 'refunds')::numeric, jsonb_build_object('metric', 'refunds', 'staff', i -> 'uid') from jsonb_array_elements(s) i where i ->> 'uid' is not null
+    union all select 'إلغاء موظف', i ->> 'name', (i ->> 'cancelled_total')::numeric, jsonb_build_object('metric', 'cancelled', 'staff', i -> 'uid') from jsonb_array_elements(s) i where i ->> 'uid' is not null
+    union all select 'صنف', i ->> 'name', (i ->> 'revenue')::numeric, jsonb_build_object('metric', 'product', 'product', i -> 'id') from jsonb_array_elements(m -> 'products') i where i ->> 'id' is not null
+    union all select 'طريقة', key, value::numeric, jsonb_build_object('method', key) from jsonb_each_text(r -> 'by_method')
+    union all select 'حساب', i ->> 'label', (i ->> 'total')::numeric, jsonb_build_object('bank', coalesce(i ->> 'id', 'none')) from jsonb_array_elements(f -> 'banks') i
+    union all select 'عملاء', i ->> 'key', (i ->> 'revenue')::numeric, jsonb_build_object('seg', i -> 'key') from jsonb_array_elements(c) i
+    union all (select 'خانة', i ->> 'hour', (i ->> 'revenue')::numeric, jsonb_build_object('hour', i -> 'hour', 'dow', i -> 'dow') from jsonb_array_elements(h -> 'cells') i limit 6)
+  loop
+    if x.want is distinct from tests.behind(p_t, p_from, p_to, p_truck, x.flt) then return next format('%s «%s»: %s والطلبات %s', x.what, x.name, x.want, tests.behind(p_t, p_from, p_to, p_truck, x.flt)); end if;
+  end loop;
+
+  if p_truck is null then
+    k := public.trucks_report(p_t, p_from, p_to);
+    v := public.vat_report(p_t, p_from, p_to);
+    for x in select * from (values
+      ('العربات: مبيعات', r -> 'revenue', tests.jsum(k -> 'trucks', 'revenue')),
+      ('العربات: صافي', r -> 'net', tests.jsum(k -> 'trucks', 'net')),
+      ('العربات: مصاريف', r -> 'expenses', tests.jsum(k -> 'trucks', 'expenses') + tests.jsum(k -> 'trucks', 'shared')),
+      ('الإقرار: ضريبة', r -> 'vat', (v ->> 'vat')::numeric),
+      ('الإقرار: المبيعات', r -> 'revenue', (v ->> 'net_taxable')::numeric + (v ->> 'vat')::numeric + (v ->> 'untaxed')::numeric),
+      ('الإقرار: الشهور', v -> 'vat', tests.jsum(v -> 'months', 'vat'))
+    ) z(what, want, got) loop
+      if x.want::text::numeric is distinct from x.got then return next format('%s: %s والتقسيم %s', x.what, x.want, x.got); end if;
+    end loop;
+  end if;
+end $$;
+create or replace function tests.jsum(j jsonb, k text) returns numeric language sql immutable as $$ select coalesce(sum((x ->> k)::numeric), 0) from jsonb_array_elements(j) x $$;
+create or replace function tests.behind(t uuid, a date, b date, k uuid, f jsonb) returns numeric language sql stable as $$ select (public.report_orders(t, a, b, k, f, 1) ->> 'total')::numeric $$;
+grant execute on all functions in schema tests to authenticated, anon;
+
 create or replace function tests.check_invariants(p_tenant uuid default null) returns table (rule text, detail text)
 language plpgsql as $$
 declare t record; r jsonb; v_claims text := current_setting('request.jwt.claims', true); v_today date := (now() at time zone 'Asia/Riyadh')::date;
@@ -87,6 +170,8 @@ begin
     if (r ->> 'net')::numeric <> (r ->> 'revenue')::numeric - (r ->> 'vat')::numeric - (r ->> 'cost')::numeric - (r ->> 'waste')::numeric - (r ->> 'expenses')::numeric then
       rule := 'I-5'; detail := 'الصافي غلط ' || t.tenant_id; return next;
     end if;
+    return query select 'I-17', x || ' ' || t.tenant_id from tests.check_reports(t.tenant_id, v_today - 60, v_today + 1, null) x;
+    return query select 'I-17', x || ' عربة ' || k.name from public.trucks k, tests.check_reports(t.tenant_id, v_today - 60, v_today + 1, k.id) x where k.tenant_id = t.tenant_id;
   end loop;
   perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 
@@ -142,7 +227,7 @@ begin
       or exists (select 1 from public.payments p where p.order_id = o.id and (p.tenant_id, p.truck_id) <> (o.tenant_id, o.truck_id)));
 end $$;
 
-select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة' || coalesce(': ' || (select string_agg(rule || ' ' || detail, ' | ') from tests.check_invariants()), ''));
 
 -- الثوابت نفسها بتمسك التلاعب
 begin;

@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_LABEL } from "@/components/orders/labels";
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { ArrowRight, Delete, LoaderCircle, Users } from "lucide-react";
@@ -8,7 +9,6 @@ import { Avatar, Badge, EmptyState } from "@/components/kit";
 import { pinLogin } from "@/app/t/[slug]/actions";
 import type { StaffTile } from "@/lib/device";
 
-export const ROLE_LABEL: Record<string, string> = { owner: "المالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 const ROLE_TONE = { admin: "muted", runner: "info", kitchen: "warn" } as const;
 
 // دخول الموظف من جهاز العربة: يدوس على اسمه ← يكتب 4 أرقام

@@ -5,16 +5,16 @@ import { ChartColumn, Check, ChefHat, ChevronLeft, CircleAlert, CirclePlus, Clip
 import { Avatar, Awning, Badge, Card, IconTile, Notice, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
 import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, today as businessDay, type Membership } from "@/lib/session";
+import { DailySummary } from "@/components/reports/daily-summary";
 import { AlertsBanner } from "@/components/alerts/alerts-banner";
 import { LiveAlerts } from "@/components/orders/live-alerts";
-import { money } from "@/components/orders/labels";
+import { money, ROLE_LABEL } from "@/components/orders/labels";
 import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
@@ -100,6 +100,8 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
             ) : null}
           </div>
         </section>
+
+        <Suspense><DailySummary tenantId={m.tenant.id} base={base} /></Suspense>
 
         {steps.some((s) => !s.done) && selling ? <FirstSteps steps={steps} /> : null}
 
