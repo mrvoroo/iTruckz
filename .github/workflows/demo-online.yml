@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/demo-online.yml"]
 
 jobs:
-  cycle: # بيمسح بيانات التجربة قبل وبعد. زوّد الرقم ده عشان يشتغل تاني: 1
+  cycle: # بيمسح بيانات التجربة قبل وبعد. زوّد الرقم ده عشان يشتغل تاني: 2
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
