@@ -1,4 +1,4 @@
-// يكتب فاتورة وإشعار دائن تجربة في فولدر، بمفتاح مؤقت. بيستخدمه zatca-validate.sh
+// يكتب فاتورة وإشعار دائن وإشعار مدين (لاختبارات المطابقة) تجربة في فولدر، بمفتاح مؤقت. بيستخدمه zatca-validate.sh
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,3 +13,5 @@ const invoice = zatcaDirect().seal({ ...INVOICE, ...when }, { icv: "1", pih: FIR
 const credit = zatcaDirect().seal({ ...CREDIT, ...when }, { icv: "2", pih: invoice.hash }, creds, randomUUID());
 writeFileSync(join(out, "invoice.xml"), invoice.xml);
 writeFileSync(join(out, "credit.xml"), credit.xml);
+const debit = zatcaDirect().seal({ ...CREDIT, ...when, kind: "debit_note", number: "TEST-3" }, { icv: "3", pih: credit.hash }, creds, randomUUID());
+writeFileSync(join(out, "debit.xml"), debit.xml);

@@ -1,5 +1,7 @@
 import { CheckCircle2, CircleAlert, Clock, Link2Off } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
+import { onboardConfig } from "@/lib/einvoice/config";
+import { EInvoiceLinkForm } from "@/components/accounts/einvoice-link-form";
 import { einvoiceMessage, type EInvoiceMessage, type EInvoiceStatus } from "@/lib/einvoice/status";
 
 const LOOK = {
@@ -10,11 +12,20 @@ const LOOK = {
   off: { icon: Link2Off, box: "bg-sky-50 text-ink-2" },
 } as const;
 
-/** حالة فواتير العربة عند الهيئة، للمالك. بيتركّب للعربة المسجلة ضريبياً بس */
-export async function EInvoiceCard({ tenantId }: { tenantId: string }) {
+/** حالة فواتير العربة عند الهيئة، للمالك، وتحتها الربط لو لسه ما اتربطتش. بيتركّب للعربة المسجلة ضريبياً بس */
+export async function EInvoiceCard({ tenantId, slug, city }: { tenantId: string; slug: string; city: string }) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("einvoice_status", { p_tenant: tenantId });
-  return <EInvoiceStatusCard message={einvoiceMessage(error ? null : (data as EInvoiceStatus))} />;
+  const status = error ? null : (data as EInvoiceStatus);
+  const server = onboardConfig();
+  // مش مربوطة، أو مربوطة تجربة والسيرفر اتنقل لبيئة تانية
+  const config = status && server && (!status.linked || (status.environment !== "production" && status.environment !== server.environment)) ? server : null;
+  return (
+    <>
+      <EInvoiceStatusCard message={einvoiceMessage(status)} />
+      {config ? <EInvoiceLinkForm slug={slug} city={city} sandbox={config.environment !== "production"} /> : null}
+    </>
+  );
 }
 
 export function EInvoiceStatusCard({ message: m }: { message: EInvoiceMessage }) {
