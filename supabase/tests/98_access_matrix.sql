@@ -305,12 +305,14 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('platform_stats(integer)', '-------Y', $q$select to_jsonb(x) from public.platform_stats(7) x limit 1$q$),
   ('platform_tenant(uuid)', '-------Y', $q$select to_jsonb(x) from public.platform_tenant({t}) x limit 1$q$),
   ('platform_tenants()', '-------Y', $q$select to_jsonb(x) from public.platform_tenants() x limit 1$q$),
+  ('platform_einvoice()', '-------Y', $q$select public.platform_einvoice()$q$),
   -- بيرجّعوا حالة المستخدم نفسه، أو مالهمش علاقة بعميل
   ('platform_admin_status()', 'YYYYYYYY', $q$select public.platform_admin_status()$q$),
   ('slug_available(text)', 'YYYYYYYY', $q$select public.slug_available('matrix-free')$q$),
   -- الموظف وصاحب عميل: ممنوع يسجّل تاني (التغطية في 10 و20)
   ('create_tenant(text,text,app.business_type,text,text)', null, null),
   ('approve_discount(uuid,uuid,text,numeric,numeric,uuid,uuid)', '', null), -- السيرفر بس، بعد رمز المدير
+  ('einvoice_begin(uuid,uuid,jsonb)', '', null), ('einvoice_finish(uuid,uuid,uuid,text,text)', '', null), ('einvoice_receipt(uuid)', '', null),
   ('einvoice_credentials(uuid)', '', null), ('einvoice_next(integer)', '', null), ('einvoice_reissue(uuid)', '', null),
   ('einvoice_result(uuid,uuid,text,integer,text,integer)', '', null), ('einvoice_save_keys(uuid,uuid,text)', '', null), ('einvoice_save_link(uuid,jsonb)', '', null),
   ('einvoice_seal(uuid,uuid,jsonb)', '', null), ('einvoice_set_state(uuid,text)', '', null), ('pin_locked_until(uuid,uuid)', '', null),

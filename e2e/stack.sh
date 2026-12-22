@@ -46,6 +46,6 @@ enroll_enabled = true
 verify_enabled = true
 TOML
 "$CLI" start --workdir "$DIR" >"$DIR/start.log" 2>&1 || { tail -40 "$DIR/start.log"; exit 1; }
-"$CLI" migration up --local --workdir "$DIR" >>"$DIR/start.log" 2>&1 # لو كان شغال من قبل: الـ migrations الجديدة
+"$CLI" migration up --include-all --workdir "$DIR" >"$DIR/up.log" 2>&1 || { tail -20 "$DIR/up.log"; exit 1; } # لو كان شغال من قبل: الـ migrations الجديدة
 "$CLI" status --workdir "$DIR" -o env > "$DIR/status.env"
 echo "Supabase المحلي شغال"
