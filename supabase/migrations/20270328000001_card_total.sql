@@ -19,6 +19,8 @@ drop function public.close_shift(uuid, numeric, text);
 create or replace function public.close_shift(p_shift uuid, p_counted numeric, p_note text default null, p_card numeric default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare s public.shifts; v_sum jsonb; v_expected numeric(12, 2); v_diff numeric(12, 2); v_now timestamptz; r public.alert_rules; v_who uuid; v_short int; v_card numeric(12, 2);
+  -- المسجل شبكة والفرق للإدارة بس: المندوب بيقرا صف ورديته، فما يتحفظوش فيه. الكامل في السجل
+  v_hide constant text[] := array['card', 'expected_card', 'card_difference'];
 begin
   -- القفل بيستنى أي دفعة أو حركة درج لسه بتتسجل على الوردية
   select * into s from public.shifts x where x.id = p_shift for update;
@@ -35,7 +37,7 @@ begin
   v_card := app.shift_card(s);
   v_sum := v_sum || jsonb_build_object('counted_cash', p_counted, 'difference', v_diff, 'expected_card', v_card, 'counted_card', p_card, 'card_difference', p_card - v_card);
   update public.shifts set closed_at = v_now, closed_by = auth.uid(), expected_cash = v_expected, counted_cash = p_counted, counted_card = p_card,
-    note = nullif(trim(coalesce(p_note, '')), ''), summary = v_sum
+    note = nullif(trim(coalesce(p_note, '')), ''), summary = v_sum - v_hide
   where id = p_shift returning * into s;
   insert into public.audit_log (tenant_id, actor, action, entity, entity_id, data)
   values (s.tenant_id, auth.uid(), 'close', 'shift', s.id::text, v_sum);
@@ -80,7 +82,7 @@ begin
     end loop;
   end if;
   perform app.scan(s.tenant_id);
-  return v_sum;
+  return case when app.is_manager(s.tenant_id) then v_sum else v_sum - v_hide end;
 end $$;
 revoke execute on function public.close_shift(uuid, numeric, text, numeric) from public, anon;
 grant execute on function public.close_shift(uuid, numeric, text, numeric) to authenticated;
@@ -100,9 +102,9 @@ begin
   end if;
   -- مقفولة: الأرقام زي ما اتقفلت. الكاش اللي وقته جواها واترفع بعد التقفيل بيبان لوحده
   v_late := (app.shift_numbers(s, s.closed_at) ->> 'expected_cash')::numeric - s.expected_cash;
-  return s.summary || jsonb_build_object('late_cash', v_late, 'corrected_difference', s.counted_cash - s.expected_cash - v_late,
-    'corrected_card', app.shift_card(s), 'corrected_card_difference', s.counted_card - app.shift_card(s),
-    'handed_after', (select coalesce(sum(m.amount), 0) from public.cash_movements m where m.shift_id = s.id and m.after_close));
+  return (s.summary - 'card') || jsonb_build_object('late_cash', v_late, 'corrected_difference', s.counted_cash - s.expected_cash - v_late,
+    'handed_after', (select coalesce(sum(m.amount), 0) from public.cash_movements m where m.shift_id = s.id and m.after_close))
+    || case when app.is_manager(s.tenant_id) then jsonb_build_object('corrected_card', app.shift_card(s), 'corrected_card_difference', s.counted_card - app.shift_card(s)) else '{}' end;
 end $$;
 
 -- «فلوسي فين؟»: كل وردية جنبها الشبكة المسجلة وإجمالي الجهاز

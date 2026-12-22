@@ -38,7 +38,7 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await countDrawer(page, 100, 15);
   await expect(page.getByText("الوردية تقفّلت")).toBeVisible();
   await expect(page.getByText(/عجز\s*20/).first()).toBeVisible();
-  await expect(page.getByText(/عجز\s*5/).first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/الشبكة|عجز\s*5/); // فرق الشبكة للإدارة بس
 
   const owner = await as("owner", { path: "/alerts" });
   await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible();

@@ -134,7 +134,7 @@ function ClosedRow({ s }: { s: ClosedShift }) {
       <p className="text-sm text-ink-3">
         {s.openedBy === s.closedBy ? s.openedBy : `فتحها ${s.openedBy} وقفّلها ${s.closedBy}`} · المفروض <b className="num text-ink-2">{money(n(x?.expected_cash))}</b> · انعدّ <b className="num text-ink-2">{money(n(x?.counted_cash))}</b>
       </p>
-      {x?.counted_card != null ? (
+      {x?.counted_card != null && x.corrected_card !== undefined ? (
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-3">الشبكة المسجّلة <b className="num text-ink-2">{money(n(x.corrected_card))}</b> · الجهاز <b className="num text-ink-2">{money(n(x.counted_card))}</b> {n(x.corrected_card_difference) ? <Diff value={n(x.corrected_card_difference)} small /> : null}</p>
       ) : null}
       {n(x?.handovers) || n(x?.handed_after) ? (

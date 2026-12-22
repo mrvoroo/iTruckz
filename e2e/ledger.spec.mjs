@@ -85,7 +85,8 @@ test("دفتر مستقل: 7 ورديات عشوائية، والدرج والت
     if (machine === null ? net >= 100 : Math.abs(machine - net) >= 100) alerts.push(machine === null ? "card_uncounted" : machine < net ? "card_short" : "card_over");
     const closed = await rpc("close_shift", { p_shift: shift.id, p_counted: sar(counted), p_note: null, p_card: machine === null ? null : sar(machine) }, seller);
     expect([h(closed.expected_cash), h(closed.difference)], `وردية ${day + 1}: المفروض والفرق`).toEqual([drawer, counted - drawer]);
-    expect([h(closed.expected_card), closed.card_difference === null ? null : h(closed.card_difference)], `وردية ${day + 1}: الشبكة وفرقها`).toEqual([net, machine === null ? null : machine - net]);
+    const seen = await rpc("shift_summary", { p_shift: shift.id }, manager), diff = seen.corrected_card_difference;
+    expect([h(seen.corrected_card), diff === null ? null : h(diff)], `وردية ${day + 1}: الشبكة وفرقها`).toEqual([net, machine === null ? null : machine - net]);
     opening = counted;
   }
   const [{ business_day: d }] = await rows(`orders?tenant_id=eq.${t.tenant}&select=business_day&order=business_day.desc&limit=1`, t.token);

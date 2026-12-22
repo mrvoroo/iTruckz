@@ -46,8 +46,8 @@ export async function closeShift(slug: string, shiftId: string, counted: unknown
   const { data, error } = await supabase.rpc("close_shift", { p_shift: shiftId, p_counted: p.data, p_note: note.trim().slice(0, 200), p_card: c ? c.data : null });
   if (error) return { error: errorText(error.message) };
   refresh();
-  const s = data as { difference: number; expected_cash: number; card_difference: number | null };
-  return { ok: true, difference: Number(s.difference), expected: Number(s.expected_cash), cardDifference: s.card_difference === null ? null : Number(s.card_difference) };
+  const s = data as { difference: number; expected_cash: number; card_difference?: number | null }; // فرق الشبكة للإدارة بس
+  return { ok: true, difference: Number(s.difference), expected: Number(s.expected_cash), cardDifference: s.card_difference == null ? null : Number(s.card_difference) };
 }
 
 // ---------- حركة الدرج ----------

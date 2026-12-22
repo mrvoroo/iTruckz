@@ -30,7 +30,9 @@ select tests.throws_like($$select public.close_shift(tests.gshift(), 0, null, 'N
 select tests.throws_like($$select public.close_shift(tests.gshift(), 0, null, -1)$$, 'invalid_amount', 'إجمالي سالب مرفوض');
 create temp table z1 as select tests.gshift() id;
 create temp table z1r as select public.close_shift(id, 0, null, 20) r from z1;
-select tests.ok((select (r ->> 'difference')::numeric = 0 and (r ->> 'card_difference')::numeric = -50 from z1r), 'الدرج مظبوط، والشبكة ناقصة 50');
+select tests.ok((select (r ->> 'difference')::numeric = 0 and not (r ?| array['card', 'expected_card', 'card_difference']) from z1r), 'الدرج مظبوط، والمندوب ما يرجعلوش فرق الشبكة');
+select tests.ok((select not (summary ?| array['card', 'expected_card', 'card_difference']) from public.shifts where id = (select id from z1)), 'ولا من صف الوردية');
+select tests.ok(not (public.shift_summary((select id from z1)) ?| array['card', 'corrected_card', 'corrected_card_difference']), 'ولا من ملخصها');
 select tests.throws_like($$select public.close_shift((select id from z1), 0, null, 70)$$, 'shift_closed', 'الإجمالي نهائي');
 select tests.throws_like($$update public.shifts set counted_card = 70$$, 'permission denied', 'وما يتعدلش من بره الدالة');
 reset role;
@@ -71,9 +73,9 @@ reset role;
 select tests.as_user(887);
 set role authenticated;
 create temp table z5 as select tests.gshift() id;
-create temp table z5r as select public.close_shift(id, 0, null, 10) r from z5;
+select public.close_shift(id, 0, null, 10) from z5;
 reset role;
-select tests.ok((select (r ->> 'expected_card')::numeric = 0 and (r ->> 'card')::numeric = 10 from z5r), 'تصحيح طلب من وردية قديمة ما يتحسبش على جهاز النهارده');
+select tests.ok((select (data ->> 'expected_card')::numeric = 0 and (data ->> 'card')::numeric = 10 from public.audit_log where entity = 'shift' and action = 'close' and entity_id = (select id::text from z5)), 'تصحيح طلب من وردية قديمة ما يتحسبش على جهاز النهارده');
 select tests.ok(tests.galert('card_over', '10') = 1, 'الجهاز زايد: تنبيه');
 
 -- المالك يشوفها في التقرير
