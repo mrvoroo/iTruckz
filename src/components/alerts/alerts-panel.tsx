@@ -16,9 +16,9 @@ import { safely } from "@/lib/safely";
 
 export type AlertItem = { id: string; severity: "bad" | "warn"; title: string; amount: number | null; todo: string | null; text: string; who: string | null; truck: string | null; at: string; seen: boolean; resolved: boolean };
 export type RejectedItem = { id: string; items: string; total: number | null; reason: string; who: string; at: string; car: string; payment: string };
-export type Rules = { blind_count: boolean; shortage_limit: number; expense_limit: number; cancel_pct: number; cancel_min: number; discount_limit: number; discount_pct: number; unpaid_minutes: number; open_hours: number };
+export type Rules = { blind_count: boolean; shortage_limit: number; expense_limit: number; cancel_pct: number; cancel_min: number; discount_limit: number; discount_pct: number; unpaid_minutes: number; open_hours: number; stock_pct: number; stock_units: number; stock_required: boolean };
 
-export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: string; owner: boolean; alerts: AlertItem[]; rejected: RejectedItem[]; rules: Rules }) {
+export function AlertsPanel({ slug, owner, alerts, rejected, rules, stock }: { slug: string; owner: boolean; stock: boolean; alerts: AlertItem[]; rejected: RejectedItem[]; rules: Rules }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fresh = alerts.filter((a) => !a.seen && !a.resolved);
@@ -72,7 +72,7 @@ export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: st
         </details>
       ) : null}
 
-      <RulesForm slug={slug} rules={rules} />
+      <RulesForm slug={slug} rules={rules} stock={stock} />
     </div>
   );
 }
@@ -132,7 +132,8 @@ function Rejected({ slug, r }: { slug: string; r: RejectedItem }) {
   );
 }
 
-const FIELDS: { key: Exclude<keyof Rules, "blind_count">; label: string; unit: string }[] = [
+type Field = { key: Exclude<keyof Rules, "blind_count" | "stock_required">; label: string; unit: string };
+const FIELDS: Field[] = [
   { key: "shortage_limit", label: "نبّهني لو العجز أو الزيادة أكثر من", unit: "ر.س" },
   { key: "expense_limit", label: "مصاريف المندوب من الدرج في الوردية أكثر من", unit: "ر.س" },
   { key: "cancel_pct", label: "نبّهني لو إلغاءات الموظف أكثر من", unit: "%" },
@@ -142,10 +143,16 @@ const FIELDS: { key: Exclude<keyof Rules, "blind_count">; label: string; unit: s
   { key: "unpaid_minutes", label: "طلب جاهز وما اندفع بعد", unit: "دقيقة" },
   { key: "open_hours", label: "وردية مفتوحة أكثر من", unit: "ساعة" },
 ];
+const STOCK_FIELDS: Field[] = [
+  { key: "stock_pct", label: "نبّهني لو البضاعة الناقصة أكثر من", unit: "% من البيع" },
+  { key: "stock_units", label: "وأكثر من", unit: "حبات" },
+];
 
-function RulesForm({ slug, rules }: { slug: string; rules: Rules }) {
+function RulesForm({ slug, rules, stock }: { slug: string; rules: Rules; stock: boolean }) {
+  const shown = stock ? [...FIELDS, ...STOCK_FIELDS] : FIELDS;
+  const [required, setRequired] = useState(rules.stock_required);
   const [blind, setBlind] = useState(rules.blind_count);
-  const [v, setV] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.key, String(rules[f.key])])));
+  const [v, setV] = useState(() => Object.fromEntries([...FIELDS, ...STOCK_FIELDS].map((f) => [f.key, String(rules[f.key])])));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -153,19 +160,25 @@ function RulesForm({ slug, rules }: { slug: string; rules: Rules }) {
       <summary className="flex min-h-18 cursor-pointer list-none items-center gap-3 rounded-[var(--radius-card)] px-4 font-display text-lg font-bold [&::-webkit-details-marker]:hidden">
         <IconTile icon={SlidersHorizontal} /> متى يوصلك تنبيه؟ <ChevronDown aria-hidden className="ms-auto size-5 text-ink-3 transition-transform group-open:rotate-180" />
       </summary>
-      <form className="grid gap-3 border-t border-line p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await safely(saveAlertRules(slug, { blind_count: blind, ...v })); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "انحفظ" }); }); }}>
+      <form className="grid gap-3 border-t border-line p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await safely(saveAlertRules(slug, { blind_count: blind, stock_required: required, ...v })); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "انحفظ" }); }); }}>
         <div className="flex min-h-14 items-center gap-3 rounded-2xl bg-muted px-4 py-2">
           <Label htmlFor="blind" className="flex-1 leading-relaxed">المندوب يعدّ الدرج من غير ما يشوف الكاش المفروض (الأفضل)</Label>
           <Switch id="blind" size="lg" checked={blind} onCheckedChange={setBlind} />
         </div>
-        {FIELDS.map((f) => (
+        {stock ? (
+          <div className="flex min-h-14 items-center gap-3 rounded-2xl bg-muted px-4 py-2">
+            <Label htmlFor="stock-required" className="flex-1 leading-relaxed">نبّهني لو الوردية تقفّلت والبضاعة ما انعدّت</Label>
+            <Switch id="stock-required" size="lg" checked={required} onCheckedChange={setRequired} />
+          </div>
+        ) : null}
+        {shown.map((f) => (
           <div key={f.key} className="flex items-center gap-3">
             <Label htmlFor={f.key} className="flex-1 leading-relaxed">{f.label}</Label>
             <Input id={f.key} inputMode="decimal" dir="ltr" value={v[f.key]} onChange={(e) => setV({ ...v, [f.key]: normalizeNumber(e.target.value) })} className="num w-20 text-center font-bold" />
             <span className="w-14 text-sm text-ink-3">{f.unit}</span>
           </div>
         ))}
-        <Button type="submit" size="lg" disabled={pending || FIELDS.some((f) => v[f.key] === "")}>{pending ? <LoaderCircle className="animate-spin" /> : null} احفظ</Button>
+        <Button type="submit" size="lg" disabled={pending || shown.some((f) => v[f.key] === "")}>{pending ? <LoaderCircle className="animate-spin" /> : null} احفظ</Button>
         {msg ? <Notice tone={msg.ok ? "good" : "bad"} icon={msg.ok ? CircleCheck : CircleAlert} role={msg.ok ? "status" : "alert"}>{msg.text}</Notice> : null}
       </form>
     </details>

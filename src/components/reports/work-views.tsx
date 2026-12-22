@@ -6,21 +6,22 @@ import { ROLE_LABEL } from "@/components/orders/labels";
 import { cn } from "@/lib/utils";
 import { DOW, hourShort, nCustomers, nDays, nOrders, waNumber } from "@/lib/reports";
 import type { ReportCtx } from "@/lib/report-data";
-import type { Customers, Heat, Kitchen, Menu, MenuClass, StaffRow } from "./types";
+import type { Customers, Heat, Kitchen, Menu, MenuClass, StaffRow, Stock } from "./types";
 import { Failed, HALF, Ranked, sar, Section, Tile } from "./parts";
 
 const FLAG: Record<StaffRow["flags"][number], string> = { shortage: "عجز يتكرر", cancels: "إلغاء كثير", discounts: "خصومات كثيرة" };
 
 export async function StaffView({ ctx }: { ctx: ReportCtx }) {
-  const r = await ctx.rpc<{ staff: StaffRow[] }>("staff_report");
+  const [r, stock] = await Promise.all([ctx.rpc<{ staff: StaffRow[] }>("staff_report"), ctx.rpc<Stock>("stock_report")]);
   if (!r) return <Failed />;
-  if (!r.staff.length) return <EmptyState icon={Users} title="ما فيه شغل في هذي الفترة" text="جرّب فترة أطول." />;
+  if (!r.staff.length && !stock?.items.length) return <EmptyState icon={Users} title="ما فيه شغل في هذي الفترة" text="جرّب فترة أطول." />;
   const rows = [...r.staff].sort((a, b) => b.flags.length - a.flags.length || b.sales - a.sales);
   return (
     <>
       <Notice tone="info" icon={Info}>هذي أرقام تساعدك تسأل، مو اتهام. اضغط أي رقم وشوف الطلبات نفسها.</Notice>
       {rows.map((s) => {
         const q = s.uid ? { staff: s.uid } : null;
+        const goods = stock?.staff.find((x) => x.uid === s.uid && x.uid !== null);
         const facts: { label: string; value: number; money?: boolean; bad?: boolean; href?: string; extra?: number }[] = [
           { label: `عجز في ${s.short_shifts} من ${s.shifts} وردية`, value: Math.abs(s.shortage), money: true, bad: s.shortage < 0 },
           { label: "زيادة", value: s.overage, money: true },
@@ -29,6 +30,8 @@ export async function StaffView({ ctx }: { ctx: ReportCtx }) {
           { label: "خصم", value: s.discounts, money: true, href: q ? ctx.orders("discounts", q) : undefined },
           { label: "غيّر طريقة الدفع", value: s.corrections, href: q ? ctx.orders("corrections", q) : undefined },
           { label: "شال أصناف بعد الإرسال", value: s.removed },
+          { label: "بضاعة ناقصة في ورديته، حوالي", value: goods?.value ?? 0, money: true, bad: true },
+          { label: "حبة سجّلها تالفة", value: goods?.waste ?? 0 },
         ];
         return (
           <Card key={s.uid ?? "none"} className={cn("grid gap-3", HALF)}>
@@ -38,7 +41,7 @@ export async function StaffView({ ctx }: { ctx: ReportCtx }) {
                 <h2 className="truncate font-display text-lg font-bold">{s.name}</h2>
                 <p className="text-sm text-ink-3">{s.role ? ROLE_LABEL[s.role] ?? s.role : "ما ندري مين سجّلها"}{s.uid && !s.active ? " · موقوف" : ""}</p>
               </div>
-              {s.flags.length ? <span className="flex flex-wrap justify-end gap-1">{s.flags.map((f) => <Badge key={f} tone="bad"><TriangleAlert aria-hidden className="size-3.5" /> {FLAG[f]}</Badge>)}</span> : null}
+              {s.flags.length || goods?.waste_flag ? <span className="flex flex-wrap justify-end gap-1">{goods?.waste_flag ? <Badge tone="bad"><TriangleAlert aria-hidden className="size-3.5" /> تلف كثير</Badge> : null}{s.flags.map((f) => <Badge key={f} tone="bad"><TriangleAlert aria-hidden className="size-3.5" /> {FLAG[f]}</Badge>)}</span> : null}
             </div>
             <LinkIf href={q && s.sales !== 0 ? ctx.orders("revenue", q) : undefined} className="flex min-h-12 flex-wrap items-baseline gap-x-2 rounded-lg">
               <span className="num font-display text-3xl font-bold">{sar(s.sales)}</span><span className="text-ink-3">ر.س مبيعات · {nOrders(s.orders)}{s.avg_order !== null ? <> · متوسط <span className="num">{sar(s.avg_order)}</span></> : null}</span>
@@ -58,7 +61,36 @@ export async function StaffView({ ctx }: { ctx: ReportCtx }) {
           </Card>
         );
       })}
+      {stock?.items.length ? <StockSection stock={stock} base={ctx.base} /> : null}
     </>
+  );
+}
+
+/** الناقص تقدير بأقل سعر بيع، ومو داخل في الصافي */
+function StockSection({ stock, base }: { stock: NonNullable<Stock>; base: string }) {
+  const shared = stock.staff.find((s) => s.uid === null);
+  return (
+    <Section title="البضاعة" hint="كم انباع، وكم تلف، وكم ناقص في العدّ">
+      <ul className="divide-y divide-line">
+        {stock.items.map((i) => (
+          <li key={i.id} className="flex min-h-16 items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug">{i.name}</p>
+              <p className="text-sm text-ink-3">انباع <span className="num">{sar(i.sold)}</span>{i.waste + i.waste_orders ? <> · تلف <span className="num">{sar(i.waste + i.waste_orders)}</span></> : null}{i.extra ? <> · زايد <span className="num">{sar(i.extra)}</span></> : null}</p>
+            </div>
+            {i.short ? (
+              <span className="shrink-0 text-end">
+                <b className="block font-display text-lg leading-tight text-bad">ناقص <span className="num">{sar(i.short)}</span></b>
+                {i.value ? <span className="text-sm text-ink-3">حوالي <span className="num">{sar(i.value)}</span> ر.س</span> : null}
+              </span>
+            ) : <Badge tone="good">مضبوط</Badge>}
+          </li>
+        ))}
+      </ul>
+      {shared && shared.short > 0 ? <p className="text-sm text-ink-3"><span className="num">{sar(shared.short)}</span> حبة من الناقص بين أكثر من موظف، فما كتبناها على واحد. لو كل وردية تعدّ، يبان مين.</p> : null}
+      <p className="text-sm text-ink-3">القيمة تقديرية وما انخصمت من صافي الربح.</p>
+      <Link href={`${base}/stock`} className="inline-flex min-h-12 items-center font-semibold text-sky-700 underline-offset-4 hover:underline">افتح البضاعة</Link>
+    </Section>
   );
 }
 

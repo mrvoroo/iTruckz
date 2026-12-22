@@ -13,7 +13,7 @@ import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "التنبيهات" };
 
-const DEFAULT_RULES: Rules = { blind_count: true, shortage_limit: 10, expense_limit: 100, cancel_pct: 5, cancel_min: 3, discount_limit: 10, discount_pct: 5, unpaid_minutes: 30, open_hours: 16 };
+const DEFAULT_RULES: Rules = { blind_count: true, shortage_limit: 10, expense_limit: 100, cancel_pct: 5, cancel_min: 3, discount_limit: 10, discount_pct: 5, unpaid_minutes: 30, open_hours: 16, stock_pct: 3, stock_units: 3, stock_required: true };
 type Payload = { items?: { product_id?: string; qty?: number }[]; plate?: string; car_type?: string; car_color?: string; payment_method?: string };
 
 async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
@@ -26,13 +26,14 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
 
   const supabase = await supabaseServer();
   await supabase.rpc("scan_alerts", { p_tenant: me.member.tenant.id });
-  const [{ data: rows }, { data: rejected }, { data: rules }, { data: people }, { data: trucks }, { data: products }] = await Promise.all([
+  const [{ data: rows }, { data: rejected }, { data: rules }, { data: people }, { data: trucks }, { data: products }, { data: stock }] = await Promise.all([
     supabase.from("alerts").select("id, kind, severity, actor, truck_id, data, at, seen_at, resolved_at").order("at", { ascending: false }).limit(100),
     supabase.from("rejected_orders").select("id, payload, reason, total, by, at").is("closed_at", null).order("at", { ascending: false }).limit(50),
-    supabase.from("alert_rules").select("blind_count, shortage_limit, expense_limit, cancel_pct, cancel_min, discount_limit, discount_pct, unpaid_minutes, open_hours").maybeSingle(),
+    supabase.from("alert_rules").select("blind_count, shortage_limit, expense_limit, cancel_pct, cancel_min, discount_limit, discount_pct, unpaid_minutes, open_hours, stock_pct, stock_units, stock_required").maybeSingle(),
     supabase.from("memberships").select("user_id, display_name"),
     supabase.from("trucks").select("id, name"),
     supabase.from("products").select("id, name"),
+    supabase.from("stock_items").select("id").limit(1),
   ]);
   const names = new Map((people ?? []).map((p) => [p.user_id as string, p.display_name as string]));
   const productName = new Map((products ?? []).map((p) => [p.id as string, p.name as string]));
@@ -40,7 +41,7 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <ManageShell tenantName={me.member.tenant.name} base={base} help="alerts" title="التنبيهات" subtitle="أي شي غريب في الكاش أو الطلبات: إيش صار ومين ومتى.">
-      <AlertsPanel slug={slug} owner={me.member.role === "owner"} rules={(rules as Rules | null) ?? DEFAULT_RULES}
+      <AlertsPanel stock={Boolean(stock?.length)} slug={slug} owner={me.member.role === "owner"} rules={(rules as Rules | null) ?? DEFAULT_RULES}
         alerts={(rows ?? []).map((a) => {
           const guide = ALERT_GUIDE[a.kind as AlertKind];
           const amount = guide?.amount ? (a.data as Record<string, unknown> | null)?.[guide.amount] : null;

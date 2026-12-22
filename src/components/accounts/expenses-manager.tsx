@@ -14,7 +14,7 @@ import { expenseIcon } from "./expense-icons";
 import { ErrorNote } from "@/components/error-note";
 import { safely } from "@/lib/safely";
 
-export type Expense = { id: string; category: string; amount: number; note: string | null; spentOn: string; truckId: string | null; drawer: boolean };
+export type Expense = { id: string; category: string; amount: number; note: string | null; spentOn: string; truckId: string | null; drawer: boolean; stock: boolean };
 
 const dayLabel = (d: string) =>
   new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${d}T00:00:00Z`));
@@ -103,12 +103,12 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
               <li key={e.id} className="flex min-h-18 items-center gap-3 px-4 py-3">
                 <IconTile icon={expenseIcon(e.category)} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-snug">{EXPENSE_LABEL[e.category] ?? e.category}</p>
+                  <p className="font-semibold leading-snug">{e.stock ? "شراء بضاعة" : EXPENSE_LABEL[e.category] ?? e.category}</p>
                   <p className="text-sm leading-snug text-ink-3">{[trucks.length > 1 ? truckName(e.truckId) : null, e.drawer ? "من درج الوردية" : null, e.note].filter(Boolean).join(" · ")}</p>
                 </div>
                 <span className="num shrink-0 font-display text-lg font-bold">{money(e.amount)}</span>
                 {!e.drawer ? <Button size="icon" variant="ghost" className="-me-2 text-ink-3 hover:text-bad" aria-label={`امسح ${EXPENSE_LABEL[e.category] ?? ""}`} disabled={pending}
-                  onClick={() => { if (window.confirm("تمسح هذا المصروف؟")) start(async () => { const r = await safely(deleteExpense(slug, e.id)); setError(r.error ?? null); }); }}>
+                  onClick={() => { if (window.confirm(e.stock ? "تمسح هذا الشراء؟ البضاعة اللي دخلت معه بتنقص." : "تمسح هذا المصروف؟")) start(async () => { const r = await safely(deleteExpense(slug, e.id)); setError(r.error ?? null); }); }}>
                   <Trash2 />
                 </Button> : null}
               </li>

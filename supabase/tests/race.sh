@@ -107,5 +107,31 @@ S=$(one $OWNER "select (public.open_shift('$T', '$K', 100)).id"); one $OWNER "se
 for i in $(seq 10); do add $OWNER "select (public.add_cash_movement('$S', 'handover', 30, null, null)).id"; done; together
 eq "$(ok_count) $(sys "select sum(amount) from public.cash_movements where shift_id = '$S'")" "3 90.00" "10 تسليمات بـ 30 من 100: تلاتة بس"
 
+# 9) المخزون: شراء مرتين، وبيع وهدر وعدّ وإلغاء في نفس اللحظة. الدفتر لازم يفضل مطابق ومن غير deadlock
+P=$(sys "select id from public.products where tenant_id = '$T' order by created_at limit 1")
+I=$(one $OWNER "select public.save_stock_item('$T', '{\"name\": \"أكواب\", \"pack_size\": 50, \"usage\": [{\"product_id\": \"$P\", \"qty\": 1}]}')")
+bal() { sys "select coalesce(sum(qty), 0) from public.stock_moves where item_id = '$I'"; }
+S=$(one $OWNER "select (public.open_shift('$T', '$K', 500)).id")
+ID=$(uuid); for i in $(seq 10); do add $RUNNER "select public.buy_stock('$ID', '$K', '$I', 2, 40, true)"; done; together
+eq "$(bal) $(sys "select count(*) || ' ' || sum(amount) from public.cash_movements where shift_id = '$S'")" "100 1 40.00" "10 دوسات على «اشتريت»: شراء واحد ومصروف واحد"
+ID=$(uuid); for i in $(seq 10); do add $RUNNER "select public.waste_stock('$ID', '$K', '$I', 5, 'انكسر')"; done; together
+eq "$(bal)" "95" "10 دوسات على «تلف»: خصم واحد"
+ID=$(uuid); for i in $(seq 10); do add $RUNNER "$(order "$ID")"; done; together
+Q=$(sys "select sum(qty) from public.order_items where order_id = '$ID'")
+eq "$(bal)" "$((95 - Q))" "نفس الطلب 10 مرات: خصم مرة واحدة"
+for i in $(seq 8); do add $RUNNER "select (public.cancel_order('$ID', 'x', false)).id"; done; together
+eq "$(bal)" "95" "8 إلغاءات لنفس الطلب: رجوع مرة واحدة"
+for r in $(seq 5); do
+  S=$(shift_id); [ -n "$S" ] || S=$(one $OWNER "select (public.open_shift('$T', '$K', 500)).id")
+  C=$(uuid); one $RUNNER "$(order "$C")" > /dev/null
+  for i in $(seq 6); do add $RUNNER "$(order "$(uuid)")"; done
+  for i in 1 2; do add $RUNNER "select public.count_stock('$(uuid)', '$K', '[{\"item_id\": \"$I\", \"units\": 90}]')"; done
+  add $RUNNER "select public.buy_stock('$(uuid)', '$K', '$I', 1, 20, true)"; add $OWNER "select public.buy_stock('$(uuid)', '$K', '$I', 1, 20, false)"
+  add $RUNNER "select public.waste_stock('$(uuid)', '$K', '$I', 1, 'x')"; add $RUNNER "select (public.cancel_order('$C', 'x', false)).id"; add $OWNER "select public.close_shift('$S', 0)"; together
+  ! grep -l "deadlock" "$W"/out.* || fail "deadlock في المخزون (دورة $r)"
+  bad=$(grep -h "ERROR" "$W"/out.* | grep -v "shift_required\|shift_closed" || true); [ -z "$bad" ] || fail "المخزون (دورة $r): $bad"
+  eq "$(sys "begin; select string_agg(rule || ' ' || detail, ', ') from tests.check_invariants('$T'); rollback")" "" "بيع وعدّ وشراء وهدر وإلغاء وتقفيل مع بعض: الدفتر مطابق ($r)"
+done
+
 eq "$(sys "begin; select string_agg(rule || ' ' || detail, ', ') from tests.check_invariants('$T'); rollback")" "" "الثوابت سليمة بعد كل السباقات"
 echo "ALL RACE TESTS PASSED"

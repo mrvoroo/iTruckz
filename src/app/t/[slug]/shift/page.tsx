@@ -38,6 +38,14 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
     open ? supabase.rpc("shift_summary", { p_shift: open.id }) : Promise.resolve({ data: null }),
     open ? supabase.from("cash_movements").select("id, kind, amount, category, note, by, received_by, at, reverses").eq("shift_id", open.id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
+  // البضاعة: الاسم وحجم الباكيت بس. الرصيد ما يوصل هذي الشاشة لأي أحد
+  const [{ data: stock }, { data: lastCount }] = truck
+    ? await Promise.all([
+        supabase.from("stock_items").select("id, name, pack_size").eq("active", true).order("sort"),
+        supabase.from("stock_counts").select("at").eq("truck_id", truck.id).order("at", { ascending: false }).limit(1),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const lastClosed = closed?.[0]?.closed_at;
   const name = (id: string | null) => people?.find((p) => p.user_id === id)?.display_name ?? "—";
   const undone = new Set((moves ?? []).map((x) => x.reverses).filter(Boolean));
   // المالك ما له رمز، فيسجل الاستلام من جواله
@@ -45,7 +53,7 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <>
-      <TruckHeader name={m.tenant.name} home={base || "/"} />
+      <TruckHeader help="shift" name={m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-xl gap-5 p-5 pb-12">
         <h1 className="sr-only">الوردية</h1>
         <OrdersNav base={base} active="shift" role={m.role} truckName={truck?.name} />
@@ -57,6 +65,7 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
             slug={slug}
             manager={isManager(m.role)}
             receivers={receivers}
+            stock={stock?.length ? { truckId: truck.id, items: stock.map((i) => ({ id: i.id, name: i.name, packSize: i.pack_size })), due: Boolean(lastClosed && !(lastCount?.[0] && new Date(lastCount[0].at) >= new Date(lastClosed))) } : null}
             open={open && numbers ? {
               id: open.id, openedAt: open.opened_at, openedBy: name(open.opened_by), gap: Number(open.opening_gap ?? 0), numbers: numbers as ShiftNumbers,
               movements: (moves ?? []).map((x) => ({

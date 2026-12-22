@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Boxes, ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Avatar, Awning, Badge, Card, IconTile, Notice, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { TruckLogin } from "@/components/truck/truck-login";
@@ -39,7 +39,7 @@ async function Truck({ params }: { params: Promise<{ slug: string }> }) {
 
 async function OwnerHome({ m, base }: { m: Membership; base: string }) {
   const supabase = await supabaseServer();
-  const [{ count }, { count: samples }, jar, { data: trucks }, { count: staffCount }, device, { data: today }, { data: anyOrder }] = await Promise.all([
+  const [{ count }, { count: samples }, jar, { data: trucks }, { count: staffCount }, device, { data: today }, { data: anyOrder }, { count: stock }] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }).eq("active", true),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("sample_price", true),
     cookies(),
@@ -48,6 +48,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
     currentDevice(),
     supabase.from("orders").select("id, status, payment_status, total").eq("business_day", businessDay(m)),
     supabase.from("orders").select("id").limit(1),
+    supabase.from("stock_items").select("id", { count: "exact", head: true }).eq("active", true),
   ]);
   const todayOrders = today ?? [];
   const stats = {
@@ -128,6 +129,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           <h2 id="setup" className="px-1 font-display text-lg font-bold">إعداد العربة</h2>
           <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-card shadow-[var(--shadow-card)] ring-1 ring-line/70">
             <Row href={`${base}/menu`} icon={UtensilsCrossed} title="المنيو" text={count ? `${count} صنف شغّال` : "أضف أصنافك وأسعارك"} />
+            <Row href={`${base}/stock`} icon={Boxes} title="البضاعة" text={stock ? `${stock} ${stock > 2 && stock < 11 ? "أصناف" : "صنف"} تنعدّ مع التقفيل` : "اعرف وش ناقص: أكواب، خبز، لحم"} />
             <Row href={`${base}/staff`} icon={Users} title="الموظفين" text={staffCount ? `${staffCount} ${staffCount > 2 && staffCount < 11 ? "موظفين" : "موظف"}` : "أضف المندوب والمطبخ"} />
             {m.role === "owner" ? <Row href={`${base}/trucks`} icon={TruckIcon} title="العربات" text={trucks?.length === 1 ? "عربة وحدة" : trucks?.length === 2 ? "عربتين" : `${trucks?.length ?? 0} عربات`} /> : null}
             <Row href={`${base}/bank`} icon={Landmark} title="الحسابات البنكية" text="للدفع بالتحويل" />
