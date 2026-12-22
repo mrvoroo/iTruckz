@@ -72,7 +72,7 @@ test("المندوب: إضافة بسعر، وخصم كبير برمز المد�
   await page.getByRole("checkbox", { name: "شبكة" }).click();
   await page.getByLabel("مبلغ كاش").fill("2");
   await page.getByRole("button", { name: /^اندفع/ }).click();
-  await openShift(page.getByRole("dialog").filter({ has: page.getByLabel(/كم الفكّة/) }), 0);
+  await openShift(page.getByRole("dialog").filter({ has: page.getByLabel(/كم كاش البداية/) }), 0);
   await expect(page.getByRole("button", { name: "ادفع" })).toHaveCount(0);
 
   const [o] = await rows(`orders?tenant_id=eq.${t.tenant}&select=subtotal,discount_amount,total,payment_status`);
@@ -104,7 +104,7 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
 
   // من غير دفع مفيش تسليم
   await runner.goto(`${t.base}/orders`);
-  await expect(runner.getByRole("button", { name: /سلّم/ })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: "تم التسليم" })).toBeDisabled();
 });
 
 test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ as }) => {

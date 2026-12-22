@@ -160,9 +160,9 @@ function OpenShift({ slug, shift, manager, receivers, stock, onCount }: {
 }) {
   const x = shift.numbers;
   const rows: [string, number, "+" | "−"][] = ([
-    ["فكّة أول الوردية", n(x.opening_cash), "+"],
+    ["كاش البداية", n(x.opening_cash), "+"],
     ...(x.blind ? [] : [["مبيعات كاش", n(x.cash), "+"], ["مرتجع كاش", n(x.cash_refunds), "−"], ["تصحيح طريقة الدفع", n(x.cash_corrections), "+"]]),
-    ["فكّة زيادة", n(x.cash_in), "+"],
+    ["كاش انضاف", n(x.cash_in), "+"],
     ["مصاريف من الدرج", n(x.cash_expenses), "−"],
     ["كاش تسلّم", n(x.handovers), "−"],
   ] as [string, number, "+" | "−"][]).filter(([, v], i) => i === 0 || v !== 0);
