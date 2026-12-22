@@ -7,6 +7,7 @@ import { Awning, Notice } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseConfigured } from "@/lib/env";
+import { AutoRefresh } from "@/components/accounts/auto-refresh";
 import { SLUG_RE } from "@/lib/slug";
 import { PAYMENT_LABEL, money, riyadhTime } from "@/components/orders/labels";
 
@@ -35,7 +36,12 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
   const tax = Boolean(inv.vat_number);
   const total = Number(inv.total);
   const vat = Number(inv.vat ?? 0);
-  const qr = inv.qr_tlv ? await QRCode.toString(inv.qr_tlv, { type: "svg", margin: 1, errorCorrectionLevel: "M" }) : null;
+  // العربة المربوطة: الرمز المختوم من الطابور. لو لسه بيتختم ما نعرضش رمز ناقص
+  const { data: stamped, error: stampError } = await db.rpc("einvoice_receipt", { p_invoice: inv.id });
+  if (stampError) throw new Error(`einvoice_receipt: ${stampError.message}`);
+  const stamp = stamped as { state: "ready" | "pending" | "none"; qr?: string };
+  const code = stamp.state === "ready" ? stamp.qr : stamp.state === "none" ? inv.qr_tlv : null;
+  const qr = code ? await QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: stamp.state === "ready" ? "L" : "M" }) : null;
   const items = (order.order_items ?? []) as { name: string; qty: number; unit_price: number }[];
 
   const refunded = order.payment_status === "refunded";
@@ -92,8 +98,15 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
 
             {qr ? (
               <div className="grid justify-items-center gap-2">
-                <div className="size-44 [&_svg]:size-full" role="img" aria-label="رمز الفاتورة لهيئة الزكاة" dangerouslySetInnerHTML={{ __html: qr }} />
+                <div className={cn("[&_svg]:size-full", stamp.state === "ready" ? "size-64" : "size-44")} role="img" aria-label="رمز الفاتورة لهيئة الزكاة" dangerouslySetInnerHTML={{ __html: qr }} />
                 <p className="text-xs text-ink-3">امسح الرمز بتطبيق «الزكاة والضريبة» للتحقق</p>
+              </div>
+            ) : null}
+            {stamp.state === "pending" ? (
+              <div className="grid justify-items-center gap-2 rounded-2xl bg-muted px-4 py-5 text-center" role="status">
+                <p className="font-semibold">رمز الفاتورة يتجهّز</p>
+                <p className="text-sm text-ink-3">يظهر هنا لحاله خلال دقيقة أو دقيقتين.</p>
+                <AutoRefresh seconds={20} times={15} />
               </div>
             ) : null}
             <p className="text-center font-display text-lg font-bold">شكراً لزيارتك، ونشوفك على خير</p>

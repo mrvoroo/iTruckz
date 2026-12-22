@@ -221,7 +221,16 @@ select tests.ok((tests.q(6)).status = 'blocked' and (tests.q(6)).last_error = 'e
 select tests.login('00000000-0000-0000-0000-000000000950');
 set role authenticated;
 select public.place_order(t, jsonb_build_object('id', tests.eoid(7), 'truck_id', k, 'paid', true, 'payment_method', 'cash', 'items', jsonb_build_array(jsonb_build_object('product_id', p2, 'qty', 1)))) from e;
-select tests.ok(public.einvoice_status(t) @> '{"linked": true, "environment": "sandbox", "paused": false, "delivered": 3, "waiting": 1, "overdue": 0, "problem": 1, "uninvoiced": 1}', 'حالة المالك بالعدد') from e;
+reset role;
+select tests.ok((tests.q(7)).status = 'queued', 'من غير ما حد يطلب: الطلب المدفوع خد فاتورته ودخل الطابور');
+-- بيع من غير فاتورة (قديم، أو بياناته كانت ناقصة) لازم يبان
+alter table public.orders disable trigger orders_auto_invoice_insert;
+set role authenticated;
+select public.place_order(t, jsonb_build_object('id', tests.eoid(10), 'truck_id', k, 'paid', true, 'payment_method', 'cash', 'items', jsonb_build_array(jsonb_build_object('product_id', p2, 'qty', 1)))) from e;
+reset role;
+alter table public.orders enable trigger orders_auto_invoice_insert;
+set role authenticated;
+select tests.ok(public.einvoice_status(t) @> '{"linked": true, "environment": "sandbox", "paused": false, "delivered": 3, "waiting": 2, "overdue": 0, "problem": 1, "uninvoiced": 1}', 'حالة المالك بالعدد') from e;
 reset role;
 update public.einvoice_queue set next_attempt_at = now() where status = 'sealed';
 set role service_role;

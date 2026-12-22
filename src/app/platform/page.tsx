@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { PeriodChips, parsePeriod } from "@/components/platform/period-chips";
+import { EInvoiceAlert, type LateTruck } from "@/components/platform/einvoice-alert";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, N, PLAN, Panel, Ranked, Stat, pct, sar, type Plan, type Stats } from "@/components/platform/shared";
 import { PLATFORM_BASE, platformGate } from "@/lib/platform";
@@ -21,7 +22,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const base = PLATFORM_BASE;
   const days = parsePeriod((await searchParams).d);
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.rpc("platform_stats", { p_days: days });
+  const [{ data, error }, einvoice] = await Promise.all([supabase.rpc("platform_stats", { p_days: days }), supabase.rpc("platform_einvoice")]);
   const s = data as Stats | null;
 
   return (
@@ -33,6 +34,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         </div>
         <PeriodChips href={(d) => `${base}?d=${d}`} active={days} />
       </div>
+      <EInvoiceAlert rows={einvoice.error ? null : (einvoice.data as LateTruck[])} />
       {error || !s ? <p className="rounded-2xl bg-bad-bg p-4 font-semibold text-bad">ما قدرناش نجيب الأرقام.</p> : <Body s={s} days={days} />}
     </PlatformShell>
   );

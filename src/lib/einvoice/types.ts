@@ -6,7 +6,7 @@ export type Environment = "sandbox" | "simulation" | "production";
 export type EInvoiceLine = { id: string; name: string; qty: string; net: string; vat: string; total: string };
 
 export type EInvoicePayload = {
-  kind: "invoice" | "credit_note";
+  kind: "invoice" | "credit_note" | "debit_note"; // المدين لاختبارات المطابقة بس
   number: string;
   issueDate: string; // YYYY-MM-DD بتوقيت الرياض
   issueTime: string; // HH:mm:ss بتوقيت الرياض

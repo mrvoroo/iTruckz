@@ -174,3 +174,17 @@ export const settingsSchema = z.object({
   city: citySchema.nullable(),
   vatNumber: z.string().trim().refine((v) => v === "" || VAT_RE.test(v), "الرقم الضريبي 15 رقم يبدأ وينتهي بـ 3").transform((v) => v || null),
 });
+
+// ---------- الربط مع هيئة الزكاة ----------
+export const SELLER_ID_SCHEMES = ["CRN", "700", "MOM", "SAG"] as const;
+const address = (msg: string) => z.string().trim().min(1, msg).max(127, "النص طويل");
+export const einvoiceLinkSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, "رمز «فاتورة» 6 أرقام"),
+  idScheme: z.enum(SELLER_ID_SCHEMES),
+  sellerId: z.string().trim().regex(/^[a-zA-Z0-9]{1,30}$/, "اكتب رقم السجل بدون مسافات"),
+  street: address("اكتب اسم الشارع"),
+  buildingNo: z.string().regex(/^\d{4}$/, "رقم المبنى 4 أرقام"),
+  district: address("اكتب الحي"),
+  city: address("اكتب المدينة"),
+  postalCode: z.string().regex(/^\d{5}$/, "الرمز البريدي 5 أرقام"),
+});

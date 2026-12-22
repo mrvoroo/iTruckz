@@ -349,11 +349,15 @@ select tests.ok((select (r ->> 'revenue')::numeric from rl) = (select sum(amount
 select tests.ok((select (r ->> 'net')::numeric = (r ->> 'revenue')::numeric - (r ->> 'vat')::numeric - (r ->> 'cost')::numeric - (r ->> 'waste')::numeric - (r ->> 'expenses')::numeric from rl), 'الصافي من السيرفر');
 
 -- الرقم الضريبي اتشال وفيه طلب عليه ضريبة: ما نطلعش فاتورة ناقصة
+-- (في عملية واحدة، عشان الفاتورة التلقائية بتطلع مع آخر العملية)
 select tests.login('00000000-0000-0000-0000-000000000902');
-set role authenticated;
+begin;
+set local role authenticated;
 select tests.sell(tests.oid(32), 1, '{"paid": true, "payment_method": "card"}');
 reset role;
 update public.tenants set vat_number = null where slug = 'ledger';
+commit;
+select tests.ok(exists (select 1 from public.audit_log where entity = 'einvoice' and action = 'invoice_failed' and entity_id = tests.oid(32)::text and data ->> 'error' = 'vat_number_missing'), 'الفاتورة التلقائية ما طلعتش: البيع تم والسبب متسجل');
 select tests.login('00000000-0000-0000-0000-000000000902');
 set role authenticated;
 select tests.throws_like($$select public.issue_invoice(tests.oid(32))$$, 'vat_number_missing', 'فاتورة ضريبية من غير رقم مرفوضة');
