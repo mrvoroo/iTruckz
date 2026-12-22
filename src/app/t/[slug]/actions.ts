@@ -108,6 +108,19 @@ export async function setStaffPin(slug: string, membershipId: string, pin: strin
   return error ? { error: "ما قدرنا نغيّر الرمز. جرّب مرة ثانية." } : { ok: true };
 }
 
+/** نفس الموظف باسم أصح. موظف جديد مكانه = «بدّله»، عشان مبيعات القديم تبقى باسمه. التغيير يتسجل لحاله (memberships_audit) */
+export async function renameStaff(slug: string, membershipId: string, name: string): Promise<ActionResult> {
+  const m = await requireManager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يغيّر الاسم" };
+  const p = addStaffSchema.shape.displayName.safeParse(name);
+  if (!p.success) return { error: firstError(p.error) };
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.from("memberships").update({ display_name: p.data }).eq("id", membershipId).eq("tenant_id", m.tenant.id).select("id");
+  if (error || !data?.length) return { error: "ما قدرنا نغيّر الاسم. حدّث الصفحة وجرّب مرة ثانية." };
+  refresh();
+  return { ok: true };
+}
+
 export async function setStaffActive(slug: string, membershipId: string, active: boolean): Promise<ActionResult> {
   const m = await requireManager(slug);
   if (!m) return { error: "المالك أو الأدمن بس يوقف الموظفين" };

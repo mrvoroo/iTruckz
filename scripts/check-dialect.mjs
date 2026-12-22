@@ -10,7 +10,7 @@ const NOT_OK = new Set(["يعيش", "نعيش", "فيش"]);
 const LATER = new Set([]);
 
 const bad = new Set(WORDS);
-const clean = (s) => s.replace(/[\u064b-\u0652]/g, "");
+const clean = (s) => s.replace(/[\u064b-\u0652]/g, "").replaceAll("بي واي دي", ""); // BYD اسم ماركة
 function egyptian(text) {
   const t = clean(text);
   const words = (t.match(/[\u0621-\u064a]+/g) ?? []).filter((w) => bad.has(w) || bad.has(w.replace(/^[وفبل]/, "")) || bad.has(w.replace(/^[وف]?ال/, "")));

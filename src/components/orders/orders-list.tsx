@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgePercent, Ban, Banknote, ClipboardList, LoaderCircle, PencilLine, Phone, ReceiptText, Repeat2, Undo2 } from "lucide-react";
+import { BadgePercent, Ban, Banknote, Car, ClipboardList, LoaderCircle, PencilLine, Phone, ReceiptText, Repeat2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import type { PaymentMethod } from "@/lib/validation";
 import { toHalalas } from "@/lib/halalas";
 import type { MenuCategory, MenuProduct } from "@/lib/menu";
 import { CarTag } from "./car-tag";
+import { OrderCarSheet } from "./order-car-sheet";
 import { DiscountSheet, type DiscountRules } from "./discount-form";
 import { EditOrderSheet } from "./edit-order";
 import { PAYMENT_LABEL, STATUS_LABEL, money } from "./labels";
@@ -73,7 +74,7 @@ export function OrdersList({ orders, ...shared }: Shared & { orders: OrderCard[]
 
 function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: OrderCard }) {
   const [panel, setPanel] = useState<"cancel" | "refund" | "invoice" | null>(null);
-  const [sheet, setSheet] = useState<"pay" | "discount" | "edit" | "method" | null>(null);
+  const [sheet, setSheet] = useState<"pay" | "discount" | "edit" | "method" | "car" | null>(null);
   const [invoice, setInvoice] = useState<{ url: string; number: number } | null>(null);
   const [reason, setReason] = useState("");
   const [refunded, setRefunded] = useState<boolean | null>(null);
@@ -107,9 +108,11 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
         <span className="ms-auto shrink-0 whitespace-nowrap text-xs text-ink-3">{time}</span>
       </header>
       {retry ? <StartShiftSheet slug={slug} truckId={o.truckId} onClose={() => setRetry(null)} onOpened={() => { setRetry(null); run(retry); }} /> : null}
-      {car || o.phone ? (
+      {car || o.phone || !closed ? (
         <div className="flex items-center gap-2">
-          <CarTag className="flex-1" type={o.carType} color={o.carColor} plate={o.plate} />
+          {car ? <CarTag className="flex-1" type={o.carType} color={o.carColor} plate={o.plate} /> : null}
+          {!closed ? (o.carType ? <Button size="icon" variant="ghost" className="-my-1 text-ink-3" aria-label="عدّل السيارة" onClick={() => setSheet("car")}><PencilLine /></Button>
+            : <Button variant="secondary" className={cn(!car && "flex-1")} onClick={() => setSheet("car")}><Car /> حدد السيارة</Button>) : null}
           {o.phone ? <a href={`tel:${o.phone}`} className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl bg-sky-50 px-3 text-sm font-semibold text-sky-700"><Phone className="size-4" /> اتصل</a> : null}
         </div>
       ) : null}
@@ -169,6 +172,7 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
       ) : null}
       {panel === "invoice" && invoice ? <InvoicePanel url={invoice.url} number={invoice.number} /> : null}
 
+      {sheet === "car" ? <OrderCarSheet slug={slug} orderId={o.id} type={o.carType ?? ""} color={o.carColor ?? ""} onClose={() => setSheet(null)} onSaved={() => setSheet(null)} /> : null}
       {sheet === "pay" ? <PaySheet o={o} banks={banks} pending={pending} error={error} onClose={() => setSheet(null)} onPay={(parts) => run(() => payOrder(slug, o.id, parts))} /> : null}
       {sheet === "edit" ? <EditOrderSheet slug={slug} order={o} menu={menu} onClose={() => setSheet(null)} /> : null}
       {sheet === "discount" ? (

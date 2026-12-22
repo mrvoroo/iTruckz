@@ -280,6 +280,7 @@ end $$;
 create or replace function tests.expected_functions() returns table (sig text, allowed text, call text) language sql as $$ values
   ('place_order(uuid,jsonb)', 'YYY-----', $q$select public.place_order({t}, jsonb_build_object('id', gen_random_uuid(), 'truck_id', {k}, 'items', jsonb_build_array(jsonb_build_object('product_id', {product}))))$q$),
   ('advance_order(uuid,app.order_status)', 'YYYY----', $q$select public.advance_order(tests.mid(2), 'preparing')$q$),
+  ('set_order_car(uuid,text,text)', 'YYY-----', $q$select public.set_order_car(tests.mid(2), 'كامري', 'أبيض')$q$),
   ('pay_order(uuid,jsonb)', 'YYY-----', $q$select public.pay_order(tests.mid(2), '[{"method": "cash"}]')$q$),
   ('cancel_order(uuid,text,boolean)', 'YYY-----', $q$select public.cancel_order(tests.mid(2), 'x', false)$q$),
   ('cancel_order(uuid,text,boolean)', 'YY------', $q$select public.cancel_order(tests.mid(3), 'x', true)$q$), -- مدفوع

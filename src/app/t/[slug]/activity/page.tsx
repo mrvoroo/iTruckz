@@ -128,6 +128,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       if (e.action === "insert") return { icon: UserCog, text: `أضاف ${ROLE[String(row.role)] ?? "موظف"} «${name}»` };
       if (e.action === "delete") return { icon: UserCog, tone: "warn", text: `حذف «${name}»` };
       if (old.active !== undefined && old.active !== row.active) return { icon: UserCog, tone: row.active ? undefined : "warn", text: `${row.active ? "رجّع" : "وقّف"} «${name}»` };
+      if (old.display_name !== undefined && old.display_name !== row.display_name) return { icon: UserCog, text: `غيّر اسم «${String(old.display_name)}» إلى «${name}»` };
       return { icon: UserCog, text: `عدّل بيانات «${name}»` };
     }
     case "categories":
