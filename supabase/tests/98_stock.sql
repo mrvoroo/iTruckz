@@ -329,6 +329,39 @@ select tests.ok((select (x ->> 'waste')::int = 6 and (x ->> 'waste_flag')::boole
 select tests.ok((select (x ->> 'short')::int = 6 from g, jsonb_array_elements(public.stock_report(t, current_date - 20, current_date + 1) -> 'staff') x where x ->> 'uid' = '00000000-0000-0000-0000-000000000944'), 'والكوبين كل يوم اتجمعوا باسمه: 6');
 select tests.ok((select (r ->> 'net')::numeric = (r ->> 'revenue')::numeric - (r ->> 'vat')::numeric - (r ->> 'cost')::numeric - (r ->> 'waste')::numeric from g, public.profit_report(t, current_date - 20, current_date + 1) r), 'لا النقص ولا الهدر ولا الشراء بيغيّروا الصافي');
 reset role;
+-- ---------- 13) الشراء برّا الصافي: «كم لازم تبيع» ما يتغيرش، واللي من غير تكلفة بيتقال عليه ----------
+select tests.as_user(945);
+set role authenticated;
+insert into public.products (tenant_id, name, price, cost) select t2, 'عصير', 10, 4 from g;
+insert into public.products (tenant_id, name, price, cost) select t2, 'موية', 2, 0 from g;
+select public.place_order(t2, jsonb_build_object('id', tests.kid(900 + i), 'truck_id', (select id from public.trucks limit 1), 'items', jsonb_build_array(jsonb_build_object('product_id', (select id from public.products where name = 'عصير'), 'qty', 10)), 'parts', '[{"method": "card"}]'::jsonb))
+from g, generate_series(1, 8) i;
+insert into public.expenses (tenant_id, category, amount, spent_on, created_by) select t2, 'location', 240, current_date - 3, auth.uid() from g;
+select public.save_stock_item(t2, jsonb_build_object('name', 'علب', 'usage', (select jsonb_agg(jsonb_build_object('product_id', id, 'qty', 1)) from public.products where name = 'عصير'))) from g;
+reset role;
+do $$ begin -- يوم لكل طلب، من امبارح لورا
+  set local session_replication_role = replica;
+  update public.orders o set created_at = o.created_at - make_interval(days => i), paid_at = o.paid_at - make_interval(days => i), business_day = o.business_day - i from generate_series(1, 8) i where o.id = tests.kid(900 + i);
+  update public.payments y set at = y.at - make_interval(days => i) from generate_series(1, 8) i where y.order_id = tests.kid(900 + i);
+end $$;
+set role authenticated;
+create temp table be as select public.heatmap_report(t2, current_date - 5, current_date) -> 'break_even' b from g;
+select tests.ok((select b ->> 'status' = 'ok' and (b ->> 'sales_needed')::numeric > 0 from be), 'فيه رقم محسوب: ' || (select b::text from be));
+select tests.ok((select jsonb_array_length(public.stock_overview(t2, (select id from public.trucks limit 1)) -> 'no_cost') = 0 and jsonb_array_length(public.profit_report(t2, current_date, current_date) -> 'stock_no_cost') = 0 from g), 'كل اللي بينقص ليه تكلفة: من غير تنبيه');
+select public.buy_stock(tests.kid(950), (select id from public.trucks limit 1), (select id from public.stock_items), 100, 90, false);
+reset role;
+do $$ begin
+  set local session_replication_role = replica;
+  update public.expenses e set spent_on = current_date - 3 from public.stock_moves m where m.expense_id = e.id and m.id = tests.kid(950);
+end $$;
+set role authenticated;
+select tests.ok((select public.heatmap_report(t2, current_date - 5, current_date) -> 'break_even' = (select b from be) from g), 'شراء البضاعة ما يغيّرش «كم لازم تبيع في اليوم»');
+select public.save_stock_item(t2, jsonb_build_object('id', (select id from public.stock_items), 'name', 'علب', 'usage', (select jsonb_agg(jsonb_build_object('product_id', id, 'qty', 1)) from public.products))) from g;
+select tests.ok((select public.profit_report(t2, current_date, current_date) -> 'stock_no_cost' = '["موية"]' and public.stock_overview(t2, (select id from public.trucks limit 1)) -> 'no_cost' = '["موية"]' from g), 'منتج بينقص بضاعة وتكلفته صفر: المالك يعرف اسمه');
+update public.products set cost = 0.5 where name = 'موية';
+select tests.ok((select public.profit_report(t2, current_date, current_date) -> 'stock_no_cost' = '[]' from g), 'سجّل التكلفة: التنبيه راح');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 select tests.ok((select count(*) from tests.check_invariants((select t from g))) = 0, 'الثوابت سليمة: ' || coalesce((select string_agg(rule || ' ' || detail, '، ') from tests.check_invariants((select t from g))), ''));
 \o

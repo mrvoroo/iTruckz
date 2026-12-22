@@ -6,6 +6,7 @@ export type Totals = {
 };
 export type Profit = Totals & {
   partial: boolean;
+  stock_no_cost: string[];
   previous: Totals & { from: string; to: string };
   change: { net: Money; revenue: Money; revenue_pct: number | null };
   by_method: Partial<Record<"cash" | "card" | "transfer", Money>>;

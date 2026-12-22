@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/kit";
 import { ErrorNote } from "@/components/error-note";
 import { ManageShell } from "@/components/truck/manage-shell";
+import { NoCost } from "@/components/stock/no-cost";
 import { StockManager } from "@/components/stock/stock-manager";
 import type { StockItem } from "@/components/stock/types";
 import { errorText } from "@/lib/errors";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "البضاعة" };
 
 type Overview = {
+  no_cost: string[];
   items: { id: string; name: string; pack_size: number; pack_price: number | null; low_at: number; active: boolean; balance: number; counted_at: string | null; usage: { product_id: string | null; option_id: string | null; qty: number; instead_of: string | null }[] }[];
   gaps: { at: string; name: string; diff: number; value: number | null; staff: string | null; people: string[] | null }[];
   moves: { id: string; kind: "purchase" | "waste"; at: string; name: string; qty: number; amount: number | null; note: string | null; by: string | null; from_order: boolean; undo: boolean }[];
@@ -62,6 +64,7 @@ async function Stock({ params, searchParams }: { params: Promise<{ slug: string 
           ))}
         </nav>
       ) : null}
+      <NoCost names={o?.no_cost ?? []} base={base} />
       {error ? <ErrorNote text={errorText(error.message)} /> : !products?.length && !items.length ? (
         <EmptyState icon={UtensilsCrossed} title="المنيو أول" text="البضاعة تنقص مع البيع، فلازم يكون عندك أصناف تنباع."><Button asChild size="lg"><Link href={`${base}/menu`}>افتح المنيو</Link></Button></EmptyState>
       ) : truck ? (

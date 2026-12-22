@@ -502,6 +502,17 @@ begin
 end $$;
 
 -- ---------- 8) شاشة المالك ----------
+-- المنتجات والإضافات اللي بتنقص بضاعة وتكلفتها صفر: شراء بضاعتها ما بيبانش في الصافي خالص، فلازم المالك يعرف
+create or replace function app.stock_no_cost(p_tenant uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(distinct x.name), '[]') from (
+    select p.name from public.stock_usage u join public.stock_items i on i.id = u.item_id and i.active join public.products p on p.id = u.product_id
+    where u.tenant_id = p_tenant and p.active and coalesce(p.cost, 0) = 0
+    union all
+    select o.name from public.stock_usage u join public.stock_items i on i.id = u.item_id and i.active join public.options o on o.id = u.option_id
+    where u.tenant_id = p_tenant and u.instead_of is null and o.active and coalesce(o.cost, 0) = 0) x
+$$;
+
 create or replace function public.stock_overview(p_tenant uuid, p_truck uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -512,6 +523,7 @@ begin
         'counted_at', (select max(k.at) from public.stock_counts k join public.stock_count_lines l on l.count_id = k.id and l.item_id = i.id where k.tenant_id = p_tenant and k.truck_id = p_truck and k.at >= i.counting_since),
         'usage', (select coalesce(jsonb_agg(jsonb_build_object('product_id', u.product_id, 'option_id', u.option_id, 'qty', u.qty, 'instead_of', u.instead_of)), '[]') from public.stock_usage u where u.item_id = i.id)
       ) order by i.active desc, i.sort), '[]') from public.stock_items i where i.tenant_id = p_tenant),
+    'no_cost', app.stock_no_cost(p_tenant),
     'gaps', (select coalesce(jsonb_agg(to_jsonb(g) order by g.at desc, g.name), '[]') from (
       select z.at, i.name, i.unit, z.diff, z.value, z.staff, z.people from app.stock_gaps(p_tenant, p_truck, now() - interval '30 days', 'infinity') z join public.stock_items i on i.id = z.item_id
       where z.diff <> 0 order by z.at desc limit 20) g),
@@ -973,6 +985,7 @@ begin
   )
   select app.report_net((select to_jsonb(n) from n), app.report_side(p_tenant, p_from, p_to, p_truck, null)) || jsonb_build_object(
     'partial', v_cut is not null,
+    'stock_no_cost', app.stock_no_cost(p_tenant),
     'previous', v_prev || jsonb_build_object('from', p_from - v_shift, 'to', p_to - v_shift),
     'by_method', (select coalesce(jsonb_object_agg(method, s), '{}'::jsonb) from (select method, sum(amount) s from ev where method is not null group by 1) x),
     'transfers', (
@@ -1047,8 +1060,34 @@ begin
   return r;
 end $$;
 
+-- جديد: «كم لازم تبيع» من غير شراء البضاعة، لنفس السبب
+create or replace function app.break_even(p_tenant uuid, p_truck uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_to date := app.business_day(p_tenant, now()) - 1; v_from date := app.business_day(p_tenant, now()) - 30;
+  n jsonb; v_days int; v_fixed numeric; v_general numeric; v_other numeric; v_share numeric := 1; v_margin numeric; v_rev numeric; v_all numeric;
+begin
+  n := app.report_totals(p_tenant, v_from, v_to, p_truck);
+  v_rev := (n ->> 'revenue')::numeric;
+  if p_truck is not null then
+    v_all := (app.report_totals(p_tenant, v_from, v_to, null) ->> 'revenue')::numeric;
+    v_share := coalesce(greatest(v_rev, 0) / nullif(v_all, 0), 0);
+  end if;
+  select count(distinct x.business_day) into v_days from public.orders x
+  where x.tenant_id = p_tenant and x.business_day between v_from and v_to and x.status <> 'cancelled' and (p_truck is null or x.truck_id = p_truck);
+  select coalesce(sum(case when e.truck_id is null then e.amount * v_share else e.amount end) filter (where e.category in ('location', 'salaries')), 0),
+         coalesce(sum(case when e.truck_id is null then e.amount * v_share else e.amount end) filter (where e.category not in ('location', 'salaries')), 0)
+    into v_fixed, v_other
+  from public.expenses e where e.tenant_id = p_tenant and e.spent_on between v_from and v_to and (p_truck is null or e.truck_id = p_truck or e.truck_id is null)
+    and not exists (select 1 from public.stock_moves k where k.expense_id = e.id);
+  if v_days < 7 or v_rev <= 0 then return jsonb_build_object('status', 'early', 'work_days', v_days); end if;
+  if v_fixed <= 0 then return jsonb_build_object('status', 'no_fixed', 'work_days', v_days); end if;
+  v_margin := (v_rev - (n ->> 'vat')::numeric - (n ->> 'cost')::numeric - (n ->> 'waste')::numeric - v_other) / v_rev;
+  return jsonb_build_object('status', case when v_margin > 0 then 'ok' else 'loss' end, 'work_days', v_days, 'fixed', round(v_fixed, 2), 'fixed_per_day', round(v_fixed / v_days, 2),
+    'margin_pct', round(v_margin * 100, 1), 'sales_needed', case when v_margin > 0 then ceil(v_fixed / v_days / v_margin) end, 'avg_sales', round(v_rev / v_days, 2));
+end $$;
+
 -- ---------- 10) تشغيل الدوال ----------
-revoke execute on function app.stock_lock(uuid), app.stock_balance(uuid, uuid, uuid), app.stock_unit_value(uuid, uuid), app.stock_gaps(uuid, uuid, timestamptz, timestamptz, uuid), app.stock_judge(uuid, uuid),
+revoke execute on function app.stock_lock(uuid), app.stock_no_cost(uuid), app.stock_balance(uuid, uuid, uuid), app.stock_unit_value(uuid, uuid), app.stock_gaps(uuid, uuid, timestamptz, timestamptz, uuid), app.stock_judge(uuid, uuid),
   app.stock_low(uuid, uuid, uuid, boolean), app.stock_put(public.stock_moves), app.stock_out(public.orders, uuid[], timestamptz), app.stock_back(public.orders, jsonb, boolean, text),
   app.expense_stock_undo(), app.expense_stock_guard() from public, anon, authenticated;
 revoke execute on function public.save_stock_item(uuid, jsonb), public.set_stock_active(uuid, boolean), public.buy_stock(uuid, uuid, uuid, int, numeric, boolean, text), public.waste_stock(uuid, uuid, uuid, int, text),
