@@ -48,6 +48,7 @@ export async function ProfitView({ ctx }: { ctx: ReportCtx }) {
         <Delta change={p.change.net} vs={`صافي ${vs}`} />
         <Statement lines={statementLines(p, ctx)} compare={vs} />
         {p.cost === 0 && p.revenue > 0 ? <Notice tone="warn" icon={Info}>ما سجّلت تكلفة الأصناف، فالصافي أعلى من الحقيقة. <Link className="underline underline-offset-4" href={`${ctx.base}/menu`}>سجّلها من المنيو</Link></Notice> : null}
+        {p.stock_bought > 0 ? <Notice tone="info" icon={Info}>اشتريت بضاعة بـ <span className="num">{sar(p.stock_bought)}</span> ر.س. ما خصمناها من الصافي، لأن تكلفتها تنخصم لما تنباع. <Link className="underline underline-offset-4" href={`${ctx.base}/stock`}>شوف البضاعة</Link></Notice> : null}
         {ctx.truck && p.general_expenses > 0 ? <Notice tone="info" icon={Info}>فيه مصاريف عامة <span className="num">{sar(p.general_expenses)}</span> ر.س لكل العربات، مو محسوبة على هذي العربة. تلقاها موزّعة في «أي عربة أحسن؟»</Notice> : null}
       </Section>
       {p.days.length > 1 ? <Section title="كل يوم"><DaysChart days={p.days} /></Section> : null}

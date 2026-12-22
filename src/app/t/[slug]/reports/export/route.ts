@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: RouteContext<"/t/[slug]/repo
       [`${ctx.m.tenant.name} · ${rangeLabel(ctx.range)}`, "الفترة", `قبلها (${b.from} – ${b.to})`],
       line("المبيعات قبل الخصم", p.gross, b.gross), line("الخصومات", p.discounts, b.discounts), line("فلوس رجعت للعملاء", p.refunds, b.refunds), line("المبيعات", p.revenue, b.revenue),
       line("ضريبة القيمة المضافة", p.vat, b.vat), line("تكلفة البضاعة", p.cost, b.cost), line("الهدر", p.waste, b.waste), line("المصاريف", p.expenses, b.expenses), line("الصافي", p.net, b.net),
-      line("عدد الطلبات", p.orders, b.orders), line("متوسط الطلب", p.avg_order, b.avg_order), line("ما اندفع للحين", p.unpaid, null), [],
+      line("عدد الطلبات", p.orders, b.orders), line("متوسط الطلب", p.avg_order, b.avg_order), line("ما اندفع للحين", p.unpaid, null), ...(p.stock_bought ? [line("بضاعة انشرت (ما انخصمت من الصافي)", p.stock_bought, b.stock_bought)] : []), [],
       ...(["cash", "card", "transfer"] as const).map((x): Cell[] => [PAYMENT_LABEL[x], p.by_method[x] ?? 0]), [],
       ...Object.entries(p.expenses_by).map(([x, v]): Cell[] => [`مصاريف: ${EXPENSE_LABEL[x] ?? x}`, v])] },
     { name: "كل يوم", rows: [["التاريخ", "اليوم", "الطلبات", "المبيعات", "الصافي"], ...p.days.map((d): Cell[] => [d.day, dowOf(d.day), d.orders, d.revenue, d.net])] },

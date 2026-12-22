@@ -12,8 +12,8 @@ test("المساعدة: 3 سطور بالكثير، قصيرة، ومن غير �
 });
 
 test("كل شاشة عربة فيها علامة «؟»", () => {
-  // الوردية والتقارير: مراحل 6 و7 شغالة عليهم، وكل واحدة تضيف help بنفسها. r = الإيصال اللي يشوفه العميل
-  const later = ["shift", "reports", "r"];
+  // r = الإيصال اللي يشوفه العميل، والتقارير: العلامة في ReportShell
+  const later = ["reports", "r"];
   const dir = "src/app/t/[slug]/";
   const pages = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.includes(".") && !later.includes(d.name)).map((d) => d.name);
   assert.ok(pages.length >= 11);
