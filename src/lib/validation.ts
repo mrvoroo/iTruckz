@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SLUG_RE } from "./slug.ts";
 import { PIN_RE } from "./pin.ts";
 
-export const BUSINESS_TYPES = ["coffee", "tea_karak", "juice", "burger", "desserts", "other"] as const;
+export const BUSINESS_TYPES = ["coffee", "tea_karak", "juice", "burger", "desserts", "ice_cream", "other"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const emailSchema = z.string().trim().toLowerCase().email("اكتب إيميل صحيح");
@@ -15,10 +15,10 @@ export const otpSchema = z.object({
 /** المدن (لقرارات التوسع). «أخرى» للباقي */
 export const SAUDI_CITIES = ["الرياض", "جدة", "مكة", "المدينة", "الدمام", "الخبر", "الظهران", "الأحساء", "القطيف", "الجبيل", "الطائف",
   "تبوك", "بريدة", "عنيزة", "حائل", "أبها", "خميس مشيط", "جازان", "نجران", "ينبع", "الباحة", "عرعر", "سكاكا", "أخرى"] as const;
-const citySchema = z.enum(SAUDI_CITIES, { message: "اختار المدينة" });
+const citySchema = z.enum(SAUDI_CITIES, { message: "اختر المدينة" });
 
 export const signupSchema = z.object({
-  businessType: z.enum(BUSINESS_TYPES, { message: "اختار نوع النشاط" }),
+  businessType: z.enum(BUSINESS_TYPES, { message: "اختر نوع النشاط" }),
   name: z.string().trim().min(2, "اسم العربة حرفين على الأقل").max(80),
   slug: z.string().trim().toLowerCase().regex(SLUG_RE, "الرابط حروف إنجليزية وأرقام وشرطة، من 3 لـ 32 حرف"),
   displayName: z.string().trim().min(1, "اكتب اسمك").max(60),
@@ -33,11 +33,11 @@ export const pinSchema = z.string().regex(PIN_RE, "الرمز 4 أرقام");
 export const addStaffSchema = z
   .object({
     displayName: z.string().trim().min(1, "اكتب اسم الموظف").max(60),
-    role: z.enum(STAFF_ROLES, { message: "اختار الدور" }),
+    role: z.enum(STAFF_ROLES, { message: "اختر الدور" }),
     truckId: z.guid().nullable(),
     pin: pinSchema,
   })
-  .refine((v) => v.role === "admin" || v.truckId !== null, { message: "اختار العربة", path: ["truckId"] });
+  .refine((v) => v.role === "admin" || v.truckId !== null, { message: "اختر العربة", path: ["truckId"] });
 
 export const deviceNameSchema = z.string().trim().min(1, "اكتب اسم للجهاز").max(40);
 
@@ -150,7 +150,7 @@ export const orderSchema = z
       }))
       .min(1, "السلة فاضية"),
   })
-  .refine((o) => o.paymentMethod !== "transfer" || o.bankAccountId !== null, { message: "اختار الحساب اللي اتحوّل عليه", path: ["bankAccountId"] });
+  .refine((o) => o.paymentMethod !== "transfer" || o.bankAccountId !== null, { message: "اختر الحساب اللي تحوّل عليه", path: ["bankAccountId"] });
 
 export const bankAccountSchema = z.object({
   label: z.string().trim().min(1, "اكتب اسم البنك").max(40),
@@ -165,7 +165,7 @@ const amount = (msg: string, min = 0) =>
   z.coerce.number({ message: msg }).min(min, msg).max(1_000_000, msg).transform((n) => Math.round(n * 100) / 100);
 
 export const expenseSchema = z.object({
-  category: z.enum(EXPENSE_CATEGORIES, { message: "اختار البند" }),
+  category: z.enum(EXPENSE_CATEGORIES, { message: "اختر البند" }),
   amount: amount("المبلغ لازم يكون رقم أكبر من صفر", 0.01),
   truckId: z.guid().nullable(),
   spentOn: z.iso.date({ message: "التاريخ غلط" }),

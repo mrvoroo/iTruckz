@@ -84,7 +84,7 @@ async function names(f: Record<string, string>): Promise<string[]> {
   return [
     f.method && PAYMENT_LABEL[f.method as PaymentMethod], f.bank && (bank?.label ?? "من غير حساب"), f.staff && (staff?.display_name ?? "موظف"), f.product && (product?.name ?? "صنف"),
     f.customer && ([customer?.plate, customer?.car_type].filter(Boolean).join(" · ") || "عميل"), f.dow && DOW[+f.dow], f.hour && `الساعة ${hourShort(+f.hour)}`,
-    f.seg && { new: "أول مرة يجون", returning: "عملاء راجعين", unknown: "من غير لوحة" }[f.seg], f.metric === "vat" && f.calendar && "بتاريخ التقويم زي الإقرار",
+    f.seg && { new: "أول مرة يجون", returning: "عملاء راجعين", unknown: "من غير لوحة" }[f.seg], f.metric === "vat" && f.calendar && "بتاريخ التقويم مثل الإقرار",
   ].filter((x): x is string => Boolean(x));
 }
 

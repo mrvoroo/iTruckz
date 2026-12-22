@@ -2,24 +2,17 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { motion } from "motion/react";
-import { CakeSlice, Check, CircleAlert, Citrus, Coffee, CupSoda, LoaderCircle, Sandwich, Store, X } from "lucide-react";
+import { Check, LoaderCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Notice } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkSlug, createTenant } from "@/app/login/actions";
 import { suggestSlug, SLUG_RE } from "@/lib/slug";
+import { TRUCK_TYPES } from "@/components/truck/business-types";
 import { SAUDI_CITIES, type BusinessType } from "@/lib/validation";
-
-const TYPES: { value: BusinessType; label: string; icon: typeof Coffee; slug: string }[] = [
-  { value: "coffee", label: "قهوة", icon: Coffee, slug: "coffee" },
-  { value: "tea_karak", label: "شاي وكرك", icon: CupSoda, slug: "karak" },
-  { value: "juice", label: "عصير", icon: Citrus, slug: "juice" },
-  { value: "burger", label: "برجر", icon: Sandwich, slug: "burger" },
-  { value: "desserts", label: "حلا", icon: CakeSlice, slug: "sweets" },
-  { value: "other", label: "غيره", icon: Store, slug: "truck" },
-];
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 type SlugState = { status: "idle" | "checking" | "ok" | "taken" | "invalid" | "error"; alternatives: string[] };
 
@@ -36,7 +29,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
 
   // الرابط يتكتب لوحده من الاسم، لحد ما المالك يعدّله بنفسه
   const autoSlug = useMemo(() => {
-    const t = TYPES.find((x) => x.value === type);
+    const t = TRUCK_TYPES.find((x) => x.value === type);
     return name.trim() ? suggestSlug(name, `${t?.slug ?? "truck"}-1`) : "";
   }, [name, type]);
   const effectiveSlug = slugEdited ? slug : autoSlug;
@@ -69,7 +62,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
   const submit = () =>
     start(async () => {
       setError(null);
-      const r = await createTenant({ businessType: type, name, slug: effectiveSlug, displayName: owner, city });
+      const r = await safely(createTenant({ businessType: type, name, slug: effectiveSlug, displayName: owner, city }));
       if (r?.error) setError(r.error);
     });
 
@@ -84,7 +77,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-base font-semibold text-ink-2">وش تبيع عربتك؟</legend>
         <div className="grid grid-cols-3 gap-2.5" role="radiogroup">
-          {TYPES.map((t) => {
+          {TRUCK_TYPES.map((t) => {
             const on = type === t.value;
             return (
               <motion.button
@@ -95,7 +88,8 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setType(t.value)}
                 className={cn(
-                  "flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-2 bg-card text-sm font-semibold transition-colors",
+                  "flex flex-col items-center justify-center gap-2 rounded-2xl border-2 bg-card text-sm font-semibold transition-colors",
+                  t.value === "other" ? "col-span-3 min-h-14 flex-row" : "aspect-square",
                   on ? "border-sky-700 bg-sky-100 text-sky-800" : "border-line text-ink-2 hover:border-sky-200",
                 )}
               >
@@ -105,7 +99,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
             );
           })}
         </div>
-        {type && type !== "other" ? <p className="text-xs text-ink-3">بننزّل لك منيو جاهز، وتعدّل أسعاره براحتك.</p> : null}
+        {type && type !== "other" ? <p className="text-xs text-ink-3">بننزّل لك منيو جاهز بأسعار مثال، وتعدّلها على أسعارك.</p> : null}
       </fieldset>
 
       <div className="grid gap-2">
@@ -150,7 +144,7 @@ export function SignupForm({ rootDomain, defaultName }: { rootDomain: string; de
         <Input id="owner" placeholder="مثلاً: أبو فهد" value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={60} autoComplete="name" />
       </div>
 
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
       <Button type="submit" size="xl" variant="sun" disabled={!canSubmit}>
         {pending ? <LoaderCircle className="animate-spin" /> : null}
         افتح عربتي

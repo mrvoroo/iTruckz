@@ -185,7 +185,7 @@ export async function VatView({ ctx }: { ctx: ReportCtx }) {
               { label: "الضريبة على مبيعاتك", value: v.vat, total: true, href: ctx.orders("vat", { calendar: 1 }) },
               ...(v.untaxed !== 0 ? [{ label: "مبيعات من غير ضريبة", value: v.untaxed }] : []),
             ]} />
-            <p className="px-1 text-sm text-ink-3">محسوبة بتاريخ التقويم زي الإقرار (اليوم يبدأ 12 بالليل)، فممكن تفرق شوي عن تقرير الأرباح اللي يمشي على يوم شغلك.</p>
+            <p className="px-1 text-sm text-ink-3">محسوبة بتاريخ التقويم مثل الإقرار (اليوم يبدأ 12 بالليل)، فممكن تفرق شوي عن تقرير الأرباح اللي يمشي على يوم شغلك.</p>
             <Notice tone="info" icon={Info}>ضريبة مشترياتك (المدخلات) مو محسوبة هنا. خلّها مع محاسبك قبل ما تقدّم الإقرار.</Notice>
           </Section>
           {v.months.length ? <Section title="كل شهر"><Ranked unit="ر.س ضريبة" rows={v.months.map((m) => ({ key: m.month, name: monthName(m.month), value: m.vat, sub: <>على <span className="num">{sar(m.taxable)}</span> ر.س مبيعات</> }))} /></Section> : null}

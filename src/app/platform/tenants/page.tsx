@@ -23,9 +23,9 @@ async function Tenants() {
     <PlatformShell base={base} active="tenants">
       <div>
         <h1 className="font-display text-3xl font-bold">التركات</h1>
-        <p className="text-ink-3">كل ترك مسجّل، ودوس على أي واحد تشوف كل بياناته.</p>
+        <p className="text-ink-3">كل ترك مسجّل، واضغط على أي واحد وتشوف كل بياناته.</p>
       </div>
-      {error ? <Notice tone="bad" role="alert">ما قدرناش نجيب التركات.</Notice>
+      {error ? <Notice tone="bad" role="alert">ما قدرنا نجيب التركات.</Notice>
         : <TenantsTable rows={(data ?? []) as TenantRow[]} base={base} now={requestTime()} />}
     </PlatformShell>
   );

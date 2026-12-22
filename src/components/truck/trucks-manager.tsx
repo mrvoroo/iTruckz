@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, Pencil, Plus, Power, Truck, X } from "lucide-react";
+import { LoaderCircle, Pencil, Plus, Power, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { IconTile, Notice } from "@/components/kit";
+import { IconTile } from "@/components/kit";
 import { addTruck, renameTruck, setTruckActive } from "@/app/t/[slug]/manage-actions";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type TruckRow = { id: string; name: string; active: boolean; staff: number };
 
@@ -30,7 +32,7 @@ export function TrucksManager({ slug, trucks, limit }: { slug: string; trucks: T
         {trucks.map((t) => <TruckItem key={t.id} slug={slug} t={t} />)}
       </ul>
       {adding ? (
-        <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await addTruck(slug, name); if (r.error) setError(r.error); else setAdding(false); }); }}>
+        <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await safely(addTruck(slug, name)); if (r.error) setError(r.error); else setAdding(false); }); }}>
           <div className="flex gap-2">
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus aria-label="اسم العربة" />
             <Button type="submit" disabled={pending || !name.trim()}>{pending ? <LoaderCircle className="animate-spin" /> : null} أضف</Button>
@@ -43,7 +45,7 @@ export function TrucksManager({ slug, trucks, limit }: { slug: string; trucks: T
         </Button>
       )}
       {full && !adding ? <p className="text-center text-sm text-ink-3">تبغى عربات أكثر؟ باقة الأسطول حتى 3 عربات، والزيادة 129 ر.س للعربة.</p> : null}
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </div>
   );
 }
@@ -53,7 +55,7 @@ function TruckItem({ slug, t }: { slug: string; t: TruckRow }) {
   const [name, setName] = useState(t.name);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); else setRenaming(false); });
+  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await safely(fn()); if (r.error) setError(r.error); else setRenaming(false); });
 
   return (
     <li className={cn("rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70", !t.active && "bg-muted shadow-none")}>
@@ -76,7 +78,7 @@ function TruckItem({ slug, t }: { slug: string; t: TruckRow }) {
           </Button>
         </div>
       )}
-      {error ? <p role="alert" className="mt-2 text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <ErrorNote text={error} className="mt-2" /> : null}
     </li>
   );
 }

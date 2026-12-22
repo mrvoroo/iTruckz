@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { currentMember } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { einvoiceLinkSchema, firstError } from "@/lib/validation";
+import { errorCode, errorText } from "@/lib/errors";
 import { onboardConfig } from "@/lib/einvoice/config";
 import { encryptSecrets } from "@/lib/einvoice/keys";
 import { OnboardError, onboard } from "@/lib/einvoice/onboard";
@@ -17,19 +18,13 @@ const ONBOARD = {
   compliance: "الهيئة ما قبلت بيانات العربة. راجع السجل والعنوان، ولو تكررت تواصل مع الدعم.",
   authority: "الهيئة ما أكملت الربط. جرّب مرة برمز جديد، ولو تكررت تواصل مع الدعم.",
 } as const;
-const DB: Record<string, string> = {
-  forbidden: "المالك بس يقدر يربط العربة.",
-  vat_number_missing: "احفظ الرقم الضريبي أول.",
-  einvoice_already_linked: "العربة مربوطة من قبل.",
-  einvoice_vat_changed: "الرقم الضريبي تغيّر أثناء الربط. جرّب برمز جديد.",
-  einvoice_unfinished: "فيه فواتير ما وصلت الهيئة. تواصل مع الدعم.",
-};
+const OWNER_ONLY = "المالك بس يقدر يربط العربة.";
 
 /** المالك يكتب الرمز مرة وحدة، والباقي كله هنا. الرمز والمفتاح ما يتسجلوش في أي log */
 export async function linkEInvoice(slug: string, input: unknown): Promise<LinkResult> {
   const me = await currentMember();
   const m = me?.member;
-  if (!me || !m || m.tenant.slug !== slug || m.role !== "owner") return { error: DB.forbidden };
+  if (!me || !m || m.tenant.slug !== slug || m.role !== "owner") return { error: OWNER_ONLY };
   const config = onboardConfig();
   if (!config) return { error: "الربط قريب، ما تفعّل بعد." };
   const p = einvoiceLinkSchema.safeParse(input);
@@ -38,9 +33,8 @@ export async function linkEInvoice(slug: string, input: unknown): Promise<LinkRe
   const tenant = m.tenant.id;
   const db = supabaseAdmin();
   const failed = (message: string): LinkResult => {
-    const known = Object.entries(DB).find(([k]) => message.includes(k))?.[1];
-    if (!known) console.error("einvoice link failed", tenant, message);
-    return { error: known ?? "حصلت مشكلة. جرّب مرة ثانية" };
+    if (!errorCode(message)) console.error("einvoice link failed", tenant, message);
+    return { error: errorText(message) };
   };
 
   const begin = await db.rpc("einvoice_begin", {

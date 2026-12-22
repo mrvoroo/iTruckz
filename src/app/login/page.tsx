@@ -20,6 +20,7 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/login">["searc
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <AuthShell
+      help="login"
       title="يا هلا"
       subtitle="ادخل أو سجّل عربتك بالإيميل، بدون كلمة مرور."
       footer={<>موظف؟ افتح رابط عربتك من جهاز العربة. <Link href="/">عن iTruckz</Link></>}

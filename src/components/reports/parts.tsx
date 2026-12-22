@@ -28,7 +28,7 @@ export function ReportShell({ ctx, title, subtitle, view = "", keep = {}, filter
   const back = view === "" ? { href: base || "/", label: "الرئيسية" } : { href: ctx.link(), label: "التقارير" };
   return (
     <>
-      <TruckHeader name={ctx.m.tenant.name} home={base || "/"} />
+      <TruckHeader help="reports" name={ctx.m.tenant.name} home={base || "/"} />
       <main className="mx-auto grid max-w-3xl grid-cols-1 items-start gap-4 p-4 pb-12 sm:p-5 lg:max-w-5xl lg:grid-cols-2 lg:gap-5 lg:*:col-span-2">
         <div>
           <Link href={back.href} className="-mt-2 inline-flex min-h-12 items-center gap-1 rounded-lg pe-3 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> {back.label}</Link>

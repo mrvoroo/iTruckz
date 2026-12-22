@@ -11,13 +11,13 @@ export async function TruckLogin({ slug, base }: { slug: string; base: string })
   if (device && tenantId === device.tenantId) {
     const staff = await deviceStaff(device);
     return (
-      <AuthShell title="دخول الموظفين" subtitle={device.name} footer={<OwnerLink base={base} />}>
+      <AuthShell help="pin" title="دخول الموظفين" subtitle={device.name} footer={<OwnerLink base={base} />}>
         <PinLogin slug={slug} staff={staff} />
       </AuthShell>
     );
   }
   return (
-    <AuthShell title="دخول صاحب العربة" subtitle={<span dir="ltr">{slug}</span>} footer="موظف؟ ادخل من جهاز العربة المربوط.">
+    <AuthShell help="login" title="دخول صاحب العربة" subtitle={<span dir="ltr">{slug}</span>} footer="موظف؟ ادخل من جهاز العربة المربوط.">
       <EmailOtpForm next={base || "/"} />
     </AuthShell>
   );

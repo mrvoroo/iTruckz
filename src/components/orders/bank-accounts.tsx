@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, Landmark, LoaderCircle, Plus, Trash2, X } from "lucide-react";
-import { Badge, IconTile, Notice } from "@/components/kit";
+import { Landmark, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Badge, IconTile } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteBankAccount, saveBankAccount } from "@/app/t/[slug]/order-actions";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type Bank = { id: string; label: string; account: string; isDefault: boolean };
 
@@ -29,7 +31,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
               <p dir="ltr" className="num truncate text-end text-sm text-ink-3">{b.account}</p>
             </div>
             <Button size="icon" variant="ghost" aria-label={`احذف ${b.label}`} disabled={pending}
-              onClick={() => start(async () => { const r = await deleteBankAccount(slug, b.id); setError(r.error ?? null); })}>
+              onClick={() => start(async () => { const r = await safely(deleteBankAccount(slug, b.id)); setError(r.error ?? null); })}>
               <Trash2 className="text-bad" />
             </Button>
           </li>
@@ -37,7 +39,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
       </ul>
       {adding ? (
         <form className="grid gap-4 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-2 ring-sky-200"
-          onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await saveBankAccount(slug, { label, account }); if (r.error) setError(r.error); else { setAdding(false); setLabel(""); setAccount(""); } }); }}>
+          onSubmit={(e) => { e.preventDefault(); start(async () => { setError(null); const r = await safely(saveBankAccount(slug, { label, account })); if (r.error) setError(r.error); else { setAdding(false); setLabel(""); setAccount(""); } }); }}>
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold">حساب جديد</h2>
             {banks.length ? <Button type="button" size="icon" variant="ghost" aria-label="إلغاء" onClick={() => setAdding(false)}><X /></Button> : null}
@@ -57,7 +59,7 @@ export function BankAccounts({ slug, banks }: { slug: string; banks: Bank[] }) {
       ) : (
         <Button size="xl" onClick={() => setAdding(true)}><Plus /> أضف حساب</Button>
       )}
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </div>
   );
 }

@@ -2,15 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CircleAlert, KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
+import { KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { Avatar, Choice, Notice } from "@/components/kit";
+import { Avatar, Choice } from "@/components/kit";
 import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
 import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
 import { ROLE_LABEL } from "@/components/orders/labels";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 type Truck = { id: string; name: string };
 export type StaffRow = { id: string; displayName: string; role: "owner" | "admin" | "runner" | "kitchen"; truckId: string | null; active: boolean };
@@ -93,7 +95,7 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
               variant="ghost"
               aria-label={s.active ? "أوقف الموظف" : "رجّع الموظف"}
               disabled={pending}
-              onClick={() => start(async () => { const r = await setStaffActive(slug, s.id, !s.active); if (r.error) setMsg({ text: r.error }); })}
+              onClick={() => start(async () => { const r = await safely(setStaffActive(slug, s.id, !s.active)); if (r.error) setMsg({ text: r.error }); })}
             >
               {pending ? <LoaderCircle className="animate-spin" /> : <Power className={s.active ? "text-bad" : "text-good"} />}
             </Button>
@@ -104,7 +106,7 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
         <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="العربة">
           {trucks.map((t) => (
             <Choice key={t.id} on={s.truckId === t.id} disabled={pending}
-              onClick={() => start(async () => { const r = await setStaffTruck(slug, s.id, t.id); setMsg(r.error ? { text: r.error } : { ok: true, text: `انتقل إلى ${t.name}` }); if (!r.error) setTruckOpen(false); })}>
+              onClick={() => start(async () => { const r = await safely(setStaffTruck(slug, s.id, t.id)); setMsg(r.error ? { text: r.error } : { ok: true, text: `انتقل إلى ${t.name}` }); if (!r.error) setTruckOpen(false); })}>
               {t.name}
             </Choice>
           ))}
@@ -116,7 +118,7 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await setStaffPin(slug, s.id, pin);
+              const r = await safely(setStaffPin(slug, s.id, pin));
               setMsg(r.error ? { text: r.error } : { ok: true, text: "تغيّر الرمز" });
               if (!r.error) { setPin(""); setPinOpen(false); }
             });
@@ -147,7 +149,7 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
         e.preventDefault();
         start(async () => {
           setError(null);
-          const r = await addStaff(slug, { displayName: name, role, truckId: role === "admin" ? null : truckId, pin });
+          const r = await safely(addStaff(slug, { displayName: name, role, truckId: role === "admin" ? null : truckId, pin }));
           if (r.error) setError(r.error);
           else onDone();
         });
@@ -188,7 +190,7 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
         <Input id="staff-pin" dir="ltr" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(onlyDigits(e.target.value))} placeholder="••••" className="text-center text-xl tracking-[0.6em]" />
         <p className="text-xs text-ink-3">عطِ الموظف الرمز. يدخل به من جهاز العربة بس.</p>
       </div>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
       <Button type="submit" size="xl" disabled={pending || !name.trim() || pin.length !== 4}>
         {pending ? <LoaderCircle className="animate-spin" /> : null} أضف الموظف
       </Button>

@@ -37,7 +37,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         <PeriodChips href={(d) => `${base}?d=${d}`} active={days} />
       </div>
       <EInvoiceAlert rows={einvoice.error ? null : (einvoice.data as LateTruck[])} />
-      {error || !s ? <Notice tone="bad" role="alert">ما قدرناش نجيب الأرقام.</Notice> : <Body s={s} days={days} />}
+      {error || !s ? <Notice tone="bad" role="alert">ما قدرنا نجيب الأرقام.</Notice> : <Body s={s} days={days} />}
     </PlatformShell>
   );
 }
@@ -46,7 +46,7 @@ function Body({ s, days }: { s: Stats; days: number }) {
   const arpu = N(s.paying) ? N(s.mrr) / N(s.paying) : 0;
   const statuses = [
     { name: "مشتركين", value: N(s.paying) }, { name: "في التجربة", value: N(s.trial) },
-    { name: "التجربة خلصت وما دفعوش", value: N(s.trial_expired) }, { name: "الاشتراك خلص", value: N(s.expired) }, { name: "موقوفين", value: N(s.suspended) },
+    { name: "التجربة خلصت وما دفعوا", value: N(s.trial_expired) }, { name: "الاشتراك خلص", value: N(s.expired) }, { name: "موقوفين", value: N(s.suspended) },
   ];
   const every = (n: number) => (n > 45 ? 10 : n > 20 ? 5 : n > 10 ? 2 : 1);
   return (
@@ -69,7 +69,7 @@ function Body({ s, days }: { s: Stats; days: number }) {
         <Stat label="تحويل التجربة لاشتراك" value={pct(s.conversion)} hint="من اللي خلّصوا تجربتهم" />
         <Stat label="مبيعات كل التركات" value={sar(N(s.gmv))} hint={`آخر ${days} يوم`} />
         <Stat label="الطلبات" value={String(N(s.orders))} hint={`${N(s.active_tenants)} ترك باع في الفترة`} />
-        <Stat label="تسجيلات جديدة" value={String(N(s.signups))} hint={`في التجربة دلوقتي ${N(s.trial)}`} />
+        <Stat label="تسجيلات جديدة" value={String(N(s.signups))} hint={`في التجربة الحين ${N(s.trial)}`} />
         <Stat label="عملاء التركات" value={String(N(s.customers))} hint={`${N(s.trucks)} عربة شغالة`} wide />
       </section>
 

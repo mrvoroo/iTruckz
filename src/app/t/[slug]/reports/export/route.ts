@@ -6,7 +6,7 @@ import type { Behind, Cash, Customers, Menu, Profit, StaffRow, Trucks } from "@/
 import type { PaymentMethod } from "@/lib/validation";
 
 const MAX = 5000; // حد report_orders
-const CLASS: Record<string, string> = { star: "نجم", thin: "يبيع ومكسبه قليل", hidden: "مكسبه حلو ومحد يطلبه", dog: "فكّر تشيله", no_cost: "سجّل تكلفته", new: "جديد", early: "لسه بدري نحكم" };
+const CLASS: Record<string, string> = { star: "نجم", thin: "يبيع ومكسبه قليل", hidden: "مكسبه حلو ومحد يطلبه", dog: "فكّر تشيله", no_cost: "سجّل تكلفته", new: "جديد", early: "بدري نحكم" };
 
 // كل التقارير في ملف إكسل واحد. الأرقام أرقام، والنص متأمّن من المعادلات (src/lib/xlsx.ts)
 export async function GET(req: Request, { params }: RouteContext<"/t/[slug]/reports/export">) {

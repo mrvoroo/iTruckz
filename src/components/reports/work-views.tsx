@@ -73,7 +73,7 @@ export const MENU_CLASS: Record<MenuClass, { title: string; todo: string; icon: 
   dog: { title: "فكّر تشيله", todo: "ما ينطلب، ومكسبه قليل.", icon: CircleAlert, tone: "bad" },
   no_cost: { title: "سجّل تكلفته", todo: "من غير التكلفة ما نعرف كم تكسب منه.", icon: Info, tone: "warn" },
   new: { title: "جديد", todo: "خلّه شوي قبل ما نحكم عليه.", icon: Clock, tone: "muted" },
-  early: { title: "لسه بدري نحكم", todo: "نحتاج مبيعات أكثر عشان الحكم يكون عادل. جرّب فترة أطول.", icon: Clock, tone: "muted" },
+  early: { title: "بدري نحكم", todo: "نحتاج مبيعات أكثر عشان الحكم يكون عادل. جرّب فترة أطول.", icon: Clock, tone: "muted" },
 };
 
 export async function MenuView({ ctx }: { ctx: ReportCtx }) {

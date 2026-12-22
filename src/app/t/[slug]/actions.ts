@@ -33,7 +33,7 @@ export async function linkDevice(slug: string, name: string, truckId: string): P
   const { error } = await supabase
     .from("devices")
     .insert({ tenant_id: m.tenant.id, truck_id: truckId, name: n.data, token_hash: hashDeviceToken(token), created_by: (await supabase.auth.getUser()).data.user?.id });
-  if (error) return { error: "ما قدرنا نربط الجهاز" };
+  if (error) return { error: "ما قدرنا نربط الجهاز. جرّب مرة ثانية." };
 
   (await cookies()).set(DEVICE_COOKIE, token, {
     httpOnly: true,
@@ -72,7 +72,7 @@ export async function addStaff(slug: string, input: unknown): Promise<ActionResu
     email_confirm: true,
     app_metadata: { staff: true },
   });
-  if (createErr || !created.user) return { error: "ما قدرنا نضيف الموظف. جرّب تاني" };
+  if (createErr || !created.user) return { error: "ما قدرنا نضيف الموظف. جرّب مرة ثانية." };
   const userId = created.user.id;
 
   const { error: pwErr } = await admin.auth.admin.updateUserById(userId, { password: staffPassword(staffPepper(), userId, v.pin) });
@@ -89,7 +89,7 @@ export async function addStaff(slug: string, input: unknown): Promise<ActionResu
       });
   if (insErr) {
     await admin.auth.admin.deleteUser(userId);
-    return { error: "ما قدرنا نضيف الموظف. جرّب تاني" };
+    return { error: "ما قدرنا نضيف الموظف. جرّب مرة ثانية." };
   }
   refresh();
   return { ok: true };
@@ -102,10 +102,10 @@ export async function setStaffPin(slug: string, membershipId: string, pin: strin
   if (!p.success) return { error: firstError(p.error) };
   const supabase = await supabaseServer();
   const { data: target } = await supabase.from("memberships").select("user_id, role").eq("id", membershipId).eq("tenant_id", m.tenant.id).maybeSingle();
-  if (!target || target.role === "owner") return { error: "الموظف مش موجود" };
+  if (!target || target.role === "owner") return { error: "ما لقينا الموظف. حدّث الصفحة وشوف القائمة." };
   if (target.role === "admin" && m.role !== "owner") return { error: "المالك بس يغيّر رمز الأدمن" };
   const { error } = await supabaseAdmin().auth.admin.updateUserById(target.user_id, { password: staffPassword(staffPepper(), target.user_id, p.data) });
-  return error ? { error: "ما قدرنا نغيّر الرمز" } : { ok: true };
+  return error ? { error: "ما قدرنا نغيّر الرمز. جرّب مرة ثانية." } : { ok: true };
 }
 
 export async function setStaffActive(slug: string, membershipId: string, active: boolean): Promise<ActionResult> {
@@ -113,7 +113,7 @@ export async function setStaffActive(slug: string, membershipId: string, active:
   if (!m) return { error: "المالك أو الأدمن بس يوقف الموظفين" };
   const supabase = await supabaseServer();
   const { error } = await supabase.from("memberships").update({ active }).eq("id", membershipId).eq("tenant_id", m.tenant.id).neq("role", "owner");
-  if (error) return { error: "ما قدرنا نحدّث الموظف" };
+  if (error) return { error: "ما قدرنا نحدّث الموظف. جرّب مرة ثانية." };
   refresh();
   return { ok: true };
 }
@@ -122,9 +122,9 @@ export async function setStaffActive(slug: string, membershipId: string, active:
 export async function pinLogin(slug: string, membershipId: string, pin: string): Promise<ActionResult> {
   if (!pinSchema.safeParse(pin).success) return { error: "الرمز 4 أرقام" };
   const device = await currentDevice();
-  if (!device) return { error: "الجهاز ده مش مربوط بالعربة" };
+  if (!device) return { error: "هذا الجهاز ما هو مربوط بالعربة. خل صاحب العربة يربطه من الرئيسية." };
   const tenantId = await tenantIdBySlug(slug);
-  if (!tenantId || tenantId !== device.tenantId) return { error: "الجهاز ده مش مربوط بالعربة دي" };
+  if (!tenantId || tenantId !== device.tenantId) return { error: "هذا الجهاز مربوط بعربة ثانية. خل صاحب العربة يربطه من جديد." };
 
   const admin = supabaseAdmin();
   const { data: mem } = await admin
@@ -135,20 +135,20 @@ export async function pinLogin(slug: string, membershipId: string, pin: string):
     .eq("active", true)
     .in("role", ["admin", "runner", "kitchen"])
     .maybeSingle();
-  if (!mem || (mem.role !== "admin" && mem.truck_id !== device.truckId)) return { error: "الموظف مش مسجّل على العربة دي" };
+  if (!mem || (mem.role !== "admin" && mem.truck_id !== device.truckId)) return { error: "أنت غير مسجّل على هذي العربة. كلّم صاحب العربة ينقلك عليها." };
 
   const { data: locked } = await admin.rpc("pin_locked_until", { p_membership: mem.id, p_device: device.id });
-  if (locked) return { error: "محاولات كثير غلط. استنى شوية", lockedUntil: locked as string };
+  if (locked) return { error: "محاولات كثيرة غلط. انتظر شوي وجرّب", lockedUntil: locked as string };
 
   const { data: u } = await admin.auth.admin.getUserById(mem.user_id);
-  if (!u.user?.email) return { error: "حصلت مشكلة. كلّم المالك" };
+  if (!u.user?.email) return { error: "ما قدرنا ندخّلك. كلّم صاحب العربة يغيّر رمزك." };
 
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithPassword({ email: u.user.email, password: staffPassword(staffPepper(), mem.user_id, pin) });
   const { data: lockAfter } = await admin.rpc("register_pin_result", { p_membership: mem.id, p_device: device.id, p_ok: !error });
   if (error) {
     return lockAfter
-      ? { error: "محاولات كثير غلط. الحساب اتقفل 15 دقيقة", lockedUntil: lockAfter as string }
+      ? { error: "محاولات كثيرة غلط. انقفل الدخول ربع ساعة", lockedUntil: lockAfter as string }
       : { error: "الرمز غلط" };
   }
   redirect((await baseFor(slug)) || "/");

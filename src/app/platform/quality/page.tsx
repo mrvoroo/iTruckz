@@ -52,31 +52,31 @@ async function Quality() {
         <Stat label="تركات باعت آخر 7 أيام" value={`${activeWeek} / ${live.length}`} hint="من الحسابات الشغالة" tone={live.length && activeWeek / live.length < 0.6 ? "warn" : "good"} />
         <Stat label="متوسط وقت التجهيز" value={prep === null ? "—" : `${Math.round(prep * 10) / 10} د`} tone={N(prep) > 10 ? "warn" : undefined} />
         <Stat label="نسبة الإلغاء" value={pct(totalOrders + totalCancelled ? (100 * totalCancelled) / (totalOrders + totalCancelled) : null)} />
-        <Stat label="طلبات اترفعت بعد انقطاع النت" value={String(offline)} hint={pct(totalOrders ? (100 * offline) / totalOrders : null)} />
+        <Stat label="طلبات ارتفعت بعد انقطاع النت" value={String(offline)} hint={pct(totalOrders ? (100 * offline) / totalOrders : null)} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={`في خطر يمشي (${atRisk.length})`}>
-          <p className="-mt-2 text-sm text-ink-3">حسابه شغال بس ما باعش آخر 7 أيام. كلّمه واعرف السبب.</p>
+          <p className="-mt-2 text-sm text-ink-3">حسابه شغّال بس ما باع آخر 7 أيام. كلّمه واعرف السبب.</p>
           <Ranked rows={atRisk.map((t) => ({ name: t.name, value: Math.floor((now - Date.parse(t.last_order_at ?? t.created_at)) / DAY),
-            sub: t.last_order_at ? `آخر طلب ${fmtDay(t.last_order_at)}` : `سجّل ${fmtDay(t.created_at)} وما باعش خالص`, href: link(t) }))}
-            format={(v) => `${v} يوم`} empty="كل التركات الشغالة باعت الأسبوع ده" />
+            sub: t.last_order_at ? `آخر طلب ${fmtDay(t.last_order_at)}` : `سجّل ${fmtDay(t.created_at)} وما باع أبداً`, href: link(t) }))}
+            format={(v) => `${v} يوم`} empty="كل التركات الشغالة باعت هذا الأسبوع" />
         </Panel>
         <Panel title={`المطبخ بطيء (${slow.length})`}>
-          <p className="-mt-2 text-sm text-ink-3">متوسط التجهيز أكتر من 10 دقايق.</p>
-          <Ranked rows={slow.map((t) => ({ name: t.name, value: N(t.prep_min), sub: `${N(t.orders)} طلب`, href: link(t) }))} format={(v) => `${v} د`} empty="مفيش" />
+          <p className="-mt-2 text-sm text-ink-3">متوسط التجهيز أكثر من 10 دقايق.</p>
+          <Ranked rows={slow.map((t) => ({ name: t.name, value: N(t.prep_min), sub: `${N(t.orders)} طلب`, href: link(t) }))} format={(v) => `${v} د`} empty="ما فيه" />
         </Panel>
         <Panel title={`إلغاء عالي (${cancels.length})`}>
-          <p className="-mt-2 text-sm text-ink-3">أكتر من 10% من الطلبات بتتلغي.</p>
-          <Ranked rows={cancels.map((x) => ({ name: x.t.name, value: x.rate, sub: `${N(x.t.cancelled)} ملغي من ${N(x.t.orders) + N(x.t.cancelled)}`, href: link(x.t) }))} format={(v) => pct(v)} empty="مفيش" />
+          <p className="-mt-2 text-sm text-ink-3">أكثر من 10% من الطلبات تنلغي.</p>
+          <Ranked rows={cancels.map((x) => ({ name: x.t.name, value: x.rate, sub: `${N(x.t.cancelled)} ملغي من ${N(x.t.orders) + N(x.t.cancelled)}`, href: link(x.t) }))} format={(v) => pct(v)} empty="ما فيه" />
         </Panel>
         <Panel title={`فروقات في الكاش (${cash.length})`}>
-          <p className="-mt-2 text-sm text-ink-3">مجموع العجز والزيادة في تقفيل الورديات أكتر من 50 ريال.</p>
-          <Ranked rows={cash.map((t) => ({ name: t.name, value: N(t.shift_gap), href: link(t) }))} format={sar} empty="مفيش" />
+          <p className="-mt-2 text-sm text-ink-3">مجموع العجز والزيادة في تقفيل الورديات أكثر من 50 ريال.</p>
+          <Ranked rows={cash.map((t) => ({ name: t.name, value: N(t.shift_gap), href: link(t) }))} format={sar} empty="ما فيه" />
         </Panel>
-        <Panel title={`النت بيقطع كتير (${net.length})`} className="lg:col-span-2">
-          <p className="-mt-2 text-sm text-ink-3">أكتر من 20% من طلباتهم اتعملت والنت قاطع. ممكن موقعهم ضعيف أو محتاجين راوتر.</p>
-          <Ranked rows={net.map((x) => ({ name: x.t.name, value: x.share, sub: `${N(x.t.offline)} من ${N(x.t.orders)} طلب · ${x.t.city ?? "—"}`, href: link(x.t) }))} format={(v) => pct(v)} empty="مفيش" />
+        <Panel title={`النت بيقطع كثير (${net.length})`} className="lg:col-span-2">
+          <p className="-mt-2 text-sm text-ink-3">أكثر من 20% من طلباتهم انطلبت والنت مقطوع. ممكن موقعهم ضعيف أو يحتاجون راوتر.</p>
+          <Ranked rows={net.map((x) => ({ name: x.t.name, value: x.share, sub: `${N(x.t.offline)} من ${N(x.t.orders)} طلب · ${x.t.city ?? "—"}`, href: link(x.t) }))} format={(v) => pct(v)} empty="ما فيه" />
         </Panel>
       </div>
     </PlatformShell>

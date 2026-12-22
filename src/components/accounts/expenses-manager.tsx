@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { LoaderCircle, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveExpense, deleteExpense } from "@/app/t/[slug]/accounts-actions";
 import { normalizeNumber, type ExpenseCategory } from "@/lib/validation";
 import { EXPENSE_LABEL, money } from "@/components/orders/labels";
-import { Choice, IconTile, NightPanel, Notice, listCard } from "@/components/kit";
+import { Choice, IconTile, NightPanel, listCard } from "@/components/kit";
 import { CategoryPicker } from "./category-picker";
 import { expenseIcon } from "./expense-icons";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type Expense = { id: string; category: string; amount: number; note: string | null; spentOn: string; truckId: string | null; drawer: boolean };
 
@@ -51,7 +53,7 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
             e.preventDefault();
             start(async () => {
               setError(null);
-              const r = await saveExpense(slug, { category, amount, truckId, spentOn, note });
+              const r = await safely(saveExpense(slug, { category, amount, truckId, spentOn, note }));
               if (r.error) setError(r.error);
               else { reset(); setAdding(false); }
             });
@@ -89,7 +91,7 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
           <Button type="submit" size="xl" disabled={pending || !category || !Number(amount)}>
             {pending ? <LoaderCircle className="animate-spin" /> : null} احفظ المصروف
           </Button>
-          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+          {error ? <ErrorNote text={error} /> : null}
         </form>
       ) : null}
 
@@ -106,7 +108,7 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
                 </div>
                 <span className="num shrink-0 font-display text-lg font-bold">{money(e.amount)}</span>
                 {!e.drawer ? <Button size="icon" variant="ghost" className="-me-2 text-ink-3 hover:text-bad" aria-label={`امسح ${EXPENSE_LABEL[e.category] ?? ""}`} disabled={pending}
-                  onClick={() => { if (window.confirm("تمسح هذا المصروف؟")) start(async () => { const r = await deleteExpense(slug, e.id); setError(r.error ?? null); }); }}>
+                  onClick={() => { if (window.confirm("تمسح هذا المصروف؟")) start(async () => { const r = await safely(deleteExpense(slug, e.id)); setError(r.error ?? null); }); }}>
                   <Trash2 />
                 </Button> : null}
               </li>
@@ -114,7 +116,7 @@ export function ExpensesManager({ slug, today, trucks, expenses }: { slug: strin
           </ul>
         </section>
       ))}
-      {!adding && error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {!adding && error ? <ErrorNote text={error} /> : null}
     </div>
   );
 }

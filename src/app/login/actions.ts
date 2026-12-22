@@ -5,15 +5,16 @@ import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, homeFor, landing } from "@/lib/session";
 import { emailSchema, otpSchema, signupSchema, firstError } from "@/lib/validation";
+import { errorText } from "@/lib/errors";
 import { SLUG_RE, slugAlternatives } from "@/lib/slug";
 import { safeNext, publicOrigin } from "@/lib/host";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
 function authError(message: string, status?: number): string {
-  if (status === 429 || /rate limit|too many/i.test(message)) return "طلبات كثير. استنى دقيقة وجرّب تاني";
+  if (status === 429 || /rate limit|too many/i.test(message)) return "طلبات كثيرة. انتظر دقيقة وجرّب مرة ثانية.";
   if (/expired|invalid/i.test(message)) return "الكود غلط أو انتهى. اطلب كود جديد";
-  return "حصلت مشكلة. جرّب تاني";
+  return "ما قدرنا نكمّل الدخول. تأكد من النت وجرّب مرة ثانية.";
 }
 
 /** رابط الرجوع من الإيميل على نفس الدومين اللي المالك فاتح منه */
@@ -88,9 +89,8 @@ export async function createTenant(input: unknown): Promise<ActionResult> {
     p_city: v.city,
   });
   if (error) {
-    if (error.message.includes("slug_unavailable")) return { error: "الرابط ده اتاخد. اختار رابط ثاني" };
     if (error.message.includes("already_member")) redirect("/login");
-    return { error: "ما قدرنا نسجّل العربة. جرّب تاني" };
+    return { error: errorText(error.message, "ما قدرنا نسجّل العربة. جرّب مرة ثانية.") };
   }
   redirect(await homeFor(v.slug));
 }

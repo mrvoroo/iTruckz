@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, CircleAlert, LoaderCircle, Mail } from "lucide-react";
-import { Notice } from "@/components/kit";
+import { ArrowRight, LoaderCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { sendCode, verifyCode } from "@/app/login/actions";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 const step = {
   initial: { opacity: 0, x: -16 },
@@ -28,7 +29,7 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
   const send = () =>
     start(async () => {
       setError(null);
-      const r = await sendCode(email, next);
+      const r = await safely(sendCode(email, next));
       if (r.error) setError(r.error);
       else setSent(true);
     });
@@ -36,7 +37,7 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
   const verify = (token: string) =>
     start(async () => {
       setError(null);
-      const r = await verifyCode(email, token, next);
+      const r = await safely(verifyCode(email, token, next));
       if (r?.error) {
         setError(r.error);
         setCode("");
@@ -71,7 +72,7 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
               aria-invalid={!!error}
             />
           </div>
-          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+          {error ? <ErrorNote text={error} /> : null}
           <Button type="submit" size="xl" disabled={pending || !email}>
             {pending ? <LoaderCircle className="animate-spin" /> : <Mail />}
             أرسل لي رابط الدخول
@@ -108,7 +109,7 @@ export function EmailOtpForm({ next, initialError }: { next?: string; initialErr
           {pending ? (
             <p className="flex items-center justify-center gap-2 text-ink-3"><LoaderCircle className="size-4 animate-spin" /> نتأكد…</p>
           ) : null}
-          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+          {error ? <ErrorNote text={error} /> : null}
           <div className="flex items-center justify-between text-sm [&>button]:min-h-12">
             <button type="button" className="inline-flex items-center gap-1 font-semibold text-sky-700" onClick={() => { setSent(false); setCode(""); setError(null); }}>
               <ArrowRight className="size-4" /> غيّر الإيميل

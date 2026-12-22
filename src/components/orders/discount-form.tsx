@@ -10,6 +10,7 @@ import { useOnline } from "@/hooks/use-offline";
 import { approveDiscount, type ActionResult } from "@/app/t/[slug]/order-actions";
 import { discountOf, exact, sar, toHalalas, withinLimit, type DiscountKind } from "@/lib/halalas";
 import { normalizeNumber, type Discount } from "@/lib/validation";
+import { ErrorNote } from "@/components/error-note";
 
 /** limit = أقصى نسبة لهذا الموظف. manager: بدون حد. approvers: المدراء اللي لهم رمز */
 export type DiscountRules = { limit: number; manager: boolean; approvers: { id: string; name: string }[] };
@@ -50,7 +51,7 @@ export function DiscountSheet({ slug, orderId, subtotal, rules, submitLabel, onA
   return (
     <Sheet title="خصم" onClose={onClose} footer={
       <div className="grid gap-2">
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
       <Button type="submit" form="discount" size="xl" className="w-full" disabled={pending || off <= 0 || tooBig || !reason.trim() || blocked || (needsPin && (!approver || pin.length !== 4))}>
         {pending ? <LoaderCircle className="animate-spin" /> : null} {submitLabel}
       </Button>

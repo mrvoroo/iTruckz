@@ -3,18 +3,9 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { supabaseServer } from "@/lib/supabase/server";
+import { errorText } from "@/lib/errors";
 
 export type ActionResult = { ok?: boolean; error?: string };
-
-const ERRORS: Record<string, string> = {
-  forbidden: "مالكش صلاحية.",
-  invalid_months: "المدة غلط.",
-  invalid_amount: "المبلغ غلط.",
-  invalid_method: "طريقة الدفع غلط.",
-  invalid_extra: "عدد العربات الزيادة غلط.",
-  not_trial: "العميل مش في التجربة.",
-};
-const err = (m: string) => Object.entries(ERRORS).find(([k]) => m.includes(k))?.[1] ?? "حصلت مشكلة. جرّب تاني";
 
 const activateSchema = z.object({
   tenantId: z.guid(),
@@ -35,7 +26,7 @@ export async function activateSubscription(input: unknown): Promise<ActionResult
     p_tenant: v.tenantId, p_plan: v.plan, p_months: v.months, p_amount: v.amount, p_method: v.method,
     p_reference: v.reference ?? null, p_extra_trucks: v.plan === "fleet" ? v.extraTrucks : 0,
   });
-  if (error) return { error: err(error.message) };
+  if (error) return { error: errorText(error.message) };
   refresh();
   return { ok: true };
 }
@@ -44,7 +35,7 @@ export async function setTenantSuspended(tenantId: string, suspend: boolean): Pr
   if (!z.guid().safeParse(tenantId).success) return { error: "العميل غلط" };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("set_tenant_status", { p_tenant: tenantId, p_suspend: suspend });
-  if (error) return { error: err(error.message) };
+  if (error) return { error: errorText(error.message) };
   refresh();
   return { ok: true };
 }
@@ -53,7 +44,7 @@ export async function extendTrial(tenantId: string, days: number): Promise<Actio
   if (!z.guid().safeParse(tenantId).success) return { error: "العميل غلط" };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("extend_trial", { p_tenant: tenantId, p_days: days });
-  if (error) return { error: err(error.message) };
+  if (error) return { error: errorText(error.message) };
   refresh();
   return { ok: true };
 }

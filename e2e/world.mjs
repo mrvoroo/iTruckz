@@ -31,13 +31,15 @@ export async function signInBrowser(context, user) {
   await context.addCookies(parts.map((v, i) => ({ name: parts.length > 1 ? `${name}.${i}` : name, value: v, url: "http://localhost:3100" })));
 }
 
-export async function newTruck() {
+/** bare: عربة لسه مسجّلة حالاً: من غير منيو ولا موظفين ولا جهاز */
+export async function newTruck({ bare = false } = {}) {
   const owner = await newUser();
   const token = (await signIn(owner)).access_token;
   const slug = "e2e-" + randomBytes(5).toString("hex");
   await rpc("create_tenant", { p_name: "عربة الاختبار", p_slug: slug, p_business_type: "other", p_display_name: "المالك" }, token);
   const [{ id: tenant }] = await rows(`tenants?slug=eq.${slug}&select=id`, token);
   const [{ id: truck }] = await rows(`trucks?tenant_id=eq.${tenant}&select=id`, token);
+  if (bare) return { slug, base: `/t/${slug}`, tenant, truck, owner, token };
   await call("/rest/v1/products", { token, prefer: "return=minimal", body: { tenant_id: tenant, name: ITEM, price: 10, cost: 4 } });
   const [{ id: product }] = await rows(`products?tenant_id=eq.${tenant}&name=eq.${encodeURIComponent(ITEM)}&select=id`, token);
   const staff = {};

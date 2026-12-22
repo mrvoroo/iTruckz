@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, CircleAlert, LoaderCircle } from "lucide-react";
-import { Notice } from "@/components/kit";
+import { Check, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveSettings } from "@/app/t/[slug]/accounts-actions";
 import { SAUDI_CITIES, VAT_RE, normalizeNumber } from "@/lib/validation";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export function SettingsForm({ slug, name: initialName, vatNumber: initialVat, city: initialCity }: { slug: string; name: string; vatNumber: string; city: string }) {
   const [name, setName] = useState(initialName);
@@ -24,7 +25,7 @@ export function SettingsForm({ slug, name: initialName, vatNumber: initialVat, c
         e.preventDefault();
         start(async () => {
           setError(null); setSaved(false);
-          const r = await saveSettings(slug, { name, city: city || null, vatNumber: vat });
+          const r = await safely(saveSettings(slug, { name, city: city || null, vatNumber: vat }));
           if (r.error) setError(r.error); else setSaved(true);
         });
       }}>
@@ -51,7 +52,7 @@ export function SettingsForm({ slug, name: initialName, vatNumber: initialVat, c
       <Button type="submit" size="xl" disabled={pending || !vatOk || name.trim().length < 2}>
         {pending ? <LoaderCircle className="animate-spin" /> : saved ? <Check /> : null} {saved ? "انحفظ" : "حفظ"}
       </Button>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </form>
   );
 }

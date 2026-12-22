@@ -27,7 +27,7 @@ async function Trucks({ params }: { params: Promise<{ slug: string }> }) {
   const rows: TruckRow[] = (trucks ?? []).map((t) => ({ ...t, staff: (staff ?? []).filter((s) => s.truck_id === t.id).length }));
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="العربات" subtitle="كل عربة لها موظفينها وجهازها. الموظف يشوف طلبات عربته بس.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} help="trucks" title="العربات" subtitle="كل عربة لها موظفينها وجهازها. الموظف يشوف طلبات عربته بس.">
       <TrucksManager slug={slug} trucks={rows} limit={truckLimit(tenant)} />
     </ManageShell>
   );

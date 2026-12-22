@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, Link2, LoaderCircle } from "lucide-react";
-import { Notice } from "@/components/kit";
+import { Link2, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { linkEInvoice } from "@/app/t/[slug]/einvoice-actions";
 import { einvoiceLinkSchema, firstError, normalizeNumber } from "@/lib/validation";
+import { safely } from "@/lib/safely";
+import { ErrorNote } from "@/components/error-note";
 
 const SCHEMES = { CRN: "سجل تجاري", "700": "الرقم الموحّد (يبدأ بـ 700)", MOM: "رخصة بلدية", SAG: "رخصة استثمار" } as const;
 const digits = (s: string, max: number) => normalizeNumber(s).replace(/\D/g, "").slice(0, max);
@@ -26,7 +27,7 @@ export function EInvoiceLinkForm({ slug, city, sandbox }: { slug: string; city: 
         const p = einvoiceLinkSchema.safeParse(v);
         if (!p.success) return setError(firstError(p.error));
         start(async () => {
-          const r = await linkEInvoice(slug, p.data);
+          const r = await safely(linkEInvoice(slug, p.data));
           // الرمز ينحرق مع أول محاولة، فنفضّيه ونخلي باقي البيانات
           if (r.error) { setV((old) => ({ ...old, otp: "" })); setError(r.error); }
         });
@@ -81,7 +82,7 @@ export function EInvoiceLinkForm({ slug, city, sandbox }: { slug: string; city: 
       <Button type="submit" size="xl" disabled={pending || v.otp.length !== 6}>
         {pending ? <LoaderCircle className="animate-spin" /> : <Link2 />} {pending ? "نربط عربتك… لا تقفل الصفحة" : "اربط الحين"}
       </Button>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </form>
   );
 }

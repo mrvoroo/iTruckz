@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, Badge, EmptyState } from "@/components/kit";
 import { pinLogin } from "@/app/t/[slug]/actions";
 import type { StaffTile } from "@/lib/device";
+import { safely } from "@/lib/safely";
 
 const ROLE_TONE = { admin: "muted", runner: "info", kitchen: "warn" } as const;
 
@@ -26,7 +27,7 @@ export function PinLogin({ slug, staff }: { slug: string; staff: StaffTile[] }) 
     setError(null);
     if (next.length === 4 && who) {
       start(async () => {
-        const r = await pinLogin(slug, who.id, next);
+        const r = await safely(pinLogin(slug, who.id, next));
         if (r?.error) {
           setError(r.lockedUntil ? `${r.error} (لين ${new Date(r.lockedUntil).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" })})` : r.error);
           setPin("");

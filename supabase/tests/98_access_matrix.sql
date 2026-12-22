@@ -303,6 +303,7 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('update_customer(uuid,text,text,text)', 'YYY-Y---', $q$select public.update_customer({customer}, 'x', null, null)$q$),
   ('save_option_group(uuid,jsonb)', 'YY------', $q$select public.save_option_group({t}, '{"name": "x", "min_pick": 0, "max_pick": 1, "ask": true, "options": [{"name": "y", "price": 1, "cost": 0}]}')$q$),
   ('delete_option_group(uuid)', 'YY------', $q$select public.delete_option_group({group})$q$),
+  ('confirm_sample_prices(uuid)', 'YY------', $q$select public.confirm_sample_prices({t})$q$),
   ('set_product_groups(uuid,uuid[])', 'YY------', $q$select public.set_product_groups({product}, '{}')$q$),
   ('options_with_cost(uuid)', 'YY------', $q$select to_jsonb(x) from public.options_with_cost({t}) x limit 1$q$),
   ('set_sold_out(uuid,boolean)', 'YYYYY---', $q$select public.set_sold_out({product}, true)$q$),
@@ -322,6 +323,7 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('slug_available(text)', 'YYYYYYYY', $q$select public.slug_available('matrix-free')$q$),
   -- الموظف وصاحب عميل: ممنوع يسجّل تاني (التغطية في 10 و20)
   ('create_tenant(text,text,app.business_type,text,text)', null, null),
+  ('use_ready_menu(uuid,app.business_type)', null, null), -- محتاجة منيو فاضي: كل الأدوار في 99_first_use.sql
   ('approve_discount(uuid,uuid,text,numeric,numeric,uuid,uuid)', '', null), -- السيرفر بس، بعد رمز المدير
   ('einvoice_begin(uuid,uuid,jsonb)', '', null), ('einvoice_finish(uuid,uuid,uuid,text,text)', '', null), ('einvoice_receipt(uuid)', '', null),
   ('einvoice_credentials(uuid)', '', null), ('einvoice_next(integer)', '', null), ('einvoice_reissue(uuid)', '', null),

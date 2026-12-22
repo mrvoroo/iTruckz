@@ -9,6 +9,7 @@ import { Notice } from "@/components/kit";
 import { activateSubscription, extendTrial, setTenantSuspended } from "@/app/platform/actions";
 import { normalizeNumber } from "@/lib/validation";
 import { PLAN, PLAN_PRICE as PRICE, type Plan } from "./shared";
+import { safely } from "@/lib/safely";
 
 const METHOD: Record<string, string> = { transfer: "تحويل", stc_pay: "STC Pay", cash: "كاش", other: "غيره" };
 type T = { id: string; name: string; status: string; plan: Plan; extra_trucks: number };
@@ -18,7 +19,7 @@ export function TenantActions({ t }: { t: T }) {
   const [panel, setPanel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); });
+  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await safely(fn()); if (r.error) setError(r.error); });
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-2">
@@ -30,7 +31,7 @@ export function TenantActions({ t }: { t: T }) {
           <Button variant="outline" disabled={pending} onClick={() => run(() => setTenantSuspended(t.id, false))}><Play className="size-4" /> رجّعه</Button>
         ) : (
           <Button variant="ghost" className="text-bad hover:text-bad" disabled={pending}
-            onClick={() => { if (window.confirm(`توقف «${t.name}»؟ البيع هيقف عندهم.`)) run(() => setTenantSuspended(t.id, true)); }}>
+            onClick={() => { if (window.confirm(`توقف «${t.name}»؟ البيع بيوقف عندهم.`)) run(() => setTenantSuspended(t.id, true)); }}>
             <Pause className="size-4" /> وقّف
           </Button>
         )}
@@ -62,7 +63,7 @@ function ActivateForm({ t, onDone }: { t: T; onDone: () => void }) {
         e.preventDefault();
         start(async () => {
           setError(null);
-          const r = await activateSubscription({ tenantId: t.id, plan, months, amount: value, method, reference: reference || undefined, extraTrucks: extra });
+          const r = await safely(activateSubscription({ tenantId: t.id, plan, months, amount: value, method, reference: reference || undefined, extraTrucks: extra }));
           if (r.error) setError(r.error); else onDone();
         });
       }}>

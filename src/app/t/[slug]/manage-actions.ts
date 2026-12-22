@@ -1,9 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { FIRST_STEPS_COOKIE } from "@/lib/first-steps";
 import { currentMember, isManager } from "@/lib/session";
-import { productSchema, optionGroupSchema, categoryNameSchema, truckNameSchema, firstError } from "@/lib/validation";
+import { errorText } from "@/lib/errors";
+import { BUSINESS_TYPES, productSchema, optionGroupSchema, categoryNameSchema, truckNameSchema, firstError } from "@/lib/validation";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
@@ -14,8 +17,8 @@ async function manager(slug: string, ownerOnly = false) {
   return m;
 }
 
-const done = (error?: { message: string } | null, msg = "ما قدرنا نحفظ. جرّب تاني"): ActionResult => {
-  if (error) return { error: msg };
+const done = (error?: { message: string } | null, msg = "ما قدرنا نحفظ. جرّب مرة ثانية."): ActionResult => {
+  if (error) return { error: errorText(error.message, msg) };
   refresh();
   return { ok: true };
 };
@@ -51,7 +54,33 @@ export async function deleteProduct(slug: string, id: string): Promise<ActionRes
   const supabase = await supabaseServer();
   const { error } = await supabase.from("products").delete().eq("id", id).eq("tenant_id", m.tenant.id);
   // المنتج اللي اتباع قبل كده ما ينحذفش (عشان التقارير)، يتوقف بدل كده
-  return done(error, "المنتج ده اتباع قبل كده، فما ينفع يتحذف. أوقفه بدل كده.");
+  return done(error, "المنتج انباع من قبل، فما ينحذف. أوقفه من الزر اللي جنبه.");
+}
+
+// ---------- أول مرة ----------
+/** ينزّل منيو جاهز بأسعار مثال (لو المنيو فاضي بس) */
+export async function loadReadyMenu(slug: string, type: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  if (!(BUSINESS_TYPES as readonly string[]).includes(type)) return { error: errorText("unknown_menu") };
+  const supabase = await supabaseServer();
+  return done((await supabase.rpc("use_ready_menu", { p_tenant: m.tenant.id, p_type: type })).error, "ما قدرنا ننزّل المنيو. جرّب مرة ثانية.");
+}
+
+/** «الأسعار صحيحة»: يشيل علامة «سعر مثال» من غير ما يغيّر أي سعر */
+export async function confirmPrices(slug: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المالك أو الأدمن بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  return done((await supabase.rpc("confirm_sample_prices", { p_tenant: m.tenant.id })).error);
+}
+
+/** يقفل كارت «ابدأ من هنا» على هذا الجهاز */
+export async function closeFirstSteps(slug: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return {};
+  (await cookies()).set(FIRST_STEPS_COOKIE, m.tenant.id, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 400 * 24 * 60 * 60 });
+  return done();
 }
 
 // ---------- الأحجام والإضافات ----------
@@ -66,7 +95,7 @@ export async function saveOptionGroup(slug: string, input: unknown): Promise<Act
     p_tenant: m.tenant.id,
     p_group: { id: g.id, name: g.name, min_pick: g.min, max_pick: g.max, ask: g.ask, options: g.options, products: g.productIds },
   });
-  return done(error, "ما قدرنا نحفظ المجموعة. حدّث الصفحة وجرّب مرة ثانية");
+  return done(error, "ما قدرنا نحفظ المجموعة. جرّب مرة ثانية.");
 }
 
 export async function deleteOptionGroup(slug: string, id: string): Promise<ActionResult> {
@@ -120,7 +149,6 @@ export async function addTruck(slug: string, name: string): Promise<ActionResult
   if (!n.success) return { error: firstError(n.error) };
   const supabase = await supabaseServer();
   const { error } = await supabase.from("trucks").insert({ tenant_id: m.tenant.id, name: n.data });
-  if (error?.message.includes("truck_limit")) return { error: "وصلت لحد العربات في باقتك. للأسطول كلّمنا." };
   return done(error);
 }
 
@@ -138,8 +166,6 @@ export async function setTruckActive(slug: string, id: string, active: boolean):
   if (!m) return { error: "المالك بس يوقف العربات" };
   const supabase = await supabaseServer();
   const { error } = await supabase.from("trucks").update({ active }).eq("id", id).eq("tenant_id", m.tenant.id);
-  if (error?.message.includes("truck_limit")) return { error: "وصلت لحد العربات في باقتك." };
-  if (error?.message.includes("last_truck")) return { error: "لازم تفضل عربة وحدة شغالة على الأقل." };
   return done(error);
 }
 

@@ -6,7 +6,7 @@ import { SUPABASE_URL } from "@/lib/env";
 // إنشاء حسابات الموظفين، دخول الـ PIN، وقراءة الجهاز المربوط.
 export function supabaseAdmin() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!SUPABASE_URL || !key) throw new Error("SUPABASE_SERVICE_ROLE_KEY مش موجود");
+  if (!SUPABASE_URL || !key) throw new Error("SUPABASE_SERVICE_ROLE_KEY غير موجود");
   return createClient(SUPABASE_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 

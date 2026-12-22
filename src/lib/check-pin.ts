@@ -21,7 +21,7 @@ export async function checkPin(tenantId: string, membershipId: string, pin: stri
   if (locked) return { error: "محاولات كثيرة غلط. انتظر ربع ساعة" };
 
   const { data: u } = await admin.auth.admin.getUserById(mem.user_id);
-  if (!u.user?.email) return { error: "صارت مشكلة. جرّب مرة ثانية" };
+  if (!u.user?.email) return { error: "ما قدرنا نتأكد من الرمز. جرّب مرة ثانية." };
   // عميل لحاله: ما يلمس كوكيز الموظف الداخل
   const once = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await once.auth.signInWithPassword({ email: u.user.email, password: staffPassword(staffPepper(), mem.user_id, pin) });

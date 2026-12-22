@@ -3,12 +3,14 @@
 // تنبيهات صوتية من غير ملفات (Web Audio). آيفون وأندرويد ما يسمحوش بالصوت
 // غير بعد أول لمسة من المستخدم، فلازم نستدعي unlockSound() من زرار.
 let ctx: AudioContext | null = null;
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((f) => f());
 
 export function unlockSound(): boolean {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    ctx ??= new AC();
-    void ctx.resume();
+    if (!ctx) { ctx = new AC(); ctx.onstatechange = changed; }
+    void ctx.resume().catch(() => {});
     beep([0], 0.001); // صوت صامت يفتح الصوت على iOS
     return true;
   } catch {
@@ -17,6 +19,14 @@ export function unlockSound(): boolean {
 }
 
 export const soundReady = () => ctx?.state === "running";
+
+/** يبلّغ لما الصوت يفتح أو يقفل، ويحاول يرجّعه لما الصفحة ترجع قدامه */
+export function onSoundChange(f: () => void): () => void {
+  const back = () => { if (document.visibilityState === "visible" && ctx && !soundReady()) void ctx.resume().catch(() => {}); };
+  listeners.add(f);
+  document.addEventListener("visibilitychange", back);
+  return () => { listeners.delete(f); document.removeEventListener("visibilitychange", back); };
+}
 
 function beep(freqsAt: number[], volume = 0.25, freq = 880, dur = 0.16) {
   if (!ctx) return;

@@ -30,7 +30,7 @@ async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
   const fromDrawer = new Set((drawer ?? []).map((d) => d.expense_id));
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="المصاريف" subtitle="بنزين وغاز وإيجار ورواتب. تنخصم من صافي الربح في التقارير.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} help="expenses" title="المصاريف" subtitle="بنزين وغاز وإيجار ورواتب. تنخصم من صافي الربح في التقارير.">
       <ExpensesManager slug={slug} today={today} trucks={trucks ?? []}
         expenses={(rows ?? []).map((e) => ({ id: e.id, category: e.category, amount: Number(e.amount), note: e.note, spentOn: e.spent_on, truckId: e.truck_id, drawer: fromDrawer.has(e.id) }))} />
     </ManageShell>

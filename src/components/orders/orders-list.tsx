@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgePercent, Ban, Banknote, CircleAlert, ClipboardList, LoaderCircle, PencilLine, Phone, ReceiptText, Repeat2, Undo2 } from "lucide-react";
+import { BadgePercent, Ban, Banknote, ClipboardList, LoaderCircle, PencilLine, Phone, ReceiptText, Repeat2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,8 @@ import { EditOrderSheet } from "./edit-order";
 import { PAYMENT_LABEL, STATUS_LABEL, money } from "./labels";
 import { OrderLines, type OrderItem, type RemovedItem } from "./order-lines";
 import { PayFields, payParts, startPay, toParts, type BankAccount } from "./pay-fields";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type OrderCard = {
   id: string; truckId: string; phone: string | null; refundReason: string | null; number: number; status: string; paymentStatus: string; paymentMethod: string; total: number; createdAt: string;
@@ -54,7 +56,7 @@ export function OrdersList({ orders, ...shared }: Shared & { orders: OrderCard[]
         ))}
       </div>
       {list.length === 0 ? (
-        <EmptyState icon={ClipboardList} title={tab === "active" ? "ما فيه طلبات شغّالة" : "ما خلص شي اليوم"} text={tab === "active" ? "أي طلب جديد يطلع هنا على طول." : "الطلبات اللي تنسلّم أو تنلغى تلقاها هنا."} />
+        <EmptyState icon={ClipboardList} title={tab === "active" ? "ما فيه طلبات شغّالة" : "ما خلص شي اليوم"} text={tab === "active" ? "أي طلب جديد يطلع هنا فوراً." : "الطلبات اللي تنسلّم أو تنلغى تلقاها هنا."} />
       ) : null}
       <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         <AnimatePresence initial={false}>
@@ -88,7 +90,7 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
 
   const run = (fn: () => Promise<ActionResult>) => start(async () => {
     setError(null);
-    const r = await fn();
+    const r = await safely(fn());
     if (r.code === "shift_required") setRetry(() => fn);
     else if (r.error) setError(r.error);
     else { setPanel(null); setSheet(null); }
@@ -154,7 +156,7 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
             if (panel === "invoice") { setPanel(null); return; }
             start(async () => {
               setError(null);
-              const r = await issueInvoice(slug, o.id);
+              const r = await safely(issueInvoice(slug, o.id));
               if (r.error || !r.id) { setError(r.error ?? "ما قدرنا نطلّع الفاتورة"); return; }
               setInvoice({ url: `${window.location.origin}${base}/r/${r.id}`, number: r.number ?? 0 });
               setPanel("invoice");
@@ -171,7 +173,7 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
       {sheet === "edit" ? <EditOrderSheet slug={slug} order={o} menu={menu} onClose={() => setSheet(null)} /> : null}
       {sheet === "discount" ? (
         <DiscountSheet slug={slug} orderId={o.id} subtotal={toHalalas(o.subtotal)} rules={rules} submitLabel="أكّد الخصم" onClose={() => setSheet(null)}
-          onApply={async (d) => { const r = await discountOrder(slug, o.id, d); if (!r.error) setSheet(null); return r; }} />
+          onApply={async (d) => { const r = await safely(discountOrder(slug, o.id, d)); if (!r.error) setSheet(null); return r; }} />
       ) : null}
       {sheet === "method" ? <MethodSheet o={o} banks={banks} pending={pending} error={error} onClose={() => setSheet(null)} onSave={(m, bank, why) => run(() => changePaymentMethod(slug, o.id, m, bank, why))} /> : null}
       {panel === "cancel" ? (
@@ -211,7 +213,7 @@ function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: Or
           </div>
         </form>
       ) : null}
-      {error && !sheet ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error && !sheet ? <ErrorNote text={error} /> : null}
     </article>
   );
 }
@@ -233,7 +235,7 @@ function PaySheet({ o, banks, pending, error, onPay, onClose }: { o: OrderCard; 
     }>
       <p className="text-center font-display text-4xl font-bold"><span className="num">{money(o.total)}</span> <small className="text-lg font-normal text-ink-3">ر.س</small></p>
       <PayFields total={total} pay={pay} onChange={setPay} banks={banks} />
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </Sheet>
   );
 }
@@ -259,7 +261,7 @@ function MethodSheet({ o, banks, pending, error, onSave, onClose }: {
             : <Notice tone="warn">ما فيه حسابات بنكية. أضفها من «الحسابات البنكية».</Notice>
         ) : null}
         <Input value={why} onChange={(e) => setWhy(e.target.value.slice(0, 200))} placeholder="ليش؟ (مثلاً: انكتب كاش بالغلط)" aria-label="سبب التغيير" />
-        {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+        {error ? <ErrorNote text={error} /> : null}
       </form>
     </Sheet>
   );
