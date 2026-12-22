@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17 # زي Supabase. وأداة النسخ على الجهاز ما ينفعش تكون أحدث من السيرفر اللي بنرجّع عليه
         env: { POSTGRES_PASSWORD: postgres }
         ports: ["5432:5432"]
         options: >-
