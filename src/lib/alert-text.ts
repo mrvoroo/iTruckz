@@ -3,6 +3,7 @@ export const ALERT_KINDS = [
   "shortage", "overage", "repeat_shortage", "opening_gap", "device_gap", "rejected_order", "no_shift", "cancel_after_prep", "many_cancels",
   "method_change", "price_mismatch", "refund", "ready_unpaid", "shift_open_long", "late_cash", "outside_shift", "late_upload", "old_price",
   "new_device", "off_hours", "rules_changed", "unpaid_at_close", "big_expense", "admin_handover", "movement_void",
+  "free_order", "many_discounts", "item_removed", "old_menu",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -37,6 +38,13 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
     case "big_expense": return `مصاريف المندوب من الدرج وصلت ${sum(d.total)} ر.س في الوردية. آخرها ${sum(d.amount)}${d.note ? ` · «${d.note}»` : ""}`;
     case "admin_handover": return `سجّل إنه استلم كاش ${sum(d.amount)} ر.س من الدرج بنفسه`;
     case "movement_void": return `تراجع عن ${d.kind === "handover" ? "تسليم كاش" : d.kind === "expense" ? "مصروف" : "إضافة فكّة"} ${sum(d.amount)} ر.س${reason}`;
+    case "free_order": return `${order} انعطى مجاني · ${sum(d.amount)} ر.س${reason}${d.approved_by ? ` · وافق ${who(d.approved_by)}` : ""}`;
+    case "many_discounts": return `خصومات كثيرة اليوم: ${sum(d.amount)} ر.س من مبيعات ${sum(d.sales)}`;
+    case "item_removed": {
+      const gone = Array.isArray(d.removed) ? (d.removed as Record<string, unknown>[]).map((x) => `${sum(x.qty)}× ${String(x.name ?? "")}`).join("، ") : "";
+      return `${order} انشال منه${gone ? ` ${gone}` : " صنف"} بعد ما بدأ تجهيزه${reason}`;
+    }
+    case "old_menu": return `${order} انباع بمنيو قديم، وفيه صنف اختياراته تغيّرت`;
     default: return "تنبيه يحتاج مراجعة";
   }
 }

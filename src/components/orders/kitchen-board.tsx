@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Check, ChefHat, CircleAlert, CloudOff, Flame, LoaderCircle, MessageSquareText, Volume2 } from "lucide-react";
+import { BellRing, Check, ChefHat, CircleAlert, CloudOff, Flame, LoaderCircle, MessageSquareText, PackageX, PencilLine, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/kit";
@@ -10,12 +10,13 @@ import { advanceOrder } from "@/app/t/[slug]/order-actions";
 import { useLiveOrders, type OrderEvent } from "@/hooks/use-live-orders";
 import { useOnline } from "@/hooks/use-offline";
 import { playNewOrder, unlockSound } from "@/lib/sound";
-import { SUGAR_LABEL } from "./labels";
+import type { OrderItem, RemovedItem } from "./order-lines";
+import { SoldOutSheet } from "./product-grid";
 
 export type KitchenOrder = {
   id: string; number: number; status: "new" | "preparing" | "ready"; createdAt: string;
   carType: string | null; carColor: string | null; note: string | null; offline?: boolean;
-  items: { name: string; qty: number; sugar: string | null; note: string | null }[];
+  editedAt: string | null; items: OrderItem[]; removed: RemovedItem[];
 };
 
 const WARN_MIN = 5; // بعد 5 دقايق الكارت يصفّر
@@ -28,11 +29,12 @@ const COLUMNS = [
 ] as const;
 
 // شاشة المطبخ: داكنة وتتقري من مترين. الطلب يوصل لحظياً، أقدم طلب فوق، وزرار وحد للخطوة الجاية
-export function KitchenBoard({ slug, tenantId, orders }: { slug: string; tenantId: string; orders: KitchenOrder[] }) {
+export function KitchenBoard({ slug, tenantId, orders, products }: { slug: string; tenantId: string; orders: KitchenOrder[]; products: { id: string; name: string; soldOut: boolean }[] }) {
   const [started, setStarted] = useState(false);
   const [now, setNow] = useState<number | null>(null);
-  const [flash, setFlash] = useState<number | null>(null);
-  const known = useRef(new Set(orders.map((o) => o.id)));
+  const [flash, setFlash] = useState<{ number: number | null; edited: boolean } | null>(null);
+  const [soldOpen, setSoldOpen] = useState(false);
+  const known = useRef(new Map(orders.map((o) => [o.id, o.editedAt])));
   const online = useOnline();
 
   // الساعة للعدّادات (كل 15 ثانية كفاية)
@@ -44,12 +46,15 @@ export function KitchenBoard({ slug, tenantId, orders }: { slug: string; tenantI
   }, []);
 
   const onEvent = useCallback((e: OrderEvent) => {
-    if (e.type === "new" && !known.current.has(e.id)) {
-      known.current.add(e.id);
+    const before = known.current.get(e.id);
+    // التعديل يوصل بصوت مثل الجديد، عشان المطبخ ما يجهّز شي انشال
+    const edited = before !== undefined && sameTime(before, e.editedAt) === false && e.status !== "cancelled";
+    if ((e.type === "new" && before === undefined) || edited) {
       playNewOrder();
-      setFlash(e.number);
+      setFlash({ number: e.number, edited });
       setTimeout(() => setFlash(null), 4000);
     }
+    if (e.type === "new" || before !== undefined) known.current.set(e.id, e.editedAt);
   }, []);
   useLiveOrders(tenantId, onEvent);
 
@@ -72,8 +77,14 @@ export function KitchenBoard({ slug, tenantId, orders }: { slug: string; tenantI
     );
   }
 
+  const soldOut = products.filter((p) => p.soldOut);
   return (
     <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {soldOut.length ? <p className="min-w-0 flex-1 text-ink-2"><b className="text-saffron-300">خلص اليوم:</b> {soldOut.map((p) => p.name).join("، ")}</p> : null}
+        <Button size="lg" variant="outline" onClick={() => setSoldOpen(true)}><PackageX /> خلص صنف</Button>
+      </div>
+      {soldOpen ? <SoldOutSheet slug={slug} products={products} onClose={() => setSoldOpen(false)} /> : null}
       {!online ? (
         <Notice tone="warn" icon={CloudOff} role="alert" className="text-base">النت مقطوع، والطلبات الجديدة ما توصلك لين يرجع. اسأل المندوب عن الطلبات.</Notice>
       ) : null}
@@ -82,7 +93,7 @@ export function KitchenBoard({ slug, tenantId, orders }: { slug: string; tenantI
           {flash !== null ? (
             <motion.div key="flash" initial={{ opacity: 0, y: -24, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.22 }}
               className="flex items-center gap-3 rounded-2xl bg-saffron-400 px-6 py-4 font-display text-2xl font-bold text-saffron-900 shadow-2xl shadow-black/50">
-              <BellRing className="size-7" /> طلب جديد <span className="num">#{flash}</span>
+              {flash.edited ? <PencilLine className="size-7" /> : <BellRing className="size-7" />} {flash.edited ? "تعدّل طلب" : "طلب جديد"} <span className="num">#{flash.number}</span>
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -112,6 +123,8 @@ export function KitchenBoard({ slug, tenantId, orders }: { slug: string; tenantI
   );
 }
 
+/** السيرفر والبث اللحظي يكتبون الوقت بشكلين */
+const sameTime = (a: string | null, b: string | null) => (a && b ? new Date(a).getTime() === new Date(b).getTime() : a === b);
 const minutes = (o: KitchenOrder, now: number | null) => (now ? Math.max(0, Math.floor((now - new Date(o.createdAt).getTime()) / 60_000)) : 0);
 const carOf = (o: KitchenOrder) => [o.carType, o.carColor].filter(Boolean).join(" · ");
 
@@ -158,18 +171,22 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
       </div>
       <div className="grid gap-4 p-4">
         <ul className="grid gap-3">
-          {o.items.map((i, k) => (
-            <li key={k} className="flex items-start gap-3">
+          {o.items.map((i) => (
+            <li key={i.id} className={cn("flex items-start gap-3", i.added && "-mx-2 rounded-2xl bg-good-bg p-2 ring-2 ring-good")}>
               <span className={cn("num grid h-11 min-w-11 shrink-0 place-items-center rounded-xl px-2 font-display text-2xl font-bold", i.qty > 1 ? "bg-ink text-background" : "bg-[#1d4358] text-ink")}>{i.qty}</span>
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="text-[1.625rem] font-bold leading-snug">{i.name}</p>
+                <p className="text-[1.625rem] font-bold leading-snug">{i.name} {i.added ? <span className="text-lg text-good">+ جديد</span> : null}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
-                  {i.sugar && i.sugar !== "normal" ? (
-                    <span className="rounded-lg bg-saffron-300 px-2.5 py-1 text-lg font-bold leading-none text-saffron-900">سكر {SUGAR_LABEL[i.sugar as keyof typeof SUGAR_LABEL]}</span>
-                  ) : null}
+                  {i.options.map((x) => <span key={x} className="rounded-lg bg-saffron-300 px-2.5 py-1 text-lg font-bold leading-tight text-saffron-900">{x}</span>)}
                   {i.note ? <span className="rounded-lg bg-sky-100 px-2.5 py-1 text-lg font-semibold leading-tight text-sky-800">{i.note}</span> : null}
                 </div>
               </div>
+            </li>
+          ))}
+          {o.removed.map((r, k) => (
+            <li key={`r${k}`} className="flex items-center gap-3 text-bad">
+              <span className="num grid h-11 min-w-11 shrink-0 place-items-center rounded-xl bg-bad-bg px-2 font-display text-2xl font-bold">{r.qty}</span>
+              <p className="min-w-0 flex-1 text-xl font-bold leading-snug"><s>{r.name}{r.options ? ` · ${r.options}` : ""}</s> <span className="text-base">انشال</span></p>
             </li>
           ))}
         </ul>

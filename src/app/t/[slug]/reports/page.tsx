@@ -13,7 +13,7 @@ import { EXPENSE_LABEL, PAYMENT_LABEL, money } from "@/components/orders/labels"
 export const metadata: Metadata = { title: "التقارير" };
 
 type Report = {
-  revenue: number; net: number; refunds: number; waste: number; vat: number; cost: number; expenses: number; orders: number; cancelled: number; unpaid: number;
+  revenue: number; net: number; refunds: number; discounts: number; waste: number; vat: number; cost: number; expenses: number; orders: number; cancelled: number; unpaid: number;
   by_method: Record<string, number>;
   transfers: { label: string; total: number; count: number }[];
   top_products: { name: string; qty: number; revenue: number; profit: number }[];
@@ -192,6 +192,7 @@ function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
       ) : null}
 
       {N(r.cancelled) ? <p className="text-center text-sm text-ink-3">اتلغى <span className="num">{N(r.cancelled)}</span> طلب في الفترة دي (مش محسوبين في عدد الطلبات).</p> : null}
+      {N(r.discounts) ? <p className="text-center text-sm text-ink-3">خصومات للعملاء <span className="num">{money(N(r.discounts))}</span> ر.س، ومخصومة من الإيراد.</p> : null}
       {N(r.refunds) ? <p className="text-center text-sm text-ink-3">رجع للعملاء <span className="num">{money(N(r.refunds))}</span> ر.س، ومخصومة من الإيراد.</p> : null}
       {N(r.vat) ? <p className="text-center text-xs text-ink-3">الأسعار شاملة ضريبة 15%، والضريبة اتطرحت من صافي الربح.</p> : null}
     </div>

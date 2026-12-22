@@ -280,6 +280,16 @@ create or replace function tests.thief_moves() returns text[] language sql immut
   $q$select to_jsonb(public.record_handover({shift}, 50, 'x', auth.uid(), (select id from public.memberships where role = 'owner' limit 1)))$q$, $q$select to_jsonb(public.void_cash_movement({move}, 'x'))$q$,
   $q$select to_jsonb(public.see_alerts({t}, null)::text)$q$, $q$select to_jsonb(public.set_alert_rules({t}, '{"shortage_limit": 9999}'))$q$, $q$select public.set_alert_rules({t}, '{"blind_count": false}')$q$,
   $q$select to_jsonb(public.close_rejected({new}, 'x')::text)$q$, $q$select to_jsonb(public.extend_trial({t}, 30)::text)$q$, $q$select to_jsonb(app.raise_alert({t}, {k}, 'x', 'bad', null, 'x', '{}')::text)$q$,
+  $q$select to_jsonb(public.discount_order({unpaid}, '{"kind": "percent", "value": 100, "reason": "x"}'))$q$, $q$select to_jsonb(public.discount_order({paid}, '{"kind": "amount", "value": 0.01, "reason": "x"}'))$q$,
+  $q$select to_jsonb(public.discount_order({unpaid}, '{"kind": "amount", "value": -5, "reason": "x"}'))$q$, $q$select to_jsonb(public.discount_order({unpaid}, '{"kind": "percent", "value": "NaN", "reason": "x"}'))$q$,
+  $q$select to_jsonb(public.discount_order({unpaid}, '{"kind": "amount", "value": 0.01, "reason": " "}'))$q$, $q$select to_jsonb(public.discount_order({other}, '{"kind": "amount", "value": 0.01, "reason": "x"}'))$q$,
+  $q$select to_jsonb(public.place_order({t}, jsonb_build_object('id', {new}, 'truck_id', {k}, 'items', {items}, 'discount', '{"kind": "percent", "value": 100, "reason": "x"}'::jsonb)))$q$,
+  $q$select to_jsonb(public.approve_discount({t}, {unpaid}, 'percent', 100, 1000, auth.uid(), (select id from public.memberships where role = 'owner' limit 1))::text)$q$,
+  $q$select to_jsonb(public.edit_order({paid}, jsonb_build_array(jsonb_build_object('item_id', (select id from public.order_items where order_id = {paid} limit 1), 'qty', 0)), 'x'))$q$,
+  $q$select to_jsonb(public.edit_order({unpaid}, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'product_id', {product}, 'qty', -1)), 'x'))$q$,
+  $q$select to_jsonb(public.edit_order({foreign}, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'product_id', {product}, 'qty', 1)), 'x'))$q$,
+  $q$insert into public.order_discounts (order_id, tenant_id, kind, value, base, amount, reason, given_by) values ({unpaid}, {t}, 'amount', 5, 10, 5, 'x', auth.uid())$q$,
+  $q$delete from public.order_removals$q$, $q$update public.options set price = 0$q$, $q$select to_jsonb(public.save_option_group({t}, '{"name": "x", "min_pick": 0, "max_pick": 1, "ask": true, "options": [{"name": "y", "price": 0, "cost": 0}]}'))$q$,
   $q$select to_jsonb(app.write_movement({shift}, 'in', 5, null, 'x', auth.uid(), auth.uid()))$q$
 ] $$;
 -- أسرار ما يشوفهاش: لازم ترجع فاضية أو تترفض
@@ -288,7 +298,7 @@ create or replace function tests.thief_peeks() returns text[] language sql immut
   $q$select to_jsonb(x) from public.payments x limit 1$q$, $q$select to_jsonb(x) from public.audit_log x limit 1$q$, $q$select to_jsonb(x) from public.alerts x limit 1$q$, $q$select to_jsonb(x) from public.expenses x limit 1$q$,
   $q$select to_jsonb(id) from public.orders where truck_id = {k_other} limit 1$q$, $q$select to_jsonb(id) from public.orders where tenant_id = {t2} limit 1$q$, $q$select to_jsonb(id) from public.shifts where truck_id = {k_other} limit 1$q$,
   $q$select public.shift_summary({shift}) -> 'expected_cash'$q$, $q$select public.shift_summary({shift}) -> 'cash'$q$, $q$select public.shift_summary({shift_other})$q$, $q$select public.profit_report({t}, current_date, current_date)$q$,
-  $q$select to_jsonb(x) from public.products_with_cost({t}) x limit 1$q$, $q$select public.customer_lookup({t2}, 'س ر ق 101')$q$, $q$select public.customer_lookup({t}, 'س ر ق 101') -> 'phone'$q$, $q$select to_jsonb(token_hash) from public.devices limit 1$q$
+  $q$select to_jsonb(x) from public.products_with_cost({t}) x limit 1$q$, $q$select to_jsonb(x) from public.options_with_cost({t}) x limit 1$q$, $q$select to_jsonb(cost) from public.options limit 1$q$, $q$select public.customer_lookup({t2}, 'س ر ق 101')$q$, $q$select public.customer_lookup({t}, 'س ر ق 101') -> 'phone'$q$, $q$select to_jsonb(token_hash) from public.devices limit 1$q$
 ] $$;
 
 -- q = الحركة. false = لسه مفيش هدف ليها

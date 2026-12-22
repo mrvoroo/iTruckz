@@ -12,6 +12,7 @@ export type OrderEvent = {
   number: number | null;
   status: string;
   paymentStatus: string;
+  editedAt: string | null;
   prevStatus?: string;
   prevPaymentStatus?: string;
 };
@@ -47,6 +48,7 @@ export function useLiveOrders(tenantId: string, onEvent?: (e: OrderEvent) => voi
             number: (n.number as number) ?? null,
             status: String(n.status),
             paymentStatus: String(n.payment_status),
+            editedAt: (n.edited_at as string) ?? null,
             prevStatus: o?.status ? String(o.status) : undefined,
             prevPaymentStatus: o?.payment_status ? String(o.payment_status) : undefined,
           });

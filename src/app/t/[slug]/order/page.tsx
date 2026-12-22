@@ -3,11 +3,13 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { OrdersNav } from "@/components/orders/orders-nav";
-import { OrderScreen, type MenuProduct } from "@/components/orders/order-screen";
+import { OrderScreen } from "@/components/orders/order-screen";
 import { LiveAlerts } from "@/components/orders/live-alerts";
 import { OfflineBar } from "@/components/orders/offline-bar";
 import { SubscriptionEnded } from "@/components/truck/subscription-ended";
 import { supabaseServer } from "@/lib/supabase/server";
+import { loadMenu } from "@/lib/menu-data";
+import { discountRules } from "@/lib/discount-rules";
 import { currentMember, baseFor, canSell, workingTruck, today as businessDay } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
 
@@ -26,28 +28,27 @@ async function NewOrder({ params }: { params: Promise<{ slug: string }> }) {
   const supabase = await supabaseServer();
   // قبل ما نقرا المنيو: السيرفر بيحاسب بالسعر اللي كان ساري في اللحظة دي
   const menuAt = new Date().toISOString();
-  const [{ data: cats }, { data: rows }, { data: banks }, { data: today }] = await Promise.all([
-    supabase.from("categories").select("id, name").order("sort").order("name"),
-    supabase.from("products").select("id, name, price, has_sugar, category_id").eq("active", true).order("sort").order("name"),
+  const [menu, rules, { data: banks }, { data: today }] = await Promise.all([
+    loadMenu(businessDay(m)),
+    discountRules(m),
     supabase.from("bank_accounts").select("id, label, is_default").order("label"),
     supabase.from("orders").select("id, status, payment_status").eq("business_day", businessDay(m)),
   ]);
-  const products: MenuProduct[] = (rows ?? []).map((p) => ({ id: p.id, name: p.name, price: Number(p.price), hasSugar: p.has_sugar, categoryId: p.category_id }));
-  const usedCats = (cats ?? []).filter((c) => products.some((p) => p.categoryId === c.id));
 
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-xl gap-4 p-5">
+      <main className="mx-auto grid max-w-xl grid-cols-1 gap-4 p-5">
+        <h1 className="sr-only">طلب جديد</h1>
         <OrdersNav base={base} active="order" role={m.role} truckName={truck?.name} />
         <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={(today ?? []).map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />
         {!canSell(m.tenant) ? (
           <SubscriptionEnded status={m.tenant.status} />
         ) : !truck ? (
-          <p className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">إنت مش مربوط بعربة. كلّم صاحب العربة.</p>
+          <p className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">حسابك غير مربوط بعربة. كلّم صاحب العربة يربطك.</p>
         ) : (
-          <OrderScreen slug={slug} truckId={truck.id} menuAt={menuAt} categories={usedCats} products={products}
+          <OrderScreen slug={slug} truckId={truck.id} menuAt={menuAt} categories={menu.categories} products={menu.products} rules={rules}
             banks={(banks ?? []).map((b) => ({ id: b.id, label: b.label, isDefault: b.is_default }))} />
         )}
       </main>

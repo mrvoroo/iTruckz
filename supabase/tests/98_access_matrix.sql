@@ -76,6 +76,18 @@ begin
   insert into mv values ('movement', (public.add_cash_movement(s.id, 'expense', 7, 'gas', 'غاز')).id);
   perform public.report_rejected(v_t, jsonb_build_object('id', tests.mid(30), 'truck_id', v_k, 'client_total', 20), 'تجربة');
 
+  -- اختيارات وخصم وتعديل، في العربتين
+  x := public.save_option_group(v_t, jsonb_build_object('name', 'إضافات', 'min_pick', 0, 'max_pick', 2, 'ask', true, 'products', jsonb_build_array(v_p),
+    'options', jsonb_build_array(jsonb_build_object('name', 'جبن', 'price', 2, 'cost', 1))));
+  insert into mv values ('group', x);
+  for n in 40..41 loop
+    perform public.place_order(v_t, jsonb_build_object('id', tests.mid(n), 'truck_id', case n when 40 then v_k else v_k2 end, 'payment_method', 'later',
+      'items', jsonb_build_array(jsonb_build_object('product_id', v_p, 'qty', 3, 'options', (select jsonb_agg(o.id) from public.options o where o.group_id = x)))));
+    perform public.edit_order(tests.mid(n), (select jsonb_build_array(jsonb_build_object('item_id', i.id, 'qty', 2)) from public.order_items i where i.order_id = tests.mid(n)), 'تجربة');
+    perform public.discount_order(tests.mid(n), '{"kind": "percent", "value": 5, "reason": "تجربة"}');
+  end loop;
+  perform public.approve_discount(v_t, tests.mid(2), 'percent', 50, 10, (select uid from who where role = 'runner'), (select z.id from public.memberships z where z.tenant_id = v_t and z.role = 'owner'));
+
   insert into public.einvoice_links (tenant_id, environment, seller_id, street, building_no, district, city, postal_code)
   values (v_t, 'sandbox', '1010010000', 'شارع', '1234', 'حي', 'الرياض', '12345') returning unit_id into x;
   insert into public.einvoice_keys (tenant_id, unit_id, sealed) values (v_t, x, 'v1.a.b.c');
@@ -101,6 +113,7 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('credit_notes',     'R',    'R',    'R',  'R'),
   ('customers',        'RD',   'RD',   'R',  '-'),
   ('devices',          'RIU',  'RIU', '-',  '-'),
+  ('discount_approvals', 'R',  'R',    '-',  '-'),
   ('einvoice_keys',    '-',    '-',    '-',  '-'),
   ('einvoice_links',   '-',    '-',    '-',  '-'),
   ('einvoice_queue',   '-',    '-',    '-',  '-'),
@@ -109,12 +122,19 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('invoices',         'R',    'R',    'R',  'R'),
   ('locations',        'RIU',  'RIU',  'R',  'R'),
   ('memberships',      'RIUD', 'RIUD', 'R',  'R'),
+  ('option_groups',    'R',    'R',    'R',  'R'),
+  ('option_prices',    'R',    'R',    '-',  '-'),
+  ('options',          'R',    'R',    'R',  'R'),
   ('order_counters',   '-',    '-',    '-',  '-'),
+  ('order_discounts',  'R',    'R',    'r',  'r'),
+  ('order_item_options', 'R',  'R',    'r',  'r'),
   ('order_items',      'R',    'R',    'r',  'r'),
+  ('order_removals',   'R',    'R',    'r',  'r'),
   ('orders',           'R',    'R',    'r',  'r'),
   ('payments',         'R',    'R',    '-',  '-'),
   ('pin_attempts',     '-',    '-',    '-',  '-'),
   ('platform_admins',  '-',    '-',    '-',  '-'),
+  ('product_option_groups', 'R', 'R',  'R',  'R'),
   ('product_prices',   'R',    'R',    '-',  '-'),
   ('products',         'RIUD', 'RIUD', 'R',  'R'),
   ('rejected_orders',  'R',    'R',    '-',  '-'),
@@ -270,6 +290,14 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('customers_snapshot(uuid,integer)', 'YYY-Y---', $q$select public.customers_snapshot({t})$q$),
   ('active_phones(uuid)', 'YYY-----', $q$select public.active_phones({t})$q$),
   ('update_customer(uuid,text,text,text)', 'YYY-Y---', $q$select public.update_customer({customer}, 'x', null, null)$q$),
+  ('save_option_group(uuid,jsonb)', 'YY------', $q$select public.save_option_group({t}, '{"name": "x", "min_pick": 0, "max_pick": 1, "ask": true, "options": [{"name": "y", "price": 1, "cost": 0}]}')$q$),
+  ('delete_option_group(uuid)', 'YY------', $q$select public.delete_option_group({group})$q$),
+  ('set_product_groups(uuid,uuid[])', 'YY------', $q$select public.set_product_groups({product}, '{}')$q$),
+  ('options_with_cost(uuid)', 'YY------', $q$select to_jsonb(x) from public.options_with_cost({t}) x limit 1$q$),
+  ('set_sold_out(uuid,boolean)', 'YYYYY---', $q$select public.set_sold_out({product}, true)$q$),
+  ('discount_limit(uuid)', 'YYYYY---', $q$select public.discount_limit({t})$q$),
+  ('discount_order(uuid,jsonb)', 'YYY-----', $q$select public.discount_order(tests.mid(2), '{"kind": "percent", "value": 1, "reason": "x"}')$q$),
+  ('edit_order(uuid,jsonb,text)', 'YYY-----', $q$select public.edit_order(tests.mid(2), jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'product_id', {product}, 'qty', 1)), 'x')$q$),
   ('einvoice_status(uuid)', 'Y-------', $q$select public.einvoice_status({t})$q$),
   ('activate_subscription(uuid,app.plan_code,integer,numeric,text,text,integer)', '-------Y', $q$select public.activate_subscription({t}, 'pro', 1, 199, 'cash')$q$),
   ('extend_trial(uuid,integer)', '-------Y', $q$select public.extend_trial({t}, 7)$q$),
@@ -282,6 +310,7 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('slug_available(text)', 'YYYYYYYY', $q$select public.slug_available('matrix-free')$q$),
   -- الموظف وصاحب عميل: ممنوع يسجّل تاني (التغطية في 10 و20)
   ('create_tenant(text,text,app.business_type,text,text)', null, null),
+  ('approve_discount(uuid,uuid,text,numeric,numeric,uuid,uuid)', '', null), -- السيرفر بس، بعد رمز المدير
   ('einvoice_credentials(uuid)', '', null), ('einvoice_next(integer)', '', null), ('einvoice_reissue(uuid)', '', null),
   ('einvoice_result(uuid,uuid,text,integer,text,integer)', '', null), ('einvoice_save_keys(uuid,uuid,text)', '', null), ('einvoice_save_link(uuid,jsonb)', '', null),
   ('einvoice_seal(uuid,uuid,jsonb)', '', null), ('einvoice_set_state(uuid,text)', '', null), ('pin_locked_until(uuid,uuid)', '', null),
