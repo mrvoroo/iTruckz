@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { IBM_Plex_Sans_Arabic, Readex_Pro } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -16,12 +18,20 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#08202f", width: "device-width", initialScale: 1 };
 
+// صفحة ثابتة بالكامل (الرئيسية، الشروط) سكربتاتها مكتوبة وقت البناء من غير nonce، والمتصفح بيرفضها.
+// الجزء الفاضي ده بيخلّي Next يبعت السكربتات مع كل فتحة بالـ nonce، والصفحة نفسها لسه جاهزة من وقت البناء
+async function PerRequest() {
+  await connection();
+  return null;
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ar" dir="rtl" className={cn("h-full antialiased", arabic.variable, display.variable)}>
       <body className="min-h-full font-sans">
         <PwaSetup />
         {children}
+        <Suspense fallback={null}><PerRequest /></Suspense>
       </body>
     </html>
   );

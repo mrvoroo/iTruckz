@@ -1,5 +1,5 @@
 // مساعدة كل شاشة: 3 سطور بالكثير. video = رابط فيديو الشرح (المرحلة 11)، وفاضي ما يظهر.
-export type HelpTopic = "login" | "signup" | "pin" | "home" | "order" | "train" | "orders" | "kitchen" | "shift" | "menu" | "staff" | "trucks" | "bank" | "settings" | "expenses" | "alerts" | "activity" | "reports";
+export type HelpTopic = "login" | "signup" | "pin" | "home" | "order" | "train" | "orders" | "kitchen" | "shift" | "menu" | "staff" | "trucks" | "bank" | "settings" | "expenses" | "alerts" | "activity" | "reports" | "customers";
 export type HelpText = { title: string; lines: string[]; video?: string; link?: { href: string; label: string } };
 
 const TRAIN = { href: "/train", label: "جرّب في وضع التدريب" };
@@ -23,4 +23,5 @@ export const HELP: Record<HelpTopic, HelpText> = {
   alerts: { title: "التنبيهات", lines: ["أي شي غريب في الكاش أو الطلبات يطلع هنا.", "كل تنبيه مكتوب معه وش تسوي.", "شفته وفهمته؟ اضغط «شفته» ويروح."] },
   activity: { title: "سجل العمليات", lines: ["كل تعديل ومعه الاسم والوقت.", "«يحتاج نظرة» يعرض لك المهم بس.", "السجل ما أحد يقدر يمسحه، ولا المدير."] },
   reports: { title: "التقارير", lines: ["اختر الفترة والعربة من فوق.", "اضغط على أي رقم وتشوف الطلبات اللي وراه.", "الرقم غريب؟ راجع تكلفة المنتجات في المنيو والمصاريف."] },
+  customers: { title: "العملاء", lines: ["ابحث بلوحة السيارة أو الجوال.", "عميل طلب تمسح بياناته؟ اضغط السلة اللي جنب اسمه.", "طلباته وفواتيره تبقى، بس من غير اسمه."] },
 };
