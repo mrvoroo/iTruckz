@@ -1,0 +1,31 @@
+name: التجربة على الجهاز (npm run demo)
+on:
+  pull_request:
+    paths: ["scripts/demo/**", "supabase/migrations/**", "supabase/tests/reports_seed.sql", "package-lock.json", ".github/workflows/demo.yml"]
+
+jobs:
+  demo:
+    name: تشغيل كامل ودخول بكل مستخدم
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/demo/demo.mjs check
+      - name: تشغيل تاني على نفس البيانات بعد القفل
+        run: npm run demo:stop && node scripts/demo/demo.mjs check
+      - run: npm run demo:reset
+
+  windows: # حاويات Supabase ما بتشتغلش على أجهزة GitHub الويندوز، فبنتأكد من الأدوات وبناء الموقع بس
+    name: الأدوات والبناء على ويندوز
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/demo/demo.mjs tools
+      - run: npm run build
