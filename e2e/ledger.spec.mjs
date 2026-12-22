@@ -29,7 +29,9 @@ test("دفتر مستقل: 7 ورديات عشوائية، والدرج والت
   let stock = 500, taxed = false;
   const L = { vat: 0, revenue: 0, refunds: 0, cost: 0, waste: 0, discounts: 0, expenses: 0, sold: 0, cash: 0, card: 0, transfer: 0 };
   let opening = 20000;
+  const alerts = [];
   for (let day = 0; day < 7; day++) {
+    const cardBefore = L.card;
     if (day === 3) { await patch(`tenants?id=eq.${t.tenant}`, { vat_number: "300000000000003" }); taxed = true; } // سجّل في الضريبة في النص: القديم ما يتغيرش
     const shift = await rpc("open_shift", { p_tenant: t.tenant, p_truck: t.truck, p_opening: sar(opening) }, seller);
     let drawer = opening;
@@ -78,8 +80,12 @@ test("دفتر مستقل: 7 ورديات عشوائية، والدرج والت
     await rpc("add_cash_movement", { p_shift: shift.id, p_kind: "expense", p_amount: sar(spent), p_category: "supplies", p_note: "تجربة" }, seller);
     drawer -= spent; L.expenses += spent;
     const gap = pick([0, 0, -500, 700]), counted = Math.max(0, drawer + gap);
-    const closed = await rpc("close_shift", { p_shift: shift.id, p_counted: sar(counted), p_note: null }, seller);
+    // جهاز الشبكة: مرة مطابق، ومرة ناقص (كاش اتسجل شبكة)، ومرة زايد، ومرة ما اتكتبش
+    const net = L.card - cardBefore, off = pick([0, -1500, 900, null]), machine = off === null ? null : Math.max(0, net + off);
+    if (machine === null ? net >= 100 : Math.abs(machine - net) >= 100) alerts.push(machine === null ? "card_uncounted" : machine < net ? "card_short" : "card_over");
+    const closed = await rpc("close_shift", { p_shift: shift.id, p_counted: sar(counted), p_note: null, p_card: machine === null ? null : sar(machine) }, seller);
     expect([h(closed.expected_cash), h(closed.difference)], `وردية ${day + 1}: المفروض والفرق`).toEqual([drawer, counted - drawer]);
+    expect([h(closed.expected_card), closed.card_difference === null ? null : h(closed.card_difference)], `وردية ${day + 1}: الشبكة وفرقها`).toEqual([net, machine === null ? null : machine - net]);
     opening = counted;
   }
   const [{ business_day: d }] = await rows(`orders?tenant_id=eq.${t.tenant}&select=business_day&order=business_day.desc&limit=1`, t.token);
@@ -90,4 +96,5 @@ test("دفتر مستقل: 7 ورديات عشوائية، والدرج والت
   expect(h(r.transfers.reduce((s, b) => s + Number(b.total), 0)), "تحويلات البنك").toBe(L.transfer);
   const { items } = await rpc("stock_overview", { p_tenant: t.tenant, p_truck: t.truck }, t.token);
   expect(items[0].balance, "رصيد الخبز").toBe(stock);
+  expect((await rows(`alerts?tenant_id=eq.${t.tenant}&kind=like.card_*&select=kind`, t.token)).map((a) => a.kind).sort(), "تنبيهات الشبكة").toEqual(alerts.sort());
 });

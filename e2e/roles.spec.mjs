@@ -33,16 +33,18 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
     await expect(page, p).toHaveURL(new RegExp(`${t.base}/order$`));
   }
 
-  // ياخد 20 ويقفّل
+  // ياخد 20 ويقفّل، وجهاز الشبكة طالع 5 أقل من المسجل (20)
   await page.goto(`${t.base}/shift`);
-  await countDrawer(page, 100);
+  await countDrawer(page, 100, 15);
   await expect(page.getByText("الوردية تقفّلت")).toBeVisible();
   await expect(page.getByText(/عجز\s*20/).first()).toBeVisible();
+  await expect(page.getByText(/عجز\s*5/).first()).toBeVisible();
 
   const owner = await as("owner", { path: "/alerts" });
   await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible();
-  const [s] = await rows(`shifts?tenant_id=eq.${t.tenant}&select=expected_cash,counted_cash`);
-  expect(s).toEqual({ expected_cash: 120, counted_cash: 100 });
+  await expect(owner.getByText(/الشبكة ناقصة\s*5/).first()).toBeVisible();
+  const [s] = await rows(`shifts?tenant_id=eq.${t.tenant}&select=expected_cash,counted_cash,counted_card`);
+  expect(s).toEqual({ expected_cash: 120, counted_cash: 100, counted_card: 15 });
 });
 
 test("المندوب: إضافة بسعر، وخصم كبير برمز المدير بس، ودفع مقسوم", async ({ t, as }) => {

@@ -121,6 +121,10 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
                   <DifferenceBadge value={s.difference} />
                 </div>
                 <p className="text-sm text-ink-3">{riyadhTime(s.closed_at)} · المفروض <span className="num">{sar(s.expected)}</span> · المعدود <span className="num">{sar(s.counted)}</span>{s.closed_by !== s.staff ? ` · قفّلها ${s.closed_by}` : ""}</p>
+                {s.card_counted !== null || Number(s.card) ? (
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-3">الشبكة المسجّلة <span className="num">{sar(s.card)}</span> · {s.card_counted === null ? "إجمالي الجهاز ما انكتب" : <>الجهاز <span className="num">{sar(s.card_counted)}</span></>}
+                    {Number(s.card_difference) ? <DifferenceBadge value={s.card_difference!} /> : null}</p>
+                ) : null}
               </li>
             ))}
           </ul>

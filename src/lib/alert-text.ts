@@ -5,6 +5,7 @@ export const ALERT_KINDS = [
   "new_device", "off_hours", "rules_changed", "unpaid_at_close", "big_expense", "admin_handover", "movement_void",
   "free_order", "many_discounts", "item_removed", "old_menu",
   "stock_short", "stock_low", "stock_waste", "stock_uncounted", "stock_changed",
+  "card_short", "card_over", "card_uncounted",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -53,6 +54,9 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
     case "stock_uncounted": return "الوردية تقفّلت والبضاعة ما انعدّت";
     case "stock_changed": return d.what === "purchase_undo" ? `انمسح شراء ${sum(d.qty)} من ${item} بـ ${sum(d.amount)} ر.س`
       : d.what === "pause" ? `وقّف عدّ ${item}` : d.what === "resume" ? `رجّع عدّ ${item} من جديد` : `غيّر المنتجات اللي تنقص من ${item}`;
+    case "card_short": return `الشبكة ناقصة ${sum(d.difference)} ر.س. المسجّل ${sum(d.expected_card)} وجهاز الشبكة ${sum(d.counted_card)}. ممكن بيع كاش تسجّل شبكة${d.note ? ` · «${d.note}»` : ""}`;
+    case "card_over": return `جهاز الشبكة زايد ${sum(d.difference)} ر.س عن المسجّل. ممكن بيع شبكة تسجّل كاش، أو ما تسجّل${d.note ? ` · «${d.note}»` : ""}`;
+    case "card_uncounted": return `قفّل الوردية وما كتب إجمالي جهاز الشبكة. المسجّل ${sum(d.expected_card)} ر.س`;
     default: return "تنبيه يحتاج مراجعة";
   }
 }
