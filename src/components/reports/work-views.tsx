@@ -126,7 +126,7 @@ export function Heatmap({ cells, link }: { cells: Heat["cells"]; link?: (dow: nu
   return (
     <div className="grid gap-2">
       {/* المدى كله بلون واحد من الفاتح للغامق، والرقم مكتوب في كل خانة */}
-      <table className="w-full table-fixed border-separate border-spacing-0.5 text-center text-xs">
+      <table className="w-full table-fixed [print-color-adjust:exact] border-separate border-spacing-0.5 text-center text-xs">
         <caption className="sr-only">المبيعات لكل يوم وساعة</caption>
         <thead><tr><td className="w-9" />{DOW.map((d) => <th key={d} scope="col" className="pb-1 text-[11px] font-semibold text-ink-2 sm:text-xs"><span className="sm:hidden">{d.replace(/^ال/, "").slice(0, 4)}</span><span className="hidden sm:inline">{d}</span></th>)}</tr></thead>
         <tbody>
