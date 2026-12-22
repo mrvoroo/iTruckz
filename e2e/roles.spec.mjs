@@ -1,4 +1,4 @@
-import { test, expect, sell, sent, dismiss, openShift, pinLogin, linkDevice, rows, newTruck, signInBrowser, PIN, ITEM } from "./world.mjs";
+import { test, expect, countDrawer, sell, sent, dismiss, openShift, pinLogin, linkDevice, rows, newTruck, signInBrowser, PIN, ITEM } from "./world.mjs";
 
 test("المندوب: رمز غلط، وردية إجبارية، بيع بكل الطرق، عدّ أعمى، والعجز يوصل المالك", async ({ t, as, page, context }) => {
   await linkDevice(context, t);
@@ -33,14 +33,12 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
 
   // ياخد 20 ويقفّل
   await page.goto(`${t.base}/shift`);
-  await page.getByLabel(/عدّ كل الكاش/).fill("100");
-  await page.getByRole("button", { name: "التالي" }).click();
-  await page.getByRole("button", { name: /العدّ نهائي/ }).click();
+  await countDrawer(page, 100);
   await expect(page.getByText("الوردية تقفّلت")).toBeVisible();
-  await expect(page.getByText(/عجز 20/).first()).toBeVisible();
+  await expect(page.getByText(/عجز\s*20/).first()).toBeVisible();
 
   const owner = await as("owner", { path: "/alerts" });
-  await expect(owner.getByText(/عجز 20/).first()).toBeVisible();
+  await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible();
   const [s] = await rows(`shifts?tenant_id=eq.${t.tenant}&select=expected_cash,counted_cash`);
   expect(s).toEqual({ expected_cash: 120, counted_cash: 100 });
 });
@@ -55,7 +53,7 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
   await sell(runner, "بعدين");
   await expect(sent(runner)).toBeVisible();
   // من غير تحديث للصفحة
-  await kitchen.getByRole("button", { name: "ابدأ التجهيز" }).click({ timeout: 15_000 });
+  await kitchen.getByRole("button", { name: "ابدأ التجهيز" }).click({ timeout: 8_000 }); // أقل من التحديث الاحتياطي (30 ثانية)
   await kitchen.getByRole("button", { name: "جاهز" }).click();
   await expect(kitchen.getByText("ينتظر المندوب يسلّمه")).toBeVisible();
   await expect(kitchen.getByText("ر.س")).toHaveCount(0);
@@ -68,6 +66,22 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
   // من غير دفع مفيش تسليم
   await runner.goto(`${t.base}/orders`);
   await expect(runner.getByRole("button", { name: "اتسلّم" })).toBeDisabled();
+});
+
+test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ t, as }) => {
+  const kitchen = await as("kitchen");
+  const tokens = [];
+  kitchen.on("websocket", (w) => w.on("framesent", ({ payload }) => { const x = String(payload).match(/"access_token":"([^"]+)"/); if (x) tokens.push(x[1]); }));
+  await kitchen.clock.install();
+  await kitchen.reload();
+  await kitchen.getByRole("button", { name: "ابدأ الشغل" }).click();
+  await expect.poll(() => tokens.length).toBeGreaterThan(0); // الاشتراك نفسه بتوكن الموظف، مش كزائر
+  const runner = await as("runner");
+  await kitchen.clock.fastForward("59:30"); // التوكن عمره ساعة
+  await expect.poll(() => new Set(tokens).size, { timeout: 40_000 }).toBeGreaterThan(1);
+  await sell(runner, "بعدين");
+  await expect(sent(runner)).toBeVisible();
+  await kitchen.getByRole("button", { name: "ابدأ التجهيز" }).click({ timeout: 8_000 });
 });
 
 test("الأدمن: يلغي طلب مدفوع ويرجّع الفلوس، وما يوصلش لإعدادات المالك", async ({ t, as }) => {

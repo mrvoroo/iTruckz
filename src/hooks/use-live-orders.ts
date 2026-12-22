@@ -52,9 +52,13 @@ export function useLiveOrders(tenantId: string, onEvent?: (e: OrderEvent) => voi
           });
         }
         refresh();
-      })
-      .subscribe();
+      });
+    // لازم توكن الموظف يتحمّل قبل الاشتراك، وإلا الطلب يتبعت كزائر والسيرفر يرفضه (supabase-js ما بيستناش الجلسة).
+    // بعدها المكتبة بتبعت التوكن الجديد لوحدها مع كل تجديد. لو فشل: التحديث الاحتياطي شغّال
+    let gone = false;
+    supabase.realtime.setAuth().then(() => { if (!gone) channel.subscribe(); }, () => {});
     return () => {
+      gone = true;
       if (timer) clearTimeout(timer);
       clearInterval(fallback);
       void supabase.removeChannel(channel);

@@ -63,6 +63,6 @@ test("المالك: يسجّل بالإيميل، يعدّل المنيو، يض
   await home.goto(`/t/${slug}`);
   await expect(home.getByRole("region", { name: "اليوم" })).toContainText("17.5");
   await home.goto(`/t/${slug}/reports`);
-  await expect(home.locator("main")).toContainText("17.5");
+  await expect(home.locator("main").last()).toContainText("17.5");
   await owner.close();
 });

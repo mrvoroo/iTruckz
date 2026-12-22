@@ -71,6 +71,14 @@ export async function sell(page, method, { items = 1, plate } = {}) {
   await page.getByRole("button", { name: /^أرسل/ }).click();
 }
 export const sent = (page) => page.getByRole("status").filter({ hasText: "اتبعت للمطبخ" });
+export const offlineBar = (page) => page.getByRole("status").filter({ hasText: "النت مقطوع" });
+export const uploadBar = (page) => page.getByRole("status").filter({ hasText: /النت رجع|سجّل دخولك/ });
+export async function countDrawer(page, amount) {
+  await page.getByRole("button", { name: "عدّ وقفّل الوردية" }).click();
+  await page.getByLabel("كم طلع؟").fill(String(amount));
+  await page.getByRole("button", { name: "التالي" }).click();
+  await page.getByRole("button", { name: "العدّ نهائي، قفّل" }).click();
+}
 export async function dismiss(page, box) { await expect(box).toBeVisible(); await box.getByRole("button", { name: "إخفاء" }).click(); await expect(box).toBeHidden(); }
 export async function openShift(form, amount) {
   await form.getByLabel(/كم الفكّة/).fill(String(amount));

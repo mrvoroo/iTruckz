@@ -2,6 +2,7 @@
 # Supabase محلي كامل (داتابيز، دخول، realtime) لاختبارات الشاشات. نسخة مؤقتة من supabase/ بإعدادات اختبار،
 # عشان supabase/config.jsonc الأصلي ما يتلمسش.   ./e2e/stack.sh up | down
 set -euo pipefail
+export DO_NOT_TRACK=1
 cd "$(dirname "$0")/.."
 DIR="${E2E_DIR:-/tmp/itruckz-e2e}"; CLI="$PWD/node_modules/.bin/supabase"
 
