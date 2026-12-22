@@ -35,8 +35,12 @@ export async function seed(keys, sql, historySql) {
   await call("/rest/v1/rpc/create_tenant", { token, body: { p_name: "كرك التجربة", p_slug: SLUG, p_business_type: "tea_karak", p_display_name: "المالك", p_city: "الرياض" } });
   const [{ id: tenant }] = await rows(`tenants?slug=eq.${SLUG}&select=id`, token);
   const [{ id: truck }] = await rows(`trucks?tenant_id=eq.${tenant}&select=id`, token);
+  // التسجيل بيحط منيو جاهز فيه «كرك» برضه: نشيله، عشان ما يبقاش فيه صنفين بنفس الاسم وسعرين
+  sql(`delete from public.products where tenant_id = '${tenant}'; delete from public.categories where tenant_id = '${tenant}';`);
   await call("/rest/v1/products", { token, prefer: "return=minimal", body: PRODUCTS.map(([name, price, cost], sort) => ({ tenant_id: tenant, name, price, cost, sort })) });
-  const ids = Object.fromEntries((await rows(`products?tenant_id=eq.${tenant}&select=id,name`, token)).map((p) => [p.name, p.id]));
+  const menu = await rows(`products?tenant_id=eq.${tenant}&select=id,name`, token);
+  if (menu.length !== PRODUCTS.length) throw new Error(`المنيو فيه ${menu.length} صنف بدل ${PRODUCTS.length}`);
+  const ids = Object.fromEntries(menu.map((p) => [p.name, p.id]));
   const group = (g, products) => call("/rest/v1/rpc/save_option_group", { token, body: { p_tenant: tenant, p_group: { ...g, products: products.map((n) => ids[n]) } } });
   await group({ name: "الحجم", min_pick: 1, max_pick: 1, options: [{ name: "وسط", price: 0, cost: 0 }, { name: "كبير", price: 3, cost: 0.8 }] }, ["كرك", "كرك زعفران", "لاتيه"]);
   await group({ name: "إضافات", min_pick: 0, max_pick: 2, options: [{ name: "جبن", price: 3, cost: 1 }, { name: "لحم زيادة", price: 8, cost: 4 }] }, ["برجر لحم"]);

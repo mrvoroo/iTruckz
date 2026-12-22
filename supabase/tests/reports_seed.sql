@@ -42,7 +42,7 @@ begin
     case when kind = 'refund' then back_at end, case when kind = 'refund' then runner end, case when kind = 'refund' then 'الطلب غلط' end
   from hx h, public.tenants t where t.id = p_tenant;
   insert into public.order_items (tenant_id, order_id, product_id, name, qty, base_price, unit_price, unit_cost) select p_tenant, id, product, name, qty, price, price, cost from hi;
-  insert into public.order_discounts (order_id, tenant_id, kind, value, base, amount, reason, given_by) select id, p_tenant, 'percent', 10, sub, disc, 'عميل دايم', runner from hx where disc > 0;
+  insert into public.order_discounts (order_id, tenant_id, kind, value, base, amount, reason, given_by, at) select id, p_tenant, 'percent', 10, sub, disc, 'عميل دايم', runner, at from hx where disc > 0;
   insert into public.payments (tenant_id, truck_id, order_id, shift_id, kind, method, amount, bank_account_id, at, by)
   select p_tenant, truck, id, shift, 'sale', method, sub - disc, case when method = 'transfer' then (select b.id from public.bank_accounts b where b.tenant_id = p_tenant order by b.id limit 1) end, at, runner from hx where kind not in ('unpaid', 'cancel') and sub > disc;
   insert into public.payments (tenant_id, truck_id, order_id, shift_id, kind, method, amount, bank_account_id, at, by, reason)
