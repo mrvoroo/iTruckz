@@ -100,3 +100,9 @@
 
 ## معيار «جاهز لعميل حقيقي»
 كل الطبقات من 1 لـ 6 و9 و10 ناجحة في الـ CI، والفحص الليلي نضيف 7 أيام ورا بعض على `trial`، وبروفة اليوم الكامل (S10) بتطابق الحساب اليدوي.
+
+## مكان كل حاجة (المرحلة 3)
+- جدول أو دالة جديدة: زوّد سطرها في `supabase/tests/98_access_matrix.sql` (`expected_tables` / `expected_functions`)، وإلا `test:db` يقف.
+- `99_thief_simulation.sql`: لو فشل بيطبع البذرة. إعادتها: `PGOPTIONS="-c tests.seeds=N -c tests.ops=N" npm run test:db`.
+- `mutations.sh`: لو سطر الكسر اتغير في دالة، بيقول «الكسر ما اتطبقش» وتتحدّث هناك.
+- الشاشات: `npm run test:e2e` (محتاج Docker). النصوص والخطوات المشتركة في `e2e/world.mjs`. الجهازين Chromium بمقاس Pixel وiPhone، مش Safari حقيقي.

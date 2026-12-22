@@ -19,3 +19,9 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$
 $$;
 grant execute on function auth.jwt() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- نفس الصلاحيات الافتراضية في Supabase الحقيقي: أي جدول أو دالة جديدة في public بتتفتح لوحدها.
+-- من غير السطور دي الاختبارات بتنجح على جدول ناسي revoke، وهو مفتوح على الموقع.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
