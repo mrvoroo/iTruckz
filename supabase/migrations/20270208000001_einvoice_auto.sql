@@ -51,9 +51,9 @@ begin
   if not found or o.payment_status <> 'paid' or o.vat_rate <= 0 or o.total <= 0 then return null; end if;
   begin
     perform app.write_invoice(o.id);
-  exception when raise_exception then
+  exception when others then
     insert into public.audit_log (tenant_id, actor, action, entity, entity_id, data)
-    values (o.tenant_id, auth.uid(), 'invoice_failed', 'einvoice', o.id::text, jsonb_build_object('number', o.number, 'error', sqlerrm));
+    values (o.tenant_id, auth.uid(), 'invoice_failed', 'einvoice', o.id::text, jsonb_build_object('number', o.number, 'error', sqlerrm, 'code', sqlstate));
   end;
   return null;
 end $$;
@@ -95,7 +95,8 @@ begin
   select * into t from public.tenants x where x.id = p_tenant;
   if t.vat_number is null then raise exception 'vat_number_missing'; end if;
   select * into l from public.einvoice_links x where x.tenant_id = p_tenant for update;
-  if l.state in ('active', 'paused') then raise exception 'einvoice_already_linked'; end if;
+  -- من التجربة للتشغيل مسموح (وحدة ومفاتيح وسلسلة جديدة)، والتشغيل ما يتغيرش من هنا
+  if l.state in ('active', 'paused') and (l.environment = 'production' or l.environment = p ->> 'environment') then raise exception 'einvoice_already_linked'; end if;
   perform public.einvoice_save_link(p_tenant, p);
   select * into l from public.einvoice_links x where x.tenant_id = p_tenant;
   insert into public.audit_log (tenant_id, actor, action, entity, entity_id, data)
@@ -130,17 +131,24 @@ language plpgsql stable security definer set search_path = '' as $$
 declare r jsonb;
 begin
   if not app.is_platform_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'environment', x.environment, 'late', x.late, 'problem', x.problem, 'due_at', x.due_at, 'error', x.error)
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'environment', x.environment, 'late', x.late, 'problem', x.problem, 'uninvoiced', x.uninvoiced, 'due_at', x.due_at, 'error', x.error)
                             order by x.due_at), '[]') into r
   from (
-    select t.id, t.name, l.environment, count(*) filter (where q.status in ('queued', 'sealed')) late,
-           count(*) filter (where q.status in ('rejected', 'blocked')) problem, min(q.due_at) due_at,
-           (array_agg(q.last_error order by q.due_at) filter (where q.last_error is not null))[1] error
-    from public.einvoice_queue q
-    join public.einvoice_links l on l.tenant_id = q.tenant_id
-    join public.tenants t on t.id = q.tenant_id
-    where q.status in ('rejected', 'blocked') or (q.status in ('queued', 'sealed') and q.due_at < now() + interval '4 hours')
-    group by t.id, t.name, l.environment
+    select t.id, t.name, l.environment, coalesce(q.late, 0) late, coalesce(q.problem, 0) problem, o.uninvoiced, least(q.due_at, o.due_at) due_at, q.error
+    from public.einvoice_links l
+    join public.tenants t on t.id = l.tenant_id
+    left join lateral (
+      select count(*) filter (where y.status in ('queued', 'sealed')) late, count(*) filter (where y.status in ('rejected', 'blocked')) problem,
+             min(y.due_at) due_at, (array_agg(y.last_error order by y.due_at) filter (where y.last_error is not null))[1] error
+      from public.einvoice_queue y
+      where y.tenant_id = l.tenant_id and (y.status in ('rejected', 'blocked') or (y.status in ('queued', 'sealed') and y.due_at < now() + interval '4 hours'))
+    ) q on true
+    left join lateral ( -- بيع من غير فاتورة خالص (نفس شرط einvoice_status): ما لوش صف في الطابور، فلازم يتعدّ لوحده
+      select count(*) uninvoiced, min(b.paid_at) + interval '24 hours' due_at from public.orders b
+      where b.tenant_id = l.tenant_id and b.payment_status = 'paid' and b.vat_rate > 0 and b.total > 0 and b.paid_at >= l.linked_at
+        and not exists (select 1 from public.invoices i where i.tenant_id = b.tenant_id and i.order_id = b.id)
+    ) o on true
+    where q.late > 0 or q.problem > 0 or o.uninvoiced > 0
   ) x;
   return r;
 end $$;

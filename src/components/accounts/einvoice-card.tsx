@@ -17,7 +17,9 @@ export async function EInvoiceCard({ tenantId, slug, city }: { tenantId: string;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("einvoice_status", { p_tenant: tenantId });
   const status = error ? null : (data as EInvoiceStatus);
-  const config = status?.linked === false ? onboardConfig() : null;
+  const server = onboardConfig();
+  // مش مربوطة، أو مربوطة تجربة والسيرفر اتنقل لبيئة تانية
+  const config = status && server && (!status.linked || (status.environment !== "production" && status.environment !== server.environment)) ? server : null;
   return (
     <>
       <EInvoiceStatusCard message={einvoiceMessage(status)} />

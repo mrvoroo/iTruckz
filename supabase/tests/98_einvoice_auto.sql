@@ -71,6 +71,14 @@ set role authenticated;
 select tests.ok((public.issue_invoice(tests.aid(5))).number = 3, 'وبعد التصليح الزرار بيطلّعها، والأرقام من غير فجوة');
 reset role;
 
+-- خطأ من الداتابيز نفسها (عدّاد راجع لورا بعد استرجاع نسخة): البيع بيتم برضه
+update public.invoice_counters set last_number = 0 where tenant_id = (select t from a);
+set role authenticated;
+select tests.asell(8);
+reset role;
+update public.invoice_counters set last_number = 3 where tenant_id = (select t from a);
+select tests.ok((select payment_status from public.orders where id = tests.aid(8)) = 'paid' and exists (select 1 from public.audit_log where action = 'invoice_failed' and entity_id = tests.aid(8)::text and data ->> 'code' = '23505'), 'خطأ غير متوقع في الفاتورة ما بيوقّعش البيع');
+
 -- ---------- 2) التسجيل ----------
 do $$
 declare u text; q text;
@@ -150,6 +158,25 @@ select public.einvoice_result((j ->> 'id')::uuid, (j ->> 'token')::uuid, 'reject
 reset role;
 set role authenticated;
 select tests.ok(tests.late() @> '{"late": 0, "problem": 1, "error": "BR-X"}', 'المرفوضة: ظاهرة بسببها');
+reset role;
+alter table public.orders disable trigger orders_auto_invoice_insert;
+select tests.login('00000000-0000-0000-0000-000000000982');
+set role authenticated;
+select tests.asell(9);
+reset role;
+alter table public.orders enable trigger orders_auto_invoice_insert;
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000000989", "aal": "aal2"}', false);
+set role authenticated;
+select tests.ok(tests.late() @> '{"uninvoiced": 1}', 'بيع من غير فاتورة خالص: ظاهر للمطوّر');
+reset role;
+
+-- ---------- 5) من التجربة للتشغيل ----------
+select set_config('request.jwt.claims', '{}', false);
+set role service_role;
+create temp table pb as select public.einvoice_begin(t, '00000000-0000-0000-0000-000000000980', tests.link_json('production')) j from a;
+select tests.ok(pb.j ->> 'unitId' <> b.j ->> 'unitId' and pb.j ->> 'environment' = 'production', 'مربوطة تجربة: تتنقل للتشغيل بوحدة جديدة') from pb, b;
+select public.einvoice_finish(t, '00000000-0000-0000-0000-000000000980', (j ->> 'unitId')::uuid, '300000000000003', 'v1.aa.bb.cc') from a, pb;
+select tests.throws_like($$select public.einvoice_begin(t, '00000000-0000-0000-0000-000000000980', tests.link_json('sandbox')) from a$$, 'einvoice_already_linked', 'التشغيل ما يرجعش تجربة من الشاشة');
 reset role;
 
 select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة');

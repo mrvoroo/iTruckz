@@ -37,9 +37,9 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
   const total = Number(inv.total);
   const vat = Number(inv.vat ?? 0);
   // العربة المربوطة: الرمز المختوم من الطابور. لو لسه بيتختم ما نعرضش رمز ناقص
-  const { data: stamped, error: stampError } = await db.rpc("einvoice_receipt", { p_invoice: inv.id });
-  if (stampError) throw new Error(`einvoice_receipt: ${stampError.message}`);
-  const stamp = stamped as { state: "ready" | "pending" | "none"; qr?: string };
+  const { data: stamped, error: stampError } = tax ? await db.rpc("einvoice_receipt", { p_invoice: inv.id }) : { data: null, error: null };
+  if (stampError) console.error("einvoice_receipt", inv.id, stampError.message); // الإيصال ما يقعش: يفضل الرمز القديم
+  const stamp = (stamped ?? { state: "none" }) as { state: "ready" | "pending" | "none"; qr?: string };
   const code = stamp.state === "ready" ? stamp.qr : stamp.state === "none" ? inv.qr_tlv : null;
   const qr = code ? await QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: stamp.state === "ready" ? "L" : "M" }) : null;
   const items = (order.order_items ?? []) as { name: string; qty: number; unit_price: number }[];

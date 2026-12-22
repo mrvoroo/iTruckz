@@ -99,16 +99,23 @@ test("أي خطوة وقعت توقف التسجيل بالسبب الصح", asy
     ["authority", (c) => (c.path === "/compliance" ? Response.json({ requestID: 1, secret: "s", binarySecurityToken: "bm90IGEgY2VydA==" }) : undefined)],
     ["compliance", (_, n) => (n === 3 ? Response.json({ validationResults: { errorMessages: [{ code: "BR-X", message: "غلط" }] }, reportingStatus: "NOT_REPORTED" }, { status: 400 }) : undefined)],
     ["network", (_, n) => (n === 4 ? new Response("", { status: 429 }) : undefined)],
+    ["authority", (c) => (c.path === "/compliance" ? Response.json({ errors: [{ code: "Invalid-CSR", message: "x" }] }, { status: 400 }) : undefined)],
+    ["authority", (c) => (c.path === "/compliance" ? new Response("", { status: 404 }) : undefined)],
     ["authority", (c) => (c.path === "/production/csids" ? new Response("{}", { status: 400 }) : undefined)],
   ];
   for (const [expected, override] of cases) await assert.rejects(onboard(input, { fetch: authority(override).fetch }), code(expected), expected);
+});
+
+test("رفض الهيئة: سببها يوصل الـ log", async () => {
+  const { fetch } = authority(() => Response.json({ errors: [{ code: "Invalid-CSR", message: "bad template" }] }, { status: 400 }));
+  await assert.rejects(onboard(input, { fetch }), /400 Invalid-CSR: bad template/);
 });
 
 test("شهادة تشغيل على مفتاح تاني مرفوضة", async () => {
   run("x509", "-req", "-sha256", "-in", "other.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "7", "-days", "2", "-outform", "DER", "-out", "other.der");
   const token = Buffer.from(readFileSync(join(dir, "other.der")).toString("base64")).toString("base64");
   const { fetch } = authority((c) => (c.path === "/production/csids" ? Response.json({ requestID: 1, secret: "s", binarySecurityToken: token }) : undefined));
-  await assert.rejects(onboard(input, { fetch }));
+  await assert.rejects(onboard(input, { fetch }), (e: unknown) => code("authority")(e) && /einvoice_key_mismatch/.test((e as Error).message));
 });
 
 test("الشهادة بتتقري بالشكلين: base64 لنص base64، أو DER مباشرة", () => {

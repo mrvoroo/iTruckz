@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 import { Notice } from "@/components/kit";
 import { riyadhTime } from "@/components/orders/labels";
 
-export type LateTruck = { id: string; name: string; environment: string; late: number; problem: number; due_at: string; error: string | null };
+export type LateTruck = { id: string; name: string; environment: string; late: number; problem: number; uninvoiced: number; due_at: string; error: string | null };
 
 const ENV: Record<string, string> = { sandbox: "تجربة", simulation: "محاكاة", production: "تشغيل" };
 
@@ -17,7 +17,7 @@ export function EInvoiceAlert({ rows }: { rows: LateTruck[] | null }) {
         {rows.map((r) => (
           <li key={r.id}>
             <span className="font-semibold">{r.name}</span> ({ENV[r.environment] ?? r.environment}):{" "}
-            {[r.late ? `${r.late} مستنية من أكتر من 20 ساعة` : null, r.problem ? `${r.problem} مرفوضة أو بياناتها غلط` : null].filter(Boolean).join("، ")}
+            {[r.late ? `${r.late} مستنية من أكتر من 20 ساعة` : null, r.problem ? `${r.problem} مرفوضة أو بياناتها غلط` : null, r.uninvoiced ? `${r.uninvoiced} بيع من غير فاتورة` : null].filter(Boolean).join("، ")}
             {" · "}أقرب مهلة {riyadhTime(r.due_at)}
             {r.error ? <span dir="ltr" className="mt-0.5 block truncate text-start text-xs font-normal opacity-80">{r.error}</span> : null}
           </li>
