@@ -30,7 +30,7 @@ export function OrdersNav({ base, active, role, truckName }: { base: string; act
       <div className="flex items-center justify-center gap-3 text-xs text-ink-3">
         {truckName ? <span>{truckName}</span> : null}
         {manager ? (
-          <Link href={base || "/"} className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-50 px-4 text-sm font-semibold text-sky-800 ring-1 ring-sky-200"><LayoutDashboard className="size-4.5" /> الإدارة: الموظفين والمنيو والتقارير</Link>
+          <Link href={base || "/"} className="inline-flex h-12 items-center gap-2 rounded-xl bg-sky-50 px-4 text-sm font-semibold text-sky-800 ring-1 ring-sky-200"><LayoutDashboard className="size-4.5" /> الإدارة: الموظفين والمنيو والتقارير</Link>
         ) : null}
       </div>
     </div>

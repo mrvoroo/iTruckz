@@ -18,6 +18,7 @@ test("السيارة بعد الطلب: يرسل بسرعة، وبعدها يب�
   await sheet.getByLabel("نوع السيارة").fill("سيارة جدي");
   await sheet.getByRole("button", { name: /اكتبها/ }).click();
   await sheet.getByRole("button", { name: /^احفظ/ }).click();
+  await expect(sheet).toBeHidden(); // زر الحفظ نفسه مكتوب عليه اسم السيارة
   await expect(runner.getByText("سيارة جدي أبيض")).toBeVisible();
   expect(await rows(`orders?tenant_id=eq.${t.tenant}&select=car_type,car_color`)).toEqual([{ car_type: "سيارة جدي", car_color: "أبيض" }]);
 });
@@ -25,7 +26,7 @@ test("السيارة بعد الطلب: يرسل بسرعة، وبعدها يب�
 test("المدير: يوصل للموظفين من شاشة الشغل، يغيّر الاسم، ويحط موظف مكان موظف", async ({ t, as }) => {
   const admin = await as("admin", { path: "/orders" });
   await admin.getByRole("link", { name: /الإدارة/ }).click();
-  await admin.getByRole("link", { name: "الموظفين" }).click();
+  await admin.getByRole("link", { name: "الموظفين", exact: true }).click();
   const row = (name) => admin.getByRole("listitem").filter({ hasText: name });
   await row("سالم").getByRole("button", { name: "غيّر الاسم" }).click();
   await admin.getByLabel("الاسم الجديد").fill("سالم الحربي");
