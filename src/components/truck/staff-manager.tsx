@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, Choice } from "@/components/kit";
 import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
 import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
-import { ROLE_LABEL } from "./pin-login";
+import { ROLE_LABEL } from "@/components/orders/labels";
 import { ErrorNote } from "@/components/error-note";
 import { safely } from "@/lib/safely";
 

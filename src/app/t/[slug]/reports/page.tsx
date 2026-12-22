@@ -1,247 +1,119 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { ManageShell } from "@/components/truck/manage-shell";
+import { BellRing, ChartColumn, ChefHat, ChevronLeft, CircleCheck, Clock, Download, FileText, Lightbulb, Printer, Receipt, Truck as TruckIcon, UserSearch, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Card, EmptyState, listCard, NightPanel, PageSkeleton } from "@/components/kit";
+import { Button } from "@/components/ui/button";
+import { Delta, Failed, HALF, Question, ReportShell, sar, Section, Tile } from "@/components/reports/parts";
+import { DaysChart } from "@/components/reports/money-views";
+import { insightText, tomorrowText } from "@/components/reports/insight";
+import type { Brief, Customers, Kitchen, Menu, Profit, StaffRow } from "@/components/reports/types";
 import { BarChart } from "@/components/accounts/bar-chart";
-import { supabaseServer } from "@/lib/supabase/server";
-import { currentMember, baseFor, isManager, today as businessDay } from "@/lib/session";
-import { SLUG_RE } from "@/lib/slug";
-import { cn } from "@/lib/utils";
-import { EXPENSE_LABEL, PAYMENT_LABEL, money } from "@/components/orders/labels";
+import { reportCtx } from "@/lib/report-data";
+import { daysBetween, hourShort, nCustomers, nOrders, plural, reportQuery, versus } from "@/lib/reports";
 
 export const metadata: Metadata = { title: "التقارير" };
 
-type Report = {
-  revenue: number; net: number; refunds: number; discounts: number; waste: number; vat: number; cost: number; expenses: number; orders: number; cancelled: number; unpaid: number;
-  by_method: Record<string, number>;
-  transfers: { label: string; total: number; count: number }[];
-  top_products: { name: string; qty: number; revenue: number; profit: number }[];
-  hours: { hour: number; orders: number }[];
-  staff: { name: string; orders: number; sales: number }[];
-  customers: { plate: string; car: string; orders: number; paid: number }[];
-  expenses_by: Record<string, number>;
-  days: { day: string; revenue: number }[];
-};
-
-const PERIODS = [
-  { key: "today", label: "النهارده" },
-  { key: "7d", label: "آخر 7 أيام" },
-  { key: "month", label: "الشهر ده" },
-  { key: "last", label: "الشهر اللي فات" },
-] as const;
-type Period = (typeof PERIODS)[number]["key"];
-
-function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-function range(p: Period, today: string): [string, string] {
-  if (p === "7d") return [addDays(today, -6), today];
-  const monthStart = `${today.slice(0, 8)}01`;
-  if (p === "month") return [monthStart, today];
-  if (p === "last") { const lastEnd = addDays(monthStart, -1); return [`${lastEnd.slice(0, 8)}01`, lastEnd]; }
-  return [today, today];
-}
-const shortDay = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
-const hourLabel = (h: number) => (h === 0 ? "12ص" : h < 12 ? `${h}ص` : h === 12 ? "12م" : `${h - 12}م`);
-const N = (v: unknown) => Number(v ?? 0);
-
-async function Reports({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+// أول شاشة: 10 ثواني تعرف فيها كسبت كم، وفيه شي غلط ولا لا، ووش تسوي بكرة
+async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">) {
   const { slug } = await params;
-  if (!SLUG_RE.test(slug)) notFound();
-  const base = await baseFor(slug);
-  const me = await currentMember();
-  if (!me?.member || me.member.tenant.slug !== slug) redirect(`${base}/login`);
-  if (!isManager(me.member.role)) redirect(base || "/");
-
-  const sp = await searchParams;
-  const period: Period = PERIODS.some((p) => p.key === sp.p) ? (sp.p as Period) : "today";
-  const supabase = await supabaseServer();
-  const { data: trucks } = await supabase.from("trucks").select("id, name").eq("active", true).order("created_at");
-  const truck = typeof sp.truck === "string" && trucks?.some((t) => t.id === sp.truck) ? sp.truck : null;
-  const [from, to] = range(period, businessDay(me.member));
-  const { data, error } = await supabase.rpc("profit_report", { p_tenant: me.member.tenant.id, p_from: from, p_to: to, p_truck: truck });
-  const r = data as Report | null;
-
-  const href = (p: Period, t: string | null) => `${base}/reports?p=${p}${t ? `&truck=${t}` : ""}`;
+  const ctx = await reportCtx(slug, await searchParams);
+  const [p, b] = await Promise.all([ctx.rpc<Profit>("profit_report"), ctx.rpc<Brief>("owner_brief", { p_truck: ctx.truck })]);
+  const q = reportQuery(ctx.range, ctx.truck), tips = b ? [insightText(b.insight), tomorrowText(b.tomorrow)].filter((x) => x !== null) : [];
+  const quiet = daysBetween(ctx.range.from, ctx.range.to) > 62; // فترة طويلة: الأجوبة القصيرة جوه كل تقرير بس
+  const answer = (fallback: string, get: () => Promise<string | null>) => quiet ? fallback : <Suspense fallback={fallback}><Answer get={get} fallback={fallback} /></Suspense>;
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="التقارير" subtitle="الإيراد والتكلفة والمصاريف وصافي الربح، وأكتر حاجة بتتباع.">
-      {/* الفلاتر: صف واحد فوق كل حاجة */}
-      <nav className="grid gap-2" aria-label="الفترة">
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-          {PERIODS.map((p) => (
-            <Link key={p.key} href={href(p.key, truck)} aria-current={period === p.key ? "page" : undefined}
-              className={cn("h-10 shrink-0 rounded-full border-2 px-4 text-sm font-semibold leading-9", period === p.key ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2")}>
-              {p.label}
-            </Link>
-          ))}
-        </div>
-        {trucks && trucks.length > 1 ? (
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-            {[{ id: null, name: "كل العربات" }, ...trucks].map((t) => (
-              <Link key={t.id ?? "all"} href={href(period, t.id)} aria-current={truck === t.id ? "page" : undefined}
-                className={cn("h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold leading-8", truck === t.id ? "border-sky-600 bg-sky-600 text-white" : "border-line bg-card text-ink-2")}>
-                {t.name}
-              </Link>
-            ))}
-          </div>
-        ) : null}
-      </nav>
-
-      {error || !r ? <p className="rounded-2xl bg-bad-bg p-4 font-semibold text-bad">ما قدرناش نجيب التقرير. جرّب تاني.</p> : <Body r={r} multiDay={from !== to} />}
-    </ManageShell>
-  );
-}
-
-function Body({ r, multiDay }: { r: Report; multiDay: boolean }) {
-  const net = N(r.net);
-  const avg = N(r.orders) ? N(r.revenue) / N(r.orders) : 0;
-  const hours = r.hours ?? [];
-  const minH = hours.length ? Math.min(...hours.map((h) => h.hour)) : 0;
-  const maxH = hours.length ? Math.max(...hours.map((h) => h.hour)) : 0;
-  const hourBars = hours.length
-    ? Array.from({ length: maxH - minH + 1 }, (_, i) => {
-        const h = minH + i;
-        const c = hours.find((x) => x.hour === h)?.orders ?? 0;
-        return { key: String(h), label: hourLabel(h), value: c, tip: `${c} طلب` };
-      })
-    : [];
-  const methods = (["cash", "card", "transfer"] as const).map((k) => ({ name: PAYMENT_LABEL[k], value: N(r.by_method?.[k]) })).filter((m) => m.value > 0);
-  const expenses = Object.entries(r.expenses_by ?? {}).map(([k, v]) => ({ name: EXPENSE_LABEL[k] ?? k, value: N(v) })).sort((a, b) => b.value - a.value);
-
-  return (
-    <div className="grid gap-4">
-      {/* صافي الربح */}
-      <section className="grid gap-4 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-        <div>
-          <p className="text-sm text-ink-3">صافي الربح</p>
-          <p className={cn("num font-display text-4xl font-bold", net < 0 && "text-bad")}>{money(Math.round(net * 100) / 100)} <small className="text-base font-normal text-ink-3">ر.س</small></p>
-        </div>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="الإيراد" value={N(r.revenue)} />
-          {N(r.vat) ? <Stat label="الضريبة" value={-N(r.vat)} /> : null}
-          <Stat label="تكلفة البضاعة" value={-N(r.cost)} />
-          {N(r.waste) ? <Stat label="هدر (اتجهز واتلغى أو رجع)" value={-N(r.waste)} /> : null}
-          <Stat label="المصاريف" value={-N(r.expenses)} />
-        </dl>
-      </section>
-
-      <dl className="grid grid-cols-3 divide-x divide-x-reverse divide-line rounded-[var(--radius-card)] border border-line bg-card py-4 shadow-[var(--shadow-card)]">
-        {[["طلب", String(N(r.orders))], ["متوسط الطلب", money(Math.round(avg * 100) / 100)], ["لسه ما اتدفعش", money(N(r.unpaid))]].map(([k, v]) => (
-          <div key={k} className="grid place-items-center gap-0.5 px-2 text-center">
-            <dd className="num font-display text-2xl font-bold">{v}</dd>
-            <dt className="text-xs text-ink-3">{k}</dt>
-          </div>
-        ))}
-      </dl>
-
-      {N(r.orders) === 0 && N(r.expenses) === 0 ? (
-        <p className="rounded-2xl bg-sky-50 p-4 text-center text-ink-2">مفيش طلبات في الفترة دي.</p>
-      ) : null}
-
-      {multiDay && r.days?.length > 1 ? (
-        <Card title="الإيراد كل يوم">
-          <BarChart title="الإيراد كل يوم" labelEvery={r.days.length > 14 ? 5 : r.days.length > 7 ? 2 : 1}
-            bars={r.days.map((d) => ({ key: d.day, label: shortDay(d.day), value: N(d.revenue), tip: `${money(N(d.revenue))} ر.س` }))} />
-        </Card>
-      ) : null}
-
-      {hourBars.length ? (
-        <Card title="أوقات الزحمة">
-          <BarChart title="عدد الطلبات كل ساعة" labelEvery={hourBars.length > 12 ? 2 : 1} bars={hourBars} />
-        </Card>
-      ) : null}
-
-      {r.top_products?.length ? (
-        <Card title="أكتر المنتجات">
-          <Ranked rows={r.top_products.map((p) => ({ name: p.name, value: N(p.revenue), sub: `${N(p.qty)} قطعة · ربح ${money(N(p.profit))}` }))} />
-        </Card>
-      ) : null}
-
-      {methods.length ? (
-        <Card title="طرق الدفع">
-          <Ranked rows={methods.map((m) => ({ name: m.name, value: m.value }))} />
-          {r.transfers?.length ? (
-            <div className="mt-2 grid gap-1 border-t border-line pt-3">
-              <p className="text-sm font-semibold text-ink-2">التحويلات حسب الحساب</p>
-              <Ranked rows={r.transfers.map((t) => ({ name: t.label, value: N(t.total), sub: `${N(t.count)} تحويل` }))} />
+    <ReportShell ctx={ctx} title="التقارير">
+      {!p || !b ? <Failed /> : (
+        <>
+          <div className={HALF}><NightPanel label="الصافي">
+            <div>
+              <p className="text-night-ink-2">الصافي لك بعد كل شي</p>
+              <p className="mt-1 flex items-baseline gap-2 font-display text-6xl font-bold leading-none tracking-tight sm:text-7xl"><span className="num">{sar(p.net)}</span> <span className="text-xl font-semibold text-night-ink-2">ر.س</span></p>
+              <div className="mt-3"><Delta dark change={p.change.net} vs={versus(p.previous.from, p.previous.to, p.partial)} /></div>
             </div>
+            <dl className="grid grid-cols-3 gap-3 border-t border-white/15 pt-4">
+              {([["المبيعات", sar(p.revenue), ctx.orders("revenue")], ["الطلبات", sar(p.orders), ctx.orders("orders")], ["متوسط الطلب", p.avg_order === null ? "—" : sar(p.avg_order), null]] as const).map(([k, v, href]) => (
+                <div key={k} className="relative">
+                  <dt className="flex items-center gap-0.5 text-sm text-night-ink-2">{k}{href ? <ChevronLeft aria-hidden className="size-3.5" /> : null}</dt>
+                  <dd className="font-display text-xl font-bold sm:text-2xl"><span className="num">{v}</span>{href ? <Link href={href} aria-label={`طلبات ${k}`} className="absolute -inset-1.5 rounded-lg" /> : null}</dd>
+                </div>
+              ))}
+            </dl>
+          </NightPanel></div>
+
+          <div className={`grid gap-4 ${HALF}`}>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Tile href={ctx.link("cash")} label="الكاش اللي المفروض معك" value={sar(b.cash)} hint={b.open_shifts ? "في الدرج الحين" : b.has_shifts ? "ما فيه وردية مفتوحة" : "ابدأ وردية عشان نحسبه"} />
+            <Link href={`${ctx.base}/alerts`} className="grid min-h-20 content-center gap-1 rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70 transition-transform duration-150 active:scale-[0.98]">
+              <span className="flex items-center justify-between gap-1 text-sm text-ink-3">التنبيهات<ChevronLeft aria-hidden className="size-4 text-sky-700" /></span>
+              <span className={`flex items-center gap-2 font-display text-2xl font-bold leading-tight ${b.alerts_bad ? "text-bad" : b.alerts ? "text-warn" : "text-good"}`}>
+                {b.alerts ? <><BellRing aria-hidden className="size-6" /><span className="num">{b.alerts}</span></> : <><CircleCheck aria-hidden className="size-6" /> تمام</>}
+              </span>
+              <span className="text-xs text-ink-3">{b.alerts_bad ? <><span className="num">{b.alerts_bad}</span> منها مهم، شوفها الحين</> : b.alerts ? "تحتاج نظرة منك" : "ما فيه شي يقلق"}</span>
+            </Link>
+          </div>
+
+          {tips.length ? (
+            <Card className="flex gap-3 bg-saffron-200 text-saffron-900 ring-saffron-400/50">
+              <Lightbulb aria-hidden className="mt-0.5 size-6 shrink-0" />
+              <div className="grid gap-1.5 leading-relaxed">{tips.map((t, i) => <p key={t} className={i === 0 ? "font-bold" : ""}>{t}.</p>)}</div>
+            </Card>
           ) : null}
-        </Card>
-      ) : null}
-
-      {r.staff?.length ? (
-        <Card title="أداء الموظفين">
-          <Ranked rows={r.staff.map((s) => ({ name: s.name, value: N(s.sales), sub: `${N(s.orders)} طلب` }))} />
-        </Card>
-      ) : null}
-
-      {r.customers?.length ? (
-        <Card title="أفضل العملاء">
-          <Ranked rows={r.customers.map((c) => ({ name: c.plate, value: N(c.paid), sub: [c.car, `${N(c.orders)} طلب`].filter(Boolean).join(" · ") }))} />
-        </Card>
-      ) : null}
-
-      {expenses.length ? (
-        <Card title="المصاريف حسب البند">
-          <Ranked rows={expenses} />
-        </Card>
-      ) : null}
-
-      {N(r.cancelled) ? <p className="text-center text-sm text-ink-3">اتلغى <span className="num">{N(r.cancelled)}</span> طلب في الفترة دي (مش محسوبين في عدد الطلبات).</p> : null}
-      {N(r.discounts) ? <p className="text-center text-sm text-ink-3">خصومات للعملاء <span className="num">{money(N(r.discounts))}</span> ر.س، ومخصومة من الإيراد.</p> : null}
-      {N(r.refunds) ? <p className="text-center text-sm text-ink-3">رجع للعملاء <span className="num">{money(N(r.refunds))}</span> ر.س، ومخصومة من الإيراد.</p> : null}
-      {N(r.vat) ? <p className="text-center text-xs text-ink-3">الأسعار شاملة ضريبة 15%، والضريبة اتطرحت من صافي الربح.</p> : null}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl bg-muted p-3">
-      <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className="num font-display text-lg font-bold">{value < 0 ? "−" : ""}{money(Math.abs(Math.round(value * 100) / 100))}</dd>
-    </div>
-  );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-      <h2 className="font-display text-lg font-bold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-/** قايمة مرتبة بعمود رفيع بلون واحد (القيمة مكتوبة جنبه، فاللون مش لوحده) */
-function Ranked({ rows }: { rows: { name: string; value: number; sub?: string }[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <ul className="grid gap-3">
-      {rows.map((r, i) => (
-        <li key={`${r.name}-${i}`} className="grid gap-1">
-          <div className="flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
-            <span className="num shrink-0 font-display font-bold">{money(Math.round(r.value * 100) / 100)}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-sky-600" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
-          </div>
-          {r.sub ? <span className="text-xs text-ink-3">{r.sub}</span> : null}
-        </li>
-      ))}
-    </ul>
+
+          {p.revenue === 0 && p.orders === 0 ? <div className={HALF}><EmptyState icon={ChartColumn} title="ما فيه بيع في هذي الفترة" text="أول طلب يندفع يطلع هنا على طول." /></div>
+            : p.days.length > 1 ? <Section title="المبيعات كل يوم"><DaysChart days={p.days} /></Section>
+            : p.hours.length > 1 ? (
+              <Section title="الطلبات كل ساعة">
+                <BarChart peak title="الطلبات كل ساعة" labelEvery={p.hours.length > 12 ? 2 : 1} bars={[...p.hours].sort((x, y) => ((x.hour + 18) % 24) - ((y.hour + 18) % 24)).map((h) => ({ key: String(h.hour), label: hourShort(h.hour), value: h.orders, tip: nOrders(h.orders) }))} />
+              </Section>
+            ) : null}
+
+          <section aria-labelledby="ask" className={`grid gap-3 lg:row-span-2 ${HALF}`}>
+            <h2 id="ask" className="px-1 font-display text-xl font-bold">وش تبي تعرف؟</h2>
+            <ul className={listCard}>
+              <Question href={ctx.link("profit")} icon={ChartColumn} title="كم كسبت فعلاً؟" answer={p.margin_pct === null || Math.abs(p.margin_pct) > 100 ? "من المبيعات لين الصافي، سطر سطر" : p.margin_pct < 0 ? `تخسر ${sar(Math.abs(p.margin_pct))} في كل 100 ريال` : `يبقى لك ${sar(p.margin_pct)} من كل 100 ريال`} />
+              <Question href={ctx.link("cash")} icon={Wallet} title="فلوسي وين؟" answer="حركة الكاش، وكل حساب بنكي وتحويلاته" />
+              <Question href={ctx.link("staff")} icon={UserSearch} title="كيف شغل الموظفين؟" answer={answer("عجز، إلغاء، خصم، مرتجع لكل موظف", async () => staffAnswer(await ctx.rpc("staff_report")))} />
+              <Question href={ctx.link("menu")} icon={UtensilsCrossed} title="وش أبيع أكثر؟" answer={answer("ربح كل صنف، ووش تشيل", async () => menuAnswer(await ctx.rpc("menu_report")))} />
+              <Question href={ctx.link("times")} icon={Clock} title="متى أشتغل؟" answer="أقوى يوم وساعة، وكم لازم تبيع في اليوم" />
+              {ctx.trucks.length > 1 ? <Question href={ctx.link("trucks")} icon={TruckIcon} title="أي عربة أحسن؟" answer="صافي كل عربة بعد نصيبها من المصاريف" /> : null}
+              <Question href={ctx.link("customers")} icon={Users} title="عملائي يرجعون؟" answer={answer("الجديد والراجع واللي بطّل يجي", async () => customersAnswer(await ctx.rpc("customers_report")))} />
+              <Question href={ctx.link("kitchen")} icon={ChefHat} title="المطبخ سريع؟" answer={answer("كم ياخذ الطلب، وأبطأ الساعات", async () => kitchenAnswer(await ctx.rpc("kitchen_report")))} />
+              <Question href={`${ctx.base}/reports/vat`} icon={Receipt} title="كم الضريبة؟" answer="أرقام إقرار كل ربع جاهزة" />
+            </ul>
+          </section>
+
+          <section aria-labelledby="out" className={`grid gap-3 ${HALF}`}>
+            <h2 id="out" className="px-1 font-display text-lg font-bold">خذها معك</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button asChild variant="outline" size="xl"><a href={`${ctx.base}/reports/export?${q}`} download><Download aria-hidden /> ملف إكسل</a></Button>
+              <Button asChild variant="outline" size="xl"><Link href={`${ctx.base}/reports/print?${q}`}><Printer aria-hidden /> طباعة أو PDF</Link></Button>
+            </div>
+            <p className="flex items-center gap-1.5 px-1 text-sm text-ink-3"><FileText aria-hidden className="size-4" /> كل التقارير لنفس الفترة، تنفع للمحاسب.</p>
+          </section>
+        </>
+      )}
+    </ReportShell>
   );
 }
 
-export default function ReportsPage(props: PageProps<"/t/[slug]/reports">) {
-  return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
-      <Reports params={props.params} searchParams={props.searchParams} />
-    </Suspense>
-  );
+async function Answer({ get, fallback }: { get: () => Promise<string | null>; fallback: string }) { return (await get()) ?? fallback; }
+function staffAnswer(r: { staff: StaffRow[] } | null) {
+  const bad = r?.staff.filter((s) => s.flags.length) ?? [];
+  return !r?.staff.length ? null : bad.length === 0 ? "ما فيه شي يلفت النظر" : bad.length === 1 ? `${bad[0].name} يحتاج منك نظرة` : `${plural(bad.length, "موظف", "موظفين", "موظفين", "موظف")} يحتاجون منك نظرة`;
+}
+function menuAnswer(r: Menu | null) {
+  const top = r && [...r.products].filter((p) => p.qty > 0).sort((a, b) => b.profit - a.profit)[0];
+  return top ? `أكثر صنف يكسّبك: ${top.name}` : null;
+}
+function customersAnswer(r: Customers | null) {
+  return r?.lost_count ? `${nCustomers(r.lost_count)} غايبين من 30 يوم` : null;
+}
+function kitchenAnswer(r: Kitchen | null) { return r?.median ? `الطلب العادي ياخذ حوالي ${Math.round(r.median)} دقيقة` : null; }
+
+export default function Page(props: PageProps<"/t/[slug]/reports">) {
+  return <Suspense fallback={<PageSkeleton width="max-w-3xl" rows={5} />}><Reports {...props} /></Suspense>;
 }

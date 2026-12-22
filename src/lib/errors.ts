@@ -90,6 +90,7 @@ export const ERRORS: Record<string, Row> = {
   expense_locked: ["المصروف هذا طلع من درج الوردية.", "تراجع عنه من شاشة الوردية.", "shift"],
   invalid_amount: ["المبلغ غير صحيح.", "اكتب رقم أكبر من صفر."],
   invalid_kind: SCREEN,
+  invalid_metric: SCREEN,
   invalid_range: ["التاريخ غير صحيح.", "خل البداية قبل النهاية، والفترة أقصر."],
   invalid_rule: ["فيه رقم غير صحيح في القواعد.", "راجع الأرقام واحفظ مرة ثانية."],
 

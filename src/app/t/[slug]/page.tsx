@@ -5,16 +5,16 @@ import { notFound, redirect } from "next/navigation";
 import { ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Avatar, Awning, Badge, Card, IconTile, Notice, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { ROLE_LABEL } from "@/components/truck/pin-login";
 import { TruckLogin } from "@/components/truck/truck-login";
 import { DeviceCard } from "@/components/truck/device-card";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { supabaseConfigured } from "@/lib/env";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager, trialDaysLeft, canSell, renewal, today as businessDay, type Membership } from "@/lib/session";
+import { DailySummary } from "@/components/reports/daily-summary";
 import { AlertsBanner } from "@/components/alerts/alerts-banner";
 import { LiveAlerts } from "@/components/orders/live-alerts";
-import { money } from "@/components/orders/labels";
+import { money, ROLE_LABEL } from "@/components/orders/labels";
 import { SubscriptionEnded, RenewalBanner } from "@/components/truck/subscription-ended";
 import { currentDevice } from "@/lib/device";
 import { SLUG_RE } from "@/lib/slug";
@@ -102,6 +102,8 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
         </section>
 
         {steps.some((s) => !s.done) && selling && jar.get(FIRST_STEPS_COOKIE)?.value !== m.tenant.id ? <FirstSteps slug={m.tenant.slug} base={base} steps={steps} /> : null}
+
+        <Suspense><DailySummary tenantId={m.tenant.id} base={base} /></Suspense>
 
         <section aria-labelledby="work" className="grid gap-3">
           <h2 id="work" className="px-1 font-display text-lg font-bold">الشغل</h2>

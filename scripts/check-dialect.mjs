@@ -7,7 +7,7 @@ const WORDS = "أكتر إنت إنتي اتاخد اتباع اتجهز اتح�
 const NOT = /(?:^|\s)ما\s+([\u0621-\u064a]+ش)(?=$|[\s.،؟!»])/g; // «ما اتدفعش»، «ما قدرناش»
 const NOT_OK = new Set(["يعيش", "نعيش", "فيش"]);
 // ملفات مراحل تانية شغالة عليها دلوقتي. كل واحدة تشيل سطرها لما تصلّح كلامها
-const LATER = new Set(["src/app/t/[slug]/reports/page.tsx"]);
+const LATER = new Set([]);
 
 const bad = new Set(WORDS);
 const clean = (s) => s.replace(/[\u064b-\u0652]/g, "");
