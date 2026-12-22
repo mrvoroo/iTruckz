@@ -72,7 +72,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
   // السطر اللي صفر ما يزحم الشاشة، إلا الأساسيات
   const lines = [
     { label: `كان في الدرج أول ${ctx.range.from === ctx.range.to ? "اليوم" : "الفترة"}`, value: c.opening, keep: true },
-    { label: "فكّة أول وردية", value: c.first_float },
+    { label: "كاش بداية أول وردية", value: c.first_float },
     { label: "بيع كاش", value: c.sales, keep: true },
     { label: "كاش رجع للعملاء", value: c.refunds },
     { label: "تصحيح طريقة الدفع", value: c.corrections },
@@ -80,7 +80,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
     { label: "كاش انضاف للدرج", value: c.added },
     { label: "مصاريف من الدرج", value: c.expenses, keep: true },
     { label: "استلمته الإدارة", value: c.handovers, note: "كاش سلّمه المندوب لك أو للمدير", keep: true },
-    { label: "فرق فكّة بداية الوردية", value: c.opening_gaps, note: "الوردية بدت بغير اللي كان في الدرج" },
+    { label: "فرق كاش بداية الوردية", value: c.opening_gaps, note: "الوردية بدت بمبلغ غير اللي تركته اللي قبلها" },
     { label: c.differences < 0 ? "عجز عند التقفيل" : "زيادة عند التقفيل", value: c.differences, keep: true },
     { label: "حركة ما لها تفسير", value: c.unexplained },
     { label: live ? "المفروض في الدرج الحين" : "في الدرج آخر الفترة", value: c.closing, total: true, keep: true },
