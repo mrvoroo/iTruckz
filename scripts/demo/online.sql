@@ -53,6 +53,8 @@ begin
   end loop;
   insert into public.devices (tenant_id, truck_id, name, token_hash) values (v_tenant, v_truck, 'جهاز التجربة', p_device_hash);
   perform tests.seed_history(v_tenant, 45, 40);
+  -- seed_history ما بتكتبهمش في الملخص، فشاشة الوردية كانت تعرض «المفروض 0»
+  update public.shifts set summary = summary || jsonb_build_object('expected_cash', expected_cash, 'counted_cash', counted_cash) where tenant_id = v_tenant and closed_at is not null;
 end $$;
 revoke all on function public.demo_reset(text, text) from public, anon, authenticated;
 grant execute on function public.demo_reset(text, text) to service_role;
