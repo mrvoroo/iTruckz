@@ -179,7 +179,7 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
       <AnimatePresence>
         {done ? (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className={cn("flex items-center gap-3 rounded-2xl p-4 md:col-start-1", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
+            className={cn("flex flex-wrap items-center gap-3 rounded-2xl p-4 md:col-start-1", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
             {done.queued ? <CloudOff className="size-6 shrink-0" /> : <Check className="size-6 shrink-0" />}
             {training ? (
               <p className="flex-1 font-semibold">ممتاز! كذا يوصل الطلب للمطبخ · <span className="num">{done.total}</span> ر.س<br /><span className="text-sm font-normal">تدريب، ما انحفظ ولا انحسب. جرّب مرة ثانية.</span></p>
@@ -189,7 +189,7 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
             ) : (
               <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> وصل المطبخ · <span className="num">{done.total}</span> ر.س</p>
             )}
-            {done.noCar ? <Button type="button" variant="secondary" className="-my-1 shrink-0" onClick={() => setLateCar(done.noCar ?? null)}><Car /> حدد السيارة</Button> : null}
+            {done.noCar ? <Button type="button" variant="secondary" className="order-last w-full" onClick={() => setLateCar(done.noCar ?? null)}><Car /> حدد السيارة</Button> : null}
             <Button type="button" size="icon" variant="ghost" aria-label="إخفاء" className="-my-2" onClick={() => setDone(null)}><X /></Button>
           </motion.div>
         ) : null}
