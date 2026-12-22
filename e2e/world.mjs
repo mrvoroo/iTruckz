@@ -23,6 +23,8 @@ export async function newUser(password = randomBytes(12).toString("hex")) {
 }
 const signIn = (u) => call("/auth/v1/token?grant_type=password", { token: ANON, body: { email: u.email, password: u.password } });
 
+export const signInToken = async (u) => (await signIn(u)).access_token;
+
 // نفس كوكي @supabase/ssr
 export async function signInBrowser(context, user) {
   const value = "base64-" + Buffer.from(JSON.stringify(await signIn(user))).toString("base64url");
@@ -93,7 +95,8 @@ export async function openShift(form, amount) {
 
 // أي خطأ JS، أو حاجة سياسة المتصفح (CSP) منعتها
 export function watch(page, errors, who = "") {
-  page.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));
+  // Safari بيسجل أي نداء اتلغى عشان الصفحة اتنقلت كأنه خطأ. ده مش خطأ في الموقع
+  page.on("pageerror", (e) => { if (!/^\/localhost:\d+\/.* due to access control checks\.$/.test(e.message)) errors.push(`${who}: ${e.message}`); });
   page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`${who} مخالفة CSP: ${m.text()}`); });
 }
 
