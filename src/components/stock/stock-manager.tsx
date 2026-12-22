@@ -48,7 +48,7 @@ export function StockManager({ slug, truckId, shiftOpen, items, gaps, moves, men
     );
   }
   if (view === "count") {
-    return <StockCount slug={slug} truckId={truckId} items={active} later="رجوع" onLater={() => go("list")} onDone={() => { go("list"); setSaved("انحفظ العدّ. لو فيه ناقص تلقاه تحت."); }} />;
+    return <StockCount slug={slug} truckId={truckId} items={active} recorded={Object.fromEntries(active.map((i) => [i.id, i.balance]))} later="رجوع" onLater={() => go("list")} onDone={() => { go("list"); setSaved("انحفظ العدّ. لو فيه فرق تلقاه تحت."); }} />;
   }
   if (view === "new" || editing) {
     const refs = new Set(editing?.usage.map((u) => u.instead));
@@ -66,7 +66,7 @@ export function StockManager({ slug, truckId, shiftOpen, items, gaps, moves, men
 
       {active.length ? (
         <>
-          {never ? <Notice tone="info" icon={ClipboardCheck}>عدّ اللي عندك مرة وحدة عشان نبدأ صح. من بعدها أي ناقص يبان.</Notice> : null}
+          {never ? <Notice tone="info" icon={ClipboardCheck}>عدّ اللي عندك الحين. لو سجّلت شراء قبلها نقارن العدد فيه، وأي فرق يبان.</Notice> : null}
           <ul className={listCard}>
             {active.map((i) => {
               const low = i.lowAt > 0 && i.balance <= i.lowAt;

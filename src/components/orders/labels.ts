@@ -1,8 +1,5 @@
 import type { PaymentMethod, Sugar } from "@/lib/validation";
 
-// أشهر السيارات في السعودية (اختيار سريع، والمندوب يقدر يسيبها فاضية)
-export const CAR_TYPES = ["كامري", "هايلكس", "لاندكروزر", "يوكن", "تاهو", "باترول", "أكسنت", "إلنترا", "سوناتا", "كورولا", "أكورد", "تويوتا راف"];
-
 export const CAR_COLORS: { name: string; hex: string; dark?: boolean }[] = [
   { name: "أبيض", hex: "#ffffff" },
   { name: "أسود", hex: "#111827", dark: true },

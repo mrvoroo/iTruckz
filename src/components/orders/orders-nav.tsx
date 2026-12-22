@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 type Tab = "order" | "orders" | "kitchen" | "shift";
 
-// التنقل في وضع الشغل. المندوب: طلب جديد/الطلبات · المطبخ: المطبخ بس · المدير: الكل + رجوع للإدارة
+// التنقل في وضع الشغل. المندوب: طلب جديد/الطلبات · المطبخ: المطبخ بس · المدير: الكل + زر الإدارة
 export function OrdersNav({ base, active, role, truckName }: { base: string; active: Tab; role: string; truckName?: string }) {
   const manager = role === "owner" || role === "admin";
   const tabs: { key: Tab; href: string; icon: React.ReactNode; label: string }[] = [
@@ -30,7 +30,7 @@ export function OrdersNav({ base, active, role, truckName }: { base: string; act
       <div className="flex items-center justify-center gap-3 text-xs text-ink-3">
         {truckName ? <span>{truckName}</span> : null}
         {manager ? (
-          <Link href={base || "/"} className="relative inline-flex items-center gap-1 font-semibold text-sky-700 after:absolute after:-inset-4 after:content-['']"><LayoutDashboard className="size-3.5" /> رجوع للإدارة</Link>
+          <Link href={base || "/"} className="inline-flex h-12 items-center gap-2 rounded-xl bg-sky-50 px-4 text-sm font-semibold text-sky-800 ring-1 ring-sky-200"><LayoutDashboard className="size-4.5" /> الإدارة: الموظفين والمنيو والتقارير</Link>
         ) : null}
       </div>
     </div>

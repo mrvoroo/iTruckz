@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { KeyRound, LoaderCircle, Plus, Power, Truck as TruckIcon, X } from "lucide-react";
+import { KeyRound, LoaderCircle, PencilLine, Plus, Power, Truck as TruckIcon, UserRoundPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { Avatar, Choice } from "@/components/kit";
-import { addStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
+import { Avatar, Badge, Choice, Notice } from "@/components/kit";
+import { addStaff, renameStaff, setStaffActive, setStaffPin } from "@/app/t/[slug]/actions";
 import { setStaffTruck } from "@/app/t/[slug]/manage-actions";
 import { ROLE_LABEL } from "@/components/orders/labels";
 import { ErrorNote } from "@/components/error-note";
@@ -27,6 +27,7 @@ const onlyDigits = (s: string) => s.replace(/\D/g, "").slice(0, 4);
 
 export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: string; trucks: Truck[]; staff: StaffRow[]; canManageAdmins: boolean }) {
   const [adding, setAdding] = useState(staff.filter((s) => s.role !== "owner").length === 0);
+  const [replacing, setReplacing] = useState<StaffRow | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const truckName = (id: string | null) => trucks.find((t) => t.id === id)?.name ?? "كل العربات";
   // الفلتر بالعربة: المالك والأدمن على كل العربات فيظهروا دايماً
@@ -45,14 +46,15 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
       ) : null}
       <ul className="grid gap-3">
         {shown.map((s) => (
-          <StaffItem key={s.id} slug={slug} s={s} trucks={trucks} truck={truckName(s.truckId)} canEdit={s.role !== "owner" && (s.role !== "admin" || canManageAdmins)} />
+          <StaffItem key={s.id} slug={slug} s={s} trucks={trucks} truck={truckName(s.truckId)} canEdit={s.role !== "owner" && (s.role !== "admin" || canManageAdmins)}
+            canRename={canManageAdmins || s.role === "runner" || s.role === "kitchen"} onReplace={() => { setReplacing(s); setAdding(true); }} />
         ))}
       </ul>
 
       <AnimatePresence initial={false}>
         {adding ? (
           <motion.div key="form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <AddForm slug={slug} trucks={trucks} canAddAdmin={canManageAdmins} onDone={() => setAdding(false)} />
+            <AddForm key={replacing?.id ?? "new"} slug={slug} trucks={trucks} canAddAdmin={canManageAdmins} instead={replacing} onDone={() => { setAdding(false); setReplacing(null); }} />
           </motion.div>
         ) : (
           <Button size="xl" onClick={() => setAdding(true)}>
@@ -64,13 +66,22 @@ export function StaffManager({ slug, trucks, staff, canManageAdmins }: { slug: s
   );
 }
 
-function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: StaffRow; trucks: Truck[]; truck: string; canEdit: boolean }) {
-  const [pinOpen, setPinOpen] = useState(false);
-  const [truckOpen, setTruckOpen] = useState(false);
-  const canMove = canEdit && trucks.length > 1 && (s.role === "runner" || s.role === "kitchen");
+type Panel = "name" | "pin" | "truck";
+
+function StaffItem({ slug, s, trucks, truck, canEdit, canRename, onReplace }: { slug: string; s: StaffRow; trucks: Truck[]; truck: string; canEdit: boolean; canRename: boolean; onReplace: () => void }) {
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const canMove = canEdit && s.active && trucks.length > 1 && (s.role === "runner" || s.role === "kitchen");
   const [pin, setPin] = useState("");
+  const [name, setName] = useState(s.displayName);
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const open = (p: Panel) => { setPanel(panel === p ? null : p); setName(s.displayName); setPin(""); setMsg(null); };
+  const save = (fn: () => ReturnType<typeof setStaffPin>, text: string) => start(async () => {
+    const r = await safely(fn());
+    setMsg(r.error ? { text: r.error } : { ok: true, text });
+    if (!r.error) { setPin(""); setPanel(null); }
+  });
+  const tool = "px-2.5 text-sm text-sky-700";
 
   return (
     <li className={cn("rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70", !s.active && "bg-muted shadow-none")}>
@@ -78,51 +89,47 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
         <Avatar name={s.displayName} className={cn("size-12", !s.active && "grayscale")} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{s.displayName}</p>
-          <p className="text-sm text-ink-3">{ROLE_LABEL[s.role]}{s.role === "runner" || s.role === "kitchen" ? ` · ${truck}` : ""}{!s.active ? " · موقوف" : ""}</p>
+          <p className="text-sm text-ink-3">{ROLE_LABEL[s.role]}{s.role === "runner" || s.role === "kitchen" ? ` · ${truck}` : ""}</p>
         </div>
-        {canEdit ? (
-          <div className="flex">
-            {canMove ? (
-              <Button size="icon" variant="ghost" aria-label="غيّر العربة" onClick={() => { setTruckOpen((v) => !v); setPinOpen(false); setMsg(null); }}>
-                <TruckIcon />
-              </Button>
-            ) : null}
-            <Button size="icon" variant="ghost" aria-label="غيّر الرمز" onClick={() => { setPinOpen((v) => !v); setTruckOpen(false); setMsg(null); }}>
-              <KeyRound />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={s.active ? "أوقف الموظف" : "رجّع الموظف"}
-              disabled={pending}
-              onClick={() => start(async () => { const r = await safely(setStaffActive(slug, s.id, !s.active)); if (r.error) setMsg({ text: r.error }); })}
-            >
-              {pending ? <LoaderCircle className="animate-spin" /> : <Power className={s.active ? "text-bad" : "text-good"} />}
-            </Button>
-          </div>
-        ) : null}
+        {!s.active ? <Badge tone="muted">موقوف، ما يدخل</Badge> : null}
       </div>
-      {truckOpen ? (
+      {canEdit || canRename ? (
+        <div className="-mx-1.5 mt-2 flex flex-wrap border-t border-line pt-1.5">
+          {canRename ? <Button variant="ghost" className={tool} aria-expanded={panel === "name"} onClick={() => open("name")}><PencilLine /> غيّر الاسم</Button> : null}
+          {canEdit && s.active ? <Button variant="ghost" className={tool} aria-expanded={panel === "pin"} onClick={() => open("pin")}><KeyRound /> غيّر الرمز</Button> : null}
+          {canMove ? <Button variant="ghost" className={tool} aria-expanded={panel === "truck"} onClick={() => open("truck")}><TruckIcon /> غيّر العربة</Button> : null}
+          {canEdit && s.active ? <Button variant="ghost" className={tool} onClick={onReplace}><UserRoundPlus /> موظف جديد مكانه</Button> : null}
+          {canEdit ? (
+            <Button variant="ghost" className={cn(tool, s.active ? "text-bad" : "text-good")} disabled={pending}
+              onClick={() => save(() => setStaffActive(slug, s.id, !s.active), s.active ? "توقف، وما يقدر يدخل" : "رجع، ويدخل برمزه")}>
+              {pending ? <LoaderCircle className="animate-spin" /> : <Power />} {s.active ? "أوقف الموظف" : "رجّع الموظف"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {panel === "name" ? (
+        <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); save(() => renameStaff(slug, s.id, name), "تغيّر الاسم"); }}>
+          <div className="flex gap-2">
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="الاسم الجديد" autoFocus />
+            <Button type="submit" disabled={pending || !name.trim() || name.trim() === s.displayName}>حفظ</Button>
+          </div>
+          {canEdit ? <p className="text-sm text-ink-3">لو جاك شخص ثاني لا تغيّر الاسم، اضغط «موظف جديد مكانه». كذا مبيعات كل واحد تبقى باسمه.</p> : null}
+        </form>
+      ) : null}
+      {panel === "truck" ? (
         <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="العربة">
           {trucks.map((t) => (
             <Choice key={t.id} on={s.truckId === t.id} disabled={pending}
-              onClick={() => start(async () => { const r = await safely(setStaffTruck(slug, s.id, t.id)); setMsg(r.error ? { text: r.error } : { ok: true, text: `انتقل إلى ${t.name}` }); if (!r.error) setTruckOpen(false); })}>
+              onClick={() => save(() => setStaffTruck(slug, s.id, t.id), `انتقل إلى ${t.name}`)}>
               {t.name}
             </Choice>
           ))}
         </div>
       ) : null}
-      {pinOpen ? (
+      {panel === "pin" ? (
         <form
           className="mt-3 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(async () => {
-              const r = await safely(setStaffPin(slug, s.id, pin));
-              setMsg(r.error ? { text: r.error } : { ok: true, text: "تغيّر الرمز" });
-              if (!r.error) { setPin(""); setPinOpen(false); }
-            });
-          }}
+          onSubmit={(e) => { e.preventDefault(); save(() => setStaffPin(slug, s.id, pin), "تغيّر الرمز"); }}
         >
           <Input dir="ltr" inputMode="numeric" autoComplete="off" placeholder="رمز جديد" value={pin} onChange={(e) => setPin(onlyDigits(e.target.value))} className="text-center tracking-[0.5em]" aria-label="الرمز الجديد" />
           <Button type="submit" disabled={pending || pin.length !== 4}>حفظ</Button>
@@ -133,12 +140,14 @@ function StaffItem({ slug, s, trucks, truck, canEdit }: { slug: string; s: Staff
   );
 }
 
-function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: Truck[]; canAddAdmin: boolean; onDone: () => void }) {
+/** instead: موظف جديد مكان واحد موجود. الجديد ينضاف أول، وبعدها يتوقف القديم */
+function AddForm({ slug, trucks, canAddAdmin, instead, onDone }: { slug: string; trucks: Truck[]; canAddAdmin: boolean; instead: StaffRow | null; onDone: () => void }) {
   const [name, setName] = useState("");
-  const [role, setRole] = useState<(typeof ROLES)[number]["value"]>("runner");
-  const [truckId, setTruckId] = useState<string>(trucks[0]?.id ?? "");
+  const [role, setRole] = useState<(typeof ROLES)[number]["value"]>(instead && instead.role !== "owner" ? instead.role : "runner");
+  const [truckId, setTruckId] = useState<string>(trucks.find((t) => t.id === instead?.truckId)?.id ?? trucks[0]?.id ?? "");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [late, setLate] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const roles = ROLES.filter((r) => r.value !== "admin" || canAddAdmin);
 
@@ -150,13 +159,15 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
         start(async () => {
           setError(null);
           const r = await safely(addStaff(slug, { displayName: name, role, truckId: role === "admin" ? null : truckId, pin }));
-          if (r.error) setError(r.error);
-          else onDone();
+          if (r.error) return setError(r.error);
+          const off = instead ? await safely(setStaffActive(slug, instead.id, false)) : null;
+          if (off?.error) return setLate(`انضاف ${name}، بس ${instead?.displayName} ما توقف. أوقفه من القائمة.`);
+          onDone();
         });
       }}
     >
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold">موظف جديد</h2>
+        <h2 className="font-display text-lg font-bold">{instead ? `موظف جديد مكان ${instead.displayName}` : "موظف جديد"}</h2>
         <Button type="button" size="icon" variant="ghost" aria-label="إلغاء" onClick={onDone}><X /></Button>
       </div>
       <div className="grid gap-2">
@@ -190,8 +201,10 @@ function AddForm({ slug, trucks, canAddAdmin, onDone }: { slug: string; trucks: 
         <Input id="staff-pin" dir="ltr" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(onlyDigits(e.target.value))} placeholder="••••" className="text-center text-xl tracking-[0.6em]" />
         <p className="text-xs text-ink-3">عطِ الموظف الرمز. يدخل به من جهاز العربة بس.</p>
       </div>
+      {instead ? <Notice tone="info">أول ما تضيفه يتوقف {instead.displayName} وما يقدر يدخل. مبيعاته القديمة تبقى باسمه.</Notice> : null}
       {error ? <ErrorNote text={error} /> : null}
-      <Button type="submit" size="xl" disabled={pending || !name.trim() || pin.length !== 4}>
+      {late ? <Notice tone="warn">{late}</Notice> : null}
+      <Button type="submit" size="xl" disabled={late !== null || pending || !name.trim() || pin.length !== 4}>
         {pending ? <LoaderCircle className="animate-spin" /> : null} أضف الموظف
       </Button>
     </form>

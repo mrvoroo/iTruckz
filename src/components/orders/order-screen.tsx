@@ -7,7 +7,7 @@ import { BadgePercent, Car, Check, ChevronDown, CloudOff, History, LoaderCircle,
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Choice, Notice, listCard } from "@/components/kit";
+import { Notice, listCard } from "@/components/kit";
 import { lookupCustomer, type CustomerInfo } from "@/app/t/[slug]/order-actions";
 import { StartShiftSheet } from "@/components/accounts/start-shift";
 import { queueOrder, sendQueued, takeBack, localCustomer, rememberCustomer } from "@/lib/offline/sync";
@@ -18,7 +18,9 @@ import { DiscountSheet, type DiscountRules } from "./discount-form";
 import { GroupChoices, OptionsSheet } from "./options-sheet";
 import { PayFields, payParts, startPay, toParts, type BankAccount } from "./pay-fields";
 import { ProductGrid } from "./product-grid";
-import { CAR_TYPES, CAR_COLORS, money } from "./labels";
+import { CarSheet } from "./car-sheet";
+import { OrderCarSheet } from "./order-car-sheet";
+import { CAR_COLORS, money } from "./labels";
 import { ErrorNote } from "@/components/error-note";
 
 // شاشة الطلب: السيارة فوق، المنتجات في النص، والسلة تحت (على التابلت والكمبيوتر جنب المنتجات). الهدف: طلب كامل في أقل من 10 ثواني.
@@ -44,7 +46,8 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
   // رقم الطلب ثابت من أوله، فلو جرّب مرة ثانية بعد خطأ ما يتكرر، وموافقة المدير على الخصم مربوطة فيه
   const [orderId, setOrderId] = useState(() => crypto.randomUUID() as string);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ number?: number; total: string; queued?: boolean } | null>(null);
+  const [done, setDone] = useState<{ number?: number; total: string; queued?: boolean; noCar?: string } | null>(null);
+  const [lateCar, setLateCar] = useState<string | null>(null); // طلب انرسل من غير سيارة
   const [needShift, setNeedShift] = useState(false);
   const [pending, start] = useTransition();
 
@@ -103,7 +106,7 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
     }));
   };
   const reset = () => {
-    setPlate(""); setCarType(""); setCarColor(""); setPhone(""); setShowPhone(false); setCarOpen(false); setCustomer(null);
+    setPlate(""); setCarType(""); setCarColor(""); setPhone(""); setShowPhone(false); setCarOpen(false); setLateCar(null); setCustomer(null);
     setLines([]); setPay(startPay(banks)); setDiscount(null); setCartOpen(false); setOrderId(crypto.randomUUID());
   };
 
@@ -147,7 +150,7 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
           items: cart.map((l) => ({ product_id: l.productId, name: l.p.name, qty: l.qty, sugar: null, note: l.note || null, options: l.options })),
         }).catch(() => {});
       }
-      setDone(r.kind === "sent" ? { number: r.number, total: money(r.total ?? 0) } : { total: sar(total), queued: true });
+      setDone(r.kind === "sent" ? { number: r.number, total: money(r.total ?? 0), noCar: carType ? undefined : orderId } : { total: sar(total), queued: true });
       reset();
     });
   };
@@ -165,10 +168,18 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
         <DiscountSheet slug={slug} orderId={orderId} subtotal={subtotal} rules={rules} submitLabel="طبّق الخصم" onClose={() => setDiscountOpen(false)}
           onApply={(d, approvedMax) => { setDiscount({ d, approvedMax }); setDiscountOpen(false); }} />
       ) : null}
+      {carOpen ? <CarSheet type={carType} color={carColor} submitLabel="تم" onClose={() => setCarOpen(false)} onDone={(t, c) => { setCarType(t); setCarColor(c); setCarOpen(false); }}>
+          {showPhone ? (
+            <Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ""))} placeholder="05xxxxxxxx" aria-label="الجوال" />
+          ) : (
+            <button type="button" onClick={() => setShowPhone(true)} className="-my-2 min-h-12 justify-self-start rounded-lg pe-3 text-sm font-semibold text-sky-700">+ جوال العميل</button>
+          )}
+        </CarSheet> : null}
+      {lateCar ? <OrderCarSheet slug={slug} orderId={lateCar} type="" color="" onClose={() => setLateCar(null)} onSaved={() => { setLateCar(null); setDone((d) => (d ? { ...d, noCar: undefined } : d)); }} /> : null}
       <AnimatePresence>
         {done ? (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className={cn("flex items-center gap-3 rounded-2xl p-4 md:col-start-1", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
+            className={cn("flex flex-wrap items-center gap-3 rounded-2xl p-4 md:col-start-1", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
             {done.queued ? <CloudOff className="size-6 shrink-0" /> : <Check className="size-6 shrink-0" />}
             {training ? (
               <p className="flex-1 font-semibold">ممتاز! كذا يوصل الطلب للمطبخ · <span className="num">{done.total}</span> ر.س<br /><span className="text-sm font-normal">تدريب، ما انحفظ ولا انحسب. جرّب مرة ثانية.</span></p>
@@ -178,21 +189,22 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
             ) : (
               <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> وصل المطبخ · <span className="num">{done.total}</span> ر.س</p>
             )}
+            {done.noCar ? <Button type="button" variant="secondary" className="order-last w-full" onClick={() => setLateCar(done.noCar ?? null)}><Car /> حدد السيارة</Button> : null}
             <Button type="button" size="icon" variant="ghost" aria-label="إخفاء" className="-my-2" onClick={() => setDone(null)}><X /></Button>
           </motion.div>
         ) : null}
       </AnimatePresence>
 
-      {/* السيارة: سطر واحد، والنوع واللون والجوال يفتحون عند الحاجة */}
+      {/* السيارة: سطر واحد وكله اختياري. زحمة؟ أرسل الطلب وحددها بعدين */}
       <section aria-label="السيارة" className="grid grid-cols-1 gap-3 rounded-[var(--radius-card)] bg-card p-2.5 shadow-[var(--shadow-card)] ring-1 ring-line/70 md:col-start-1">
         <div className="flex gap-2">
           <Input dir="auto" value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="اللوحة (اختياري)" aria-label="اللوحة"
             className="h-12 min-w-0 flex-1 text-center font-display text-xl font-bold tracking-wider placeholder:text-base placeholder:font-semibold placeholder:tracking-normal" autoCapitalize="characters" />
-          <button type="button" aria-expanded={carOpen} onClick={() => setCarOpen(!carOpen)}
+          <button type="button" aria-haspopup="dialog" onClick={() => setCarOpen(true)}
             className={cn("flex h-12 max-w-[48%] shrink-0 items-center gap-2 rounded-[14px] border-2 px-3 text-sm font-semibold transition-colors", carType || carColor ? "border-sky-200 bg-sky-50 text-sky-800" : "border-line text-ink-2")}>
             {hex ? <span aria-hidden className="size-5 shrink-0 rounded-full ring-1 ring-black/20" style={{ background: hex }} /> : <Car aria-hidden className="size-5 shrink-0" />}
             <span className="truncate">{carType || carColor || "نوع السيارة"}{carType && carColor ? <span className="sr-only"> {carColor}</span> : null}</span>
-            <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform", carOpen && "rotate-180")} />
+            <ChevronDown aria-hidden className="size-4 shrink-0" />
           </button>
         </div>
         {known ? (
@@ -206,30 +218,6 @@ export function OrderScreen({ training = false, slug, truckId, menuAt, categorie
               <Button size="sm" variant="secondary" onClick={repeatLast}><RotateCcw className="size-4" /> كرّر آخر طلب</Button>
             ) : null}
           </div>
-        ) : null}
-        {carOpen ? (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="grid grid-cols-1 gap-3 px-1 pb-1">
-            <div className="-mx-3.5 flex gap-2 overflow-x-auto px-3.5 [scrollbar-width:none] md:flex-wrap" role="radiogroup" aria-label="نوع السيارة">
-              {CAR_TYPES.map((t) => (
-                <Choice key={t} on={carType === t} onClick={() => { setCarType(carType === t ? "" : t); if (carType !== t && carColor && !showPhone) setCarOpen(false); }}>{t}</Choice>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="لون السيارة">
-              {CAR_COLORS.map((c) => (
-                <button key={c.name} type="button" role="radio" aria-checked={carColor === c.name} aria-label={c.name} title={c.name}
-                  onClick={() => { setCarColor(carColor === c.name ? "" : c.name); if (carColor !== c.name && carType && !showPhone) setCarOpen(false); }}
-                  className={cn("grid size-12 place-items-center rounded-full border-2 transition", carColor === c.name ? "scale-105 border-sky-600 ring-3 ring-sky-200" : "border-line")}
-                  style={{ background: c.hex }}>
-                  {carColor === c.name ? <Check className={cn("size-5", c.dark ? "text-white" : "text-ink")} /> : null}
-                </button>
-              ))}
-            </div>
-            {showPhone ? (
-              <Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ""))} placeholder="05xxxxxxxx" aria-label="الجوال" />
-            ) : (
-              <button type="button" onClick={() => setShowPhone(true)} className="min-h-12 justify-self-start rounded-lg pe-3 text-sm font-semibold text-sky-700">+ جوال العميل</button>
-            )}
-          </motion.div>
         ) : null}
       </section>
 

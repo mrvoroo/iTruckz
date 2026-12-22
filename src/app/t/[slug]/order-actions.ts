@@ -101,6 +101,17 @@ export async function advanceOrder(slug: string, id: string, to: "preparing" | "
   return { ok: true };
 }
 
+/** السيارة بعد الطلب: وقت الزحمة يرسل الطلب ويحددها بعدين */
+export async function setOrderCar(slug: string, id: string, type: string, color: string): Promise<ActionResult> {
+  const m = await member(slug);
+  if (!m) return { error: LOGIN_TEXT };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_order_car", { p_order: id, p_type: type, p_color: color });
+  if (error) return { error: errorText(error.message) };
+  refresh();
+  return { ok: true };
+}
+
 /**
  * دفع الطلب، بطريقة أو أكتر. المبلغ هو اللي الكاشير شافه: لو الطلب اتعدّل من جهاز تاني السيرفر بيرفض بدل ما يسجّل رقم غير اللي اتقبض.
  * id كل جزء من الجهاز عشان دوستين ورا بعض ما يتسجلوش مرتين
