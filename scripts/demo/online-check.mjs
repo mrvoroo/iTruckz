@@ -33,11 +33,16 @@ const discount = async (p, pct, code) => {
   if (code) await p.getByLabel(/^رمز/).fill(code); else await expect(p.getByLabel(/^رمز/)).toHaveCount(0);
   await p.getByRole("button", { name: "طبّق الخصم" }).click();
 };
-const send = async (p, total) => {
+const send = async (p, total, car) => {
   const b = p.getByRole("button", { name: /^أرسل/ });
   await b.click();
   await expect(sent(p)).toContainText(new RegExp(`(^|\\D)${total}(\\.00)?(\\D|$)`));
-  await sent(p).getByRole("button", { name: "إخفاء" }).click();
+  if (car) {
+    await p.getByRole("button", { name: "حدد السيارة" }).click(); const sheet = p.getByRole("dialog"); await sheet.getByLabel("نوع السيارة").fill(car);
+    await sheet.getByRole("button", { name: new RegExp(`^${car}`) }).click(); await sheet.getByRole("radio", { name: "أبيض" }).click();
+    await sheet.getByRole("button", { name: /^احفظ/ }).click(); await expect(sheet).toBeHidden();
+  }
+  if (await sent(p).count()) await sent(p).getByRole("button", { name: "إخفاء" }).click();
 };
 const card = (p, n) => p.getByRole("listitem").filter({ has: p.getByText(`#${n}`, { exact: true }) }).first();
 
@@ -63,8 +68,9 @@ try {
   await kitchen.getByRole("button", { name: "ابدأ الشغل" }).click(); await expect(kitchen.getByText("ما فيه طلبات جديدة")).toBeVisible(); step("3. المطبخ");
 
   at = "4"; await seller.goto(`${T}/order`);
-  await add(seller, "كرك", ["كبير"]); await cart(seller); await pay(seller, "كاش"); await send(seller, 8);
+  await add(seller, "كرك", ["كبير"]); await cart(seller); await pay(seller, "كاش"); await send(seller, 8, "كامري");
   await expect(kitchen.getByRole("button", { name: "ابدأ التجهيز" })).toBeVisible({ timeout: 8000 }); step("   الطلب وصل المطبخ لحظياً");
+  await expect(kitchen.getByText(/كامري.*أبيض/)).toBeVisible({ timeout: 8000 }); step("   السيارة بعد الطلب");
   await add(seller, "برجر لحم", ["جبن"]); await cart(seller); await pay(seller, "شبكة"); await send(seller, 27);
   await add(seller, "كرك", ["وسط"]); await add(seller, "كرك", ["وسط"]); await cart(seller); await discount(seller, 10); await pay(seller, "كاش"); await send(seller, 9);
   await add(seller, "برجر لحم"); await cart(seller); await discount(seller, 50, "1234"); await pay(seller, "بعدين"); await send(seller, 12);
@@ -106,6 +112,11 @@ try {
   at = "9"; await owner.goto(`${T}/alerts`); await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible(); await owner.goto(`${T}/reports`);
   const today = owner.getByRole("link", { name: "اليوم", exact: true }).or(owner.getByRole("button", { name: "اليوم", exact: true })).or(owner.getByRole("tab", { name: "اليوم", exact: true })); if (await today.count()) await today.first().click();
   await expect(owner.locator("main")).toContainText(/(^|\D)77(\D|$)/); step("9. المبيعات 77");
+  await manager.goto(`${T}/orders`); await manager.getByRole("link", { name: /الإدارة/ }).click(); await manager.getByRole("link", { name: "الموظفين", exact: true }).click();
+  const staff = (name) => manager.getByRole("listitem").filter({ hasText: name }); await staff("ماجد").getByRole("button", { name: "غيّر الاسم" }).click();
+  await manager.getByLabel("الاسم الجديد").fill("ماجد الحربي"); await manager.getByRole("button", { name: "حفظ" }).click(); await staff("ماجد الحربي").getByRole("button", { name: "موظف جديد مكانه" }).click();
+  await manager.getByLabel("الاسم", { exact: true }).fill("نواف"); await manager.getByLabel(/رمز الدخول/).fill("7391"); await manager.getByRole("button", { name: "أضف الموظف" }).click();
+  await expect(staff("ماجد الحربي").getByText("موقوف، ما يدخل")).toBeVisible(); step("   تغيير اسم موظف وواحد مكانه");
 
   at = "10"; const fresh = await person("new"); await enter(fresh, "new"); const email = `check${Date.now()}@example.com`;
   await fresh.locator("input[type=email]").fill(email); await fresh.locator("form button[type=submit]").click(); await expect(fresh.getByText(email).first()).toBeVisible();
