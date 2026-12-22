@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
+import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { ExpensesManager } from "@/components/accounts/expenses-manager";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -38,7 +39,7 @@ async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function ExpensesPage(props: PageProps<"/t/[slug]/expenses">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Expenses params={props.params} />
     </Suspense>
   );

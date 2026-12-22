@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleCheck, LoaderCircle, Lock, TriangleAlert, Wallet } from "lucide-react";
+import { Banknote, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, HandCoins, Landmark, LoaderCircle, Lock, ReceiptText, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { closeShift } from "@/app/t/[slug]/accounts-actions";
 import { normalizeNumber } from "@/lib/validation";
 import { money, riyadhTime } from "@/components/orders/labels";
 import { useOutbox } from "@/hooks/use-offline";
+import { Card, IconTile, NightPanel, Notice, listCard } from "@/components/kit";
 import { StartShiftForm } from "./start-shift";
 import { CashMoves, MovementList, type Movement, type Receiver } from "./cash-moves";
 
@@ -32,50 +33,45 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
   // النتيجة هنا (مش جوه الوردية) عشان تفضل ظاهرة بعد ما الصفحة تتحدث والوردية تختفي
   const [result, setResult] = useState<number | null>(null);
   const last = closed[0];
+  const step = result !== null ? 3 : open ? 1 : 0;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       {result !== null ? (
-        <section className="grid place-items-center gap-3 rounded-[var(--radius-card)] border border-line bg-card p-6 text-center shadow-[var(--shadow-card)]">
-          <CircleCheck className="size-12 text-good" />
-          <h1 className="font-display text-xl font-bold">الوردية تقفّلت</h1>
-          <Diff value={result} />
-          <p className="text-sm text-ink-3">باقي تسلّم الكاش للمدير من تحت.</p>
-          <Button variant="secondary" size="lg" className="w-full max-w-xs" onClick={() => setResult(null)}>تمام</Button>
-        </section>
+        <>
+          <Steps at={step} />
+          <Card className="grid justify-items-center gap-3 px-5 py-8 text-center">
+            <span aria-hidden className="grid size-18 place-items-center rounded-full bg-good-bg text-good"><Check className="size-10" strokeWidth={2.6} /></span>
+            <h2 className="font-display text-2xl font-bold">الوردية تقفّلت</h2>
+            <Diff value={result} />
+            <p className="text-ink-3">يعطيك العافية. باقي تسلّم الكاش للمدير من تحت.</p>
+            <Button variant="secondary" size="xl" className="mt-1 w-full" onClick={() => setResult(null)}>تمام</Button>
+          </Card>
+        </>
       ) : open ? <OpenShift slug={slug} shift={open} manager={manager} receivers={receivers} onClosed={setResult} /> : (
-        <section className="rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]"><StartShiftForm slug={slug} /></section>
+        <>
+          <Steps at={step} />
+          <Card><StartShiftForm slug={slug} /></Card>
+        </>
       )}
 
       {!open && last && n(last.summary?.handed_after) < n(last.summary?.counted_cash) ? (
-        <section className="grid gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-          <div>
-            <h2 className="font-display text-lg font-bold">كاش آخر وردية</h2>
-            <p className="text-sm text-ink-3">انعدّ <b className="num">{money(n(last.summary?.counted_cash))}</b> ر.س{n(last.summary?.handed_after) ? <> · تسلّم منه <b className="num">{money(n(last.summary?.handed_after))}</b></> : null}</p>
+        <Card className="grid gap-4">
+          <div className="flex items-center gap-3">
+            <IconTile icon={HandCoins} />
+            <div>
+              <h2 className="font-display text-lg font-bold leading-snug">كاش آخر وردية</h2>
+              <p className="text-sm text-ink-3">انعدّ <b className="num">{money(n(last.summary?.counted_cash))}</b> ر.س{n(last.summary?.handed_after) ? <> · تسلّم منه <b className="num">{money(n(last.summary?.handed_after))}</b></> : null}</p>
+            </div>
           </div>
           <CashMoves slug={slug} shiftId={last.id} manager={manager} receivers={receivers} kinds={["handover"]} />
-        </section>
+        </Card>
       ) : null}
 
       {closed.length ? (
         <section className="grid gap-2">
           <h2 className="px-1 font-display text-lg font-bold">آخر الورديات</h2>
-          <ul className="grid gap-2">
-            {closed.map((s) => (
-              <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-line bg-card p-3.5">
-                <div className="min-w-0 flex-1 text-xs text-ink-3">
-                  <p className="text-sm font-semibold text-ink">{riyadhTime(s.openedAt)} إلى {riyadhTime(s.closedAt, false)}</p>
-                  <p>{s.openedBy === s.closedBy ? s.openedBy : `فتحها ${s.openedBy} وقفّلها ${s.closedBy}`}</p>
-                  <p>المفروض <span className="num">{money(n(s.summary?.expected_cash))}</span> · انعدّ <span className="num">{money(n(s.summary?.counted_cash))}</span></p>
-                  {n(s.summary?.handovers) || n(s.summary?.handed_after) ? (
-                    <p>تسليم أثناء الوردية <span className="num">{money(n(s.summary?.handovers))}</span> · بعدها <span className="num">{money(n(s.summary?.handed_after))}</span></p>
-                  ) : null}
-                  {s.gap ? <Gap value={s.gap} /> : null}
-                  {n(s.summary?.late_cash) ? <p className="font-semibold text-amber-900">كاش وصل بعد التقفيل <span className="num">{money(n(s.summary?.late_cash))}</span> ومحسوب في الفرق</p> : null}
-                  {s.note ? <p>«{s.note}»</p> : null}
-                </div>
-                <Diff value={n(s.summary?.corrected_difference ?? s.summary?.difference)} small />
-              </li>
-            ))}
+          <ul className={listCard}>
+            {closed.map((s) => <ClosedRow key={s.id} s={s} />)}
           </ul>
         </section>
       ) : null}
@@ -83,9 +79,113 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
   );
 }
 
+function ClosedRow({ s }: { s: ClosedShift }) {
+  const x = s.summary;
+  return (
+    <li className="grid gap-1.5 px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-semibold leading-snug">{riyadhTime(s.openedAt)} إلى {riyadhTime(s.closedAt, false)}</p>
+        <Diff value={n(x?.corrected_difference ?? x?.difference)} small />
+      </div>
+      <p className="text-sm text-ink-3">
+        {s.openedBy === s.closedBy ? s.openedBy : `فتحها ${s.openedBy} وقفّلها ${s.closedBy}`} · المفروض <b className="num text-ink-2">{money(n(x?.expected_cash))}</b> · انعدّ <b className="num text-ink-2">{money(n(x?.counted_cash))}</b>
+      </p>
+      {n(x?.handovers) || n(x?.handed_after) ? (
+        <p className="text-sm text-ink-3">تسليم أثناء الوردية <b className="num text-ink-2">{money(n(x?.handovers))}</b> · بعدها <b className="num text-ink-2">{money(n(x?.handed_after))}</b></p>
+      ) : null}
+      {s.gap ? <Gap value={s.gap} /> : null}
+      {n(x?.late_cash) ? <p className="text-sm font-semibold text-warn">كاش وصل بعد التقفيل <span className="num">{money(n(x?.late_cash))}</span> ومحسوب في الفرق</p> : null}
+      {s.note ? <p className="text-sm text-ink-2">«{s.note}»</p> : null}
+    </li>
+  );
+}
+
+const STEPS = ["افتح", "اشتغل", "عدّ وقفّل"];
+/** الوردية ثلاث خطوات. at = الخطوة الحالية (3 = خلصت كلها) */
+function Steps({ at }: { at: number }) {
+  return (
+    <ol aria-label="خطوات الوردية" className="flex items-center gap-2 px-1">
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i === at ? "step" : undefined} className={cn("flex items-center gap-2", i > 0 && "flex-1")}>
+          {i > 0 ? <span aria-hidden className={cn("h-0.5 min-w-3 flex-1 rounded-full", i <= at ? "bg-good" : "bg-input")} /> : null}
+          <span className={cn("num grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold", i < at ? "bg-good text-white" : i === at ? "bg-sky-700 text-white" : "bg-muted text-ink-3")}>
+            {i < at ? <Check aria-label="تم" className="size-4" strokeWidth={3} /> : i + 1}
+          </span>
+          <span className={cn("text-sm font-semibold", i === at ? "text-ink" : "text-ink-3")}>{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function OpenShift({ slug, shift, manager, receivers, onClosed }: {
   slug: string; shift: OpenedShift; manager: boolean; receivers: Receiver[]; onClosed: (difference: number) => void;
 }) {
+  const x = shift.numbers;
+  // العدّ شاشة لحاله: وهو يعدّ ما يشوف ولا رقم، لا المندوب ولا المدير
+  const [counting, setCounting] = useState(false);
+
+  if (counting) return <CountStep slug={slug} shift={shift} onBack={() => setCounting(false)} onClosed={onClosed} />;
+
+  const rows: [string, number, "+" | "−"][] = ([
+    ["فكّة أول الوردية", n(x.opening_cash), "+"],
+    ...(x.blind ? [] : [["مبيعات كاش", n(x.cash), "+"], ["مرتجع كاش", n(x.cash_refunds), "−"], ["تصحيح طريقة الدفع", n(x.cash_corrections), "+"]]),
+    ["فكّة زيادة", n(x.cash_in), "+"],
+    ["مصاريف من الدرج", n(x.cash_expenses), "−"],
+    ["كاش تسلّم", n(x.handovers), "−"],
+  ] as [string, number, "+" | "−"][]).filter(([, v], i) => i === 0 || v !== 0);
+
+  return (
+    <>
+      <Steps at={1} />
+      <NightPanel label="الوردية الحالية">
+        <div>
+          <h2 className={x.blind ? "flex items-center gap-2.5 font-display text-3xl font-bold" : "text-night-ink-2"}>
+            {x.blind ? <><span aria-hidden className="size-3 animate-pulse rounded-full bg-[#6fe08a]" /> الوردية شغّالة</> : "الكاش المفروض في الدرج"}
+          </h2>
+          {!x.blind ? (
+            <p className="mt-1 flex items-baseline gap-2 font-display text-6xl font-bold leading-none tracking-tight">
+              <span className="num">{money(n(x.expected_cash))}</span> <span className="text-xl font-semibold text-night-ink-2">ر.س</span>
+            </p>
+          ) : null}
+          <p className="mt-2 text-sm text-night-ink-2">بدأها {shift.openedBy} · {riyadhTime(shift.openedAt)}</p>
+        </div>
+        <Button size="xl" className="bg-white text-night-900 hover:bg-white/90" onClick={() => { setCounting(true); window.scrollTo({ top: 0 }); }}><Lock /> عدّ وقفّل الوردية</Button>
+      </NightPanel>
+
+      <CashMoves slug={slug} shiftId={shift.id} manager={manager} receivers={receivers} />
+
+      <Card className="grid gap-3">
+        <h2 className="font-display text-lg font-bold">{x.blind ? "اللي دخل وطلع" : "من وين جا الرقم؟"}</h2>
+        <dl className="grid gap-2">
+          {rows.map(([k, v, sign], i) => (
+            <div key={k} className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-2">{k}</dt>
+              <dd className="num font-display font-bold">{i === 0 ? "" : (sign === "+") === (v > 0) ? "+" : "−"}{money(Math.abs(v))}</dd>
+            </div>
+          ))}
+          {!x.blind ? (
+            <div className="flex items-baseline justify-between gap-3 border-t-2 border-dashed border-line pt-2">
+              <dt className="font-semibold">المفروض في الدرج</dt><dd className="num font-display text-xl font-bold">{money(n(x.expected_cash))}</dd>
+            </div>
+          ) : null}
+        </dl>
+        {!x.blind ? (
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {([[CreditCard, "شبكة", money(n(x.card))], [Landmark, "تحويل", money(n(x.transfer))], [ReceiptText, "طلب مدفوع", n(x.paid_count)]] as const).map(([Icon, k, v]) => (
+              <div key={k} className="flex flex-col-reverse items-center rounded-2xl bg-muted px-2 py-2.5"><dt className="flex items-center gap-1 text-xs text-ink-2"><Icon aria-hidden className="size-3.5" /> {k}</dt><dd className="num font-display text-lg font-bold">{v}</dd></div>
+            ))}
+          </dl>
+        ) : null}
+        {manager && shift.gap ? <Gap value={shift.gap} /> : null}
+      </Card>
+
+      <MovementList slug={slug} items={shift.movements} manager={manager} canVoid />
+    </>
+  );
+}
+
+function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: OpenedShift; onBack: () => void; onClosed: (difference: number) => void }) {
   const x = shift.numbers;
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
@@ -93,113 +193,70 @@ function OpenShift({ slug, shift, manager, receivers, onClosed }: {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const waiting = useOutbox(slug).length;
-
-  const rows: [string, number, boolean?][] = [
-    ["فكّة أول الوردية", n(x.opening_cash)],
-    ...(x.blind ? [] : ([["مبيعات كاش", n(x.cash)], ["مرتجع كاش", n(x.cash_refunds), true], ["تصحيح طريقة الدفع", n(x.cash_corrections)]] as [string, number, boolean?][])),
-    ["فكّة زيادة", n(x.cash_in)],
-    ["مصاريف من الدرج", n(x.cash_expenses), true],
-    ["كاش تسلّم", n(x.handovers), true],
-  ];
-
   return (
-    <div className="grid gap-4">
-      <section className="grid gap-4 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-3">
-          <span className="grid size-12 place-items-center rounded-2xl bg-sky-50 text-sky-700"><Wallet className="size-6" /></span>
-          {x.blind ? (
-            <div className="flex-1">
-              <h1 className="font-display text-xl font-bold">الوردية شغّالة</h1>
-              <p className="text-sm text-ink-3">بدأها {shift.openedBy} · {riyadhTime(shift.openedAt)}</p>
+    <>
+      <Steps at={2} />
+      {n(x.unpaid_count) > 0 ? (
+        <Notice tone="warn" icon={TriangleAlert}>فيه <span className="num">{n(x.unpaid_count)}</span> طلب ما اندفع (<span className="num">{money(n(x.unpaid_total))}</span> ر.س). خلّصها قبل التقفيل.</Notice>
+      ) : null}
+      {waiting > 0 ? <Notice tone="warn" icon={TriangleAlert}>على الجهاز <span className="num">{waiting}</span> طلب ما وصل بعد. شغّل النت وانتظر لين يخلص، وبعدها قفّل.</Notice> : null}
+      <Card>
+        <form className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!sure) { setSure(true); return; }
+            start(async () => {
+              setError(null);
+              const r = await closeShift(slug, shift.id, counted, note);
+              if (r.error) { setError(r.error); setSure(false); } else onClosed(r.difference ?? 0);
+            });
+          }}>
+          {sure ? (
+            <div className="grid gap-2 py-3 text-center" role="status">
+              <h2 className="font-semibold text-ink-2">عدّيت الدرج وطلع</h2>
+              <p className="flex items-baseline justify-center gap-2 font-display text-6xl font-bold leading-none"><span className="num">{counted}</span> <span className="text-xl font-semibold text-ink-3">ر.س</span></p>
+              <p className="text-ink-3">بعد التقفيل ما يتغيّر الرقم.</p>
             </div>
           ) : (
-            <div className="flex-1">
-              <h1 className="text-sm text-ink-3">الكاش المفروض في الدرج</h1>
-              <p className="num font-display text-3xl font-bold">{money(n(x.expected_cash))} <small className="text-base font-normal text-ink-3">ر.س</small></p>
-              <p className="text-xs text-ink-3">بدأها {shift.openedBy} · {riyadhTime(shift.openedAt)}</p>
-            </div>
-          )}
-        </div>
-        <dl className="grid gap-1.5 text-sm">
-          {rows.filter(([, v], i) => i === 0 || v !== 0).map(([k, v, minus]) => (
-            <div key={k} className="flex justify-between"><dt className="text-ink-3">{k}</dt><dd dir="ltr" className="num font-semibold">{minus ? "−" : ""}{money(v)}</dd></div>
-          ))}
-          {!x.blind ? (
             <>
-              <div className="my-1 border-t border-line" />
-              <div className="flex justify-between"><dt className="text-ink-3">شبكة</dt><dd className="num font-semibold">{money(n(x.card))}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-3">تحويل</dt><dd className="num font-semibold">{money(n(x.transfer))}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-3">طلبات مدفوعة</dt><dd className="num font-semibold">{n(x.paid_count)}</dd></div>
+              <div className="flex items-center gap-3">
+                <IconTile icon={Banknote} className="size-12" />
+                <div>
+                  <h2 className="font-display text-2xl font-bold leading-tight">عدّ الدرج</h2>
+                  <p className="mt-0.5 text-sm text-ink-3">طلّع كل الكاش وعدّه، الورق والمعدن.</p>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="counted" className="text-base">كم طلع؟</Label>
+                <Input id="counted" inputMode="decimal" dir="ltr" autoFocus value={counted} onChange={(e) => setCounted(normalizeNumber(e.target.value))}
+                  placeholder="0" className="num h-18 text-center font-display text-4xl font-bold" />
+              </div>
+              <Input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder="ملاحظة (اختياري)" aria-label="ملاحظة التقفيل" />
             </>
-          ) : null}
-        </dl>
-        {manager && shift.gap ? <Gap value={shift.gap} /> : null}
-      </section>
-
-      <CashMoves slug={slug} shiftId={shift.id} manager={manager} receivers={receivers} />
-      <MovementList slug={slug} items={shift.movements} manager={manager} canVoid />
-
-      {n(x.unpaid_count) > 0 ? (
-        <Warning>فيه <span className="num">{n(x.unpaid_count)}</span> طلب ما اندفع (<span className="num">{money(n(x.unpaid_total))}</span> ر.س). خلّصها قبل التقفيل.</Warning>
-      ) : null}
-      {waiting > 0 ? <Warning>على الجهاز <span className="num">{waiting}</span> طلب ما وصل بعد. شغّل النت وانتظر لين يخلص، وبعدها قفّل.</Warning> : null}
-
-      <form className="grid gap-4 rounded-[var(--radius-card)] border-2 border-sky-200 bg-sky-50/50 p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!sure) { setSure(true); return; }
-          start(async () => {
-            setError(null);
-            const r = await closeShift(slug, shift.id, counted, note);
-            if (r.error) { setError(r.error); setSure(false); } else onClosed(r.difference ?? 0);
-          });
-        }}>
-        <h2 className="font-display text-lg font-bold">قفّل الوردية</h2>
-        {sure ? (
-          <div className="grid gap-1 text-center">
-            <p className="font-semibold">عدّيت الدرج وطلع</p>
-            <p className="num font-display text-3xl font-bold">{counted} <small className="text-base font-normal text-ink-3">ر.س</small></p>
-            <p className="text-sm text-ink-3">بعد التقفيل ما يتغيّر الرقم.</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-2">
-              <Label htmlFor="counted" className="text-base">عدّ كل الكاش في الدرج. كم طلع؟</Label>
-              <Input id="counted" inputMode="decimal" dir="ltr" value={counted} onChange={(e) => setCounted(normalizeNumber(e.target.value))}
-                placeholder="0" className="num h-14 text-center font-display text-2xl font-bold" />
-            </div>
-            <Input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder="ملاحظة (اختياري)" aria-label="ملاحظة التقفيل" />
-          </>
-        )}
-        <Button type="submit" size="xl" disabled={pending || counted === ""}>
-          {pending ? <LoaderCircle className="animate-spin" /> : <Lock />} {sure ? "العدّ نهائي، قفّل" : "التالي"}
-        </Button>
-        {sure ? <Button type="button" variant="ghost" disabled={pending} onClick={() => setSure(false)}>أعدّ مرة ثانية</Button> : null}
-        {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
-      </form>
-    </div>
-  );
-}
-
-function Warning({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="flex items-center gap-2 rounded-2xl bg-amber-100 p-3.5 text-sm font-semibold text-amber-900">
-      <TriangleAlert className="size-5 shrink-0" /><span className="flex-1">{children}</span>
-    </p>
+          )}
+          <Button type="submit" size="xl" disabled={pending || counted === ""}>
+            {pending ? <LoaderCircle className="animate-spin" /> : sure ? <Lock /> : null} {sure ? "العدّ نهائي، قفّل" : "التالي"}
+          </Button>
+          {sure ? <Button type="button" variant="ghost" disabled={pending} onClick={() => setSure(false)}>أعدّ مرة ثانية</Button>
+            : <Button type="button" variant="ghost" onClick={onBack}><ChevronRight /> رجوع للوردية</Button>}
+          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+        </form>
+      </Card>
+    </>
   );
 }
 
 function Gap({ value }: { value: number }) {
-  return <p className="text-xs font-semibold text-bad">الدرج بدأ {value < 0 ? "ناقص" : "زايد"} <span className="num">{money(Math.abs(value))}</span> ر.س عن اللي انترك فيه</p>;
+  return <p className="text-sm font-semibold text-warn">الدرج بدأ {value < 0 ? "ناقص" : "زايد"} <span className="num">{money(Math.abs(value))}</span> ر.س عن اللي انترك فيه</p>;
 }
 
 /** الفرق: صفر = مضبوط · سالب = عجز · موجب = زيادة */
 function Diff({ value, small }: { value: number; small?: boolean }) {
-  const tone = value === 0 ? "bg-good-bg text-good" : value < 0 ? "bg-bad-bg text-bad" : "bg-amber-100 text-amber-900";
+  const tone = value === 0 ? "bg-good-bg text-good" : value < 0 ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn";
   const text = value === 0 ? "مضبوط" : value < 0 ? "عجز" : "زيادة";
   return (
-    <span className={cn("num inline-flex items-center justify-center gap-1.5 rounded-full font-bold", tone, small ? "shrink-0 px-2.5 py-1 text-xs" : "px-4 py-2 text-base")}>
-      {text}{value !== 0 ? ` ${money(Math.abs(value))} ر.س` : ""}
+    <span className={cn("inline-flex items-center justify-center gap-1.5 rounded-full font-bold", tone, small ? "shrink-0 px-2.5 py-1 text-xs" : "px-5 py-2.5 text-xl")}>
+      {value === 0 ? <CircleCheck aria-hidden className={small ? "size-3.5" : "size-5"} /> : null}{text}{value !== 0 ? <><span className="num">{money(Math.abs(value))}</span> ر.س</> : null}
     </span>
   );
 }

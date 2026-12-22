@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { BadgeCheck, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager } from "@/lib/session";
@@ -150,7 +151,7 @@ async function Activity({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function ActivityPage(props: PageProps<"/t/[slug]/activity">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Activity params={props.params} />
     </Suspense>
   );
