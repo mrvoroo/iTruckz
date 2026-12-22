@@ -23,6 +23,8 @@ export async function newUser(password = randomBytes(12).toString("hex")) {
 }
 const signIn = (u) => call("/auth/v1/token?grant_type=password", { token: ANON, body: { email: u.email, password: u.password } });
 
+export const signInToken = async (u) => (await signIn(u)).access_token;
+
 // نفس كوكي @supabase/ssr
 export async function signInBrowser(context, user) {
   const value = "base64-" + Buffer.from(JSON.stringify(await signIn(user))).toString("base64url");
