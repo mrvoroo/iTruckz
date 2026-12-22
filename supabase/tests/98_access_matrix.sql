@@ -96,11 +96,15 @@ begin
     perform public.buy_stock(tests.mid(n + 10), case n when 50 then v_k else v_k2 end, x, 1, 10, false);
   end loop;
 
-  insert into public.einvoice_links (tenant_id, environment, seller_id, street, building_no, district, city, postal_code)
-  values (v_t, 'sandbox', '1010010000', 'شارع', '1234', 'حي', 'الرياض', '12345') returning unit_id into x;
+  insert into public.einvoice_links (tenant_id, state, linked_at, environment, seller_id, street, building_no, district, city, postal_code)
+  values (v_t, 'active', now(), 'sandbox', '1010010000', 'شارع', '1234', 'حي', 'الرياض', '12345') returning unit_id into x;
   insert into public.einvoice_keys (tenant_id, unit_id, sealed) values (v_t, x, 'v1.a.b.c');
   insert into public.einvoice_queue (tenant_id, unit_id, invoice_id, due_at) select v_t, x, i.id, now() from public.invoices i where i.tenant_id = v_t limit 1;
+  perform public.log_app_error('40p01', 'pay_order', 'dev', null, v_t);
+  perform public.hit_rate_limit('pin_ip', repeat('a', 64));
   insert into mv select 'customer', id from public.customers where tenant_id = v_t and plate = 'أأأ1';
+  insert into public.customers (tenant_id, plate) values (v_t, 'مسح1') returning id into x;
+  insert into mv values ('customer2', x);
   insert into mv select 'alert', id from public.alerts where tenant_id = v_t limit 1;
   insert into mv select 'product', v_p union all select 'reject', tests.mid(30);
   insert into mv select 'member', id from public.memberships where tenant_id = v_t and role = 'kitchen';
@@ -114,6 +118,7 @@ grant select on m, mv to authenticated, anon;
 create or replace function tests.expected_tables() returns table (tbl text, owner text, admin text, runner text, kitchen text) language sql as $$ values
   ('alert_rules',      'R',    'R',    '-',  '-'),
   ('alerts',           'R',    'R',    '-',  '-'),
+  ('app_errors',       '-',    '-',    '-',  '-'),
   ('audit_log',        'R',    'R',    '-',  '-'),
   ('bank_accounts',    'RIUD', 'RIUD', 'R',  'R'),
   ('cash_movements',   'R',    'R',    'r',  '-'),
@@ -145,6 +150,7 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('product_option_groups', 'R', 'R',  'R',  'R'),
   ('product_prices',   'R',    'R',    '-',  '-'),
   ('products',         'RIUD', 'RIUD', 'R',  'R'),
+  ('rate_limits',      '-',    '-',    '-',  '-'),
   ('rejected_orders',  'R',    'R',    '-',  '-'),
   ('reserved_slugs',   'R',    'R',    'R',  'R'),
   ('shifts',           'R',    'R',    'r',  '-'),
@@ -339,6 +345,11 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('platform_stats(integer)', '-------Y', $q$select to_jsonb(x) from public.platform_stats(7) x limit 1$q$),
   ('platform_tenant(uuid)', '-------Y', $q$select to_jsonb(x) from public.platform_tenant({t}) x limit 1$q$),
   ('platform_tenants()', '-------Y', $q$select to_jsonb(x) from public.platform_tenants() x limit 1$q$),
+  ('platform_errors(integer)', '-------Y', $q$select public.platform_errors()$q$),
+  ('platform_einvoice_links(uuid)', '-------Y', $q$select public.platform_einvoice_links()$q$),
+  ('platform_einvoice_state(uuid,boolean,text)', '-------Y', $q$select public.platform_einvoice_state({t}, true, 'x')$q$),
+  ('find_customers(uuid,text)', 'Y-------', $q$select public.find_customers({t}, '')$q$),
+  ('erase_customer(uuid)', 'Y-------', $q$select public.erase_customer({customer2})$q$),
   ('platform_einvoice()', '-------Y', $q$select public.platform_einvoice()$q$),
   -- بيرجّعوا حالة المستخدم نفسه، أو مالهمش علاقة بعميل
   ('platform_admin_status()', 'YYYYYYYY', $q$select public.platform_admin_status()$q$),
@@ -347,10 +358,11 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('create_tenant(text,text,app.business_type,text,text)', null, null),
   ('use_ready_menu(uuid,app.business_type)', null, null), -- محتاجة منيو فاضي: كل الأدوار في 99_first_use.sql
   ('approve_discount(uuid,uuid,text,numeric,numeric,uuid,uuid)', '', null), -- السيرفر بس، بعد رمز المدير
-  ('einvoice_begin(uuid,uuid,jsonb)', '', null), ('einvoice_finish(uuid,uuid,uuid,text,text)', '', null), ('einvoice_receipt(uuid)', '', null),
+  ('einvoice_begin(uuid,uuid,jsonb)', '', null), ('einvoice_finish(uuid,uuid,uuid,text,text,timestamp with time zone)', '', null), ('einvoice_receipt(uuid)', '', null),
   ('einvoice_credentials(uuid)', '', null), ('einvoice_next(integer)', '', null), ('einvoice_reissue(uuid)', '', null),
-  ('einvoice_result(uuid,uuid,text,integer,text,integer)', '', null), ('einvoice_save_keys(uuid,uuid,text)', '', null), ('einvoice_save_link(uuid,jsonb)', '', null),
-  ('einvoice_seal(uuid,uuid,jsonb)', '', null), ('einvoice_set_state(uuid,text)', '', null), ('pin_locked_until(uuid,uuid)', '', null),
+  ('einvoice_result(uuid,uuid,text,integer,text,integer)', '', null), ('einvoice_save_keys(uuid,uuid,text,timestamp with time zone)', '', null), ('einvoice_save_link(uuid,jsonb)', '', null),
+  ('einvoice_seal(uuid,uuid,jsonb)', '', null), ('einvoice_set_state(uuid,text,text)', '', null), ('pin_locked_until(uuid,uuid)', '', null),
+  ('log_app_error(text,text,text,uuid,uuid,text)', '', null), ('hit_rate_limit(text,text,integer)', '', null),
   ('record_handover(uuid,numeric,text,uuid,uuid)', '', null), ('register_pin_result(uuid,uuid,boolean)', '', null)
 $$;
 

@@ -8,6 +8,7 @@ import { emailSchema, otpSchema, signupSchema, firstError } from "@/lib/validati
 import { errorText } from "@/lib/errors";
 import { SLUG_RE, slugAlternatives } from "@/lib/slug";
 import { safeNext, publicOrigin } from "@/lib/host";
+import { TOO_MANY, emailAttempt, signupAttempt } from "@/lib/limits";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
@@ -30,6 +31,7 @@ async function callbackUrl(next?: string): Promise<string> {
 export async function sendCode(email: string, next?: string): Promise<ActionResult> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return { error: firstError(parsed.error) };
+  if ((await emailAttempt("code", parsed.data)).lockedUntil) return { error: TOO_MANY };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithOtp({
     email: parsed.data,
@@ -43,9 +45,12 @@ export async function sendCode(email: string, next?: string): Promise<ActionResu
 export async function verifyCode(email: string, token: string, next?: string): Promise<ActionResult> {
   const parsed = otpSchema.safeParse({ email, token });
   if (!parsed.success) return { error: firstError(parsed.error) };
+  const tries = await emailAttempt("verify", parsed.data.email);
+  if (tries.lockedUntil) return { error: TOO_MANY };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.verifyOtp({ email: parsed.data.email, token: parsed.data.token, type: "email" });
   if (error) return { error: authError(error.message, error.status) };
+  await tries.giveBack();
 
   redirect((await landing(next)) ?? "/login");
 }
@@ -79,6 +84,8 @@ export async function createTenant(input: unknown): Promise<ActionResult> {
   if (!me) redirect("/login");
   if (me.member) redirect(await homeFor(me.member.tenant.slug));
 
+  const tries = await signupAttempt();
+  if (tries.lockedUntil) return { error: TOO_MANY };
   const supabase = await supabaseServer();
   const v = parsed.data;
   const { error } = await supabase.rpc("create_tenant", {
@@ -89,6 +96,7 @@ export async function createTenant(input: unknown): Promise<ActionResult> {
     p_city: v.city,
   });
   if (error) {
+    await tries.giveBack(); // رابط مأخوذ مش محاولة
     if (error.message.includes("already_member")) redirect("/login");
     return { error: errorText(error.message, "ما قدرنا نسجّل العربة. جرّب مرة ثانية.") };
   }

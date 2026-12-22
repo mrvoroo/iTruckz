@@ -60,6 +60,7 @@ async function page(req, url) {
   const key = url.origin + url.pathname; // من غير ?query
   try {
     const res = await withTimeout(fetch(req), NETWORK_TIMEOUT);
+    if (res.status >= 502 && res.status <= 504) throw new Error("server down"); // السيرفر واقع والبوابة هي اللي ردت: زي النت المقطوع
     if (save && res.ok && res.status === 200 && !res.redirected && res.type === "basic") {
       const cache = await caches.open(PAGES);
       await cache.put(key, res.clone());

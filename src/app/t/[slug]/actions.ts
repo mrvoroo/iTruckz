@@ -9,6 +9,7 @@ import { supabaseAdmin, staffPepper } from "@/lib/supabase/admin";
 import { currentMember, isManager, baseFor } from "@/lib/session";
 import { currentDevice, tenantIdBySlug } from "@/lib/device";
 import { DEVICE_COOKIE, hashDeviceToken, newDeviceToken, staffEmail, staffPassword } from "@/lib/pin";
+import { pinAttempt } from "@/lib/limits";
 import { addStaffSchema, deviceNameSchema, pinSchema, firstError } from "@/lib/validation";
 
 export type ActionResult = { ok?: boolean; error?: string; lockedUntil?: string };
@@ -153,6 +154,10 @@ export async function pinLogin(slug: string, membershipId: string, pin: string):
   const { data: locked } = await admin.rpc("pin_locked_until", { p_membership: mem.id, p_device: device.id });
   if (locked) return { error: "محاولات كثيرة غلط. انتظر شوي وجرّب", lockedUntil: locked as string };
 
+  // المحاولة بتتحسب قبل التجربة: 100 رمز في نفس اللحظة ما يعدّوش
+  const tries = await pinAttempt(device.id);
+  if (tries.lockedUntil) return { error: "محاولات كثيرة غلط. انتظر شوي وجرّب", lockedUntil: tries.lockedUntil };
+
   const { data: u } = await admin.auth.admin.getUserById(mem.user_id);
   if (!u.user?.email) return { error: "ما قدرنا ندخّلك. كلّم صاحب العربة يغيّر رمزك." };
 
@@ -164,5 +169,6 @@ export async function pinLogin(slug: string, membershipId: string, pin: string):
       ? { error: "محاولات كثيرة غلط. انقفل الدخول ربع ساعة", lockedUntil: lockAfter as string }
       : { error: "الرمز غلط" };
   }
+  await tries.giveBack();
   redirect((await baseFor(slug)) || "/");
 }
