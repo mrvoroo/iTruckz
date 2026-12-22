@@ -83,8 +83,11 @@ from g, jsonb_array_elements(public.menu_report(t, d - 21, d - 1) -> 'products')
 update public.order_items i set unit_cost = (select h.cost from public.product_prices h where h.product_id = i.product_id order by h.valid_from limit 1) where product_id = (select (m -> 'products' -> 0 ->> 'id')::uuid from mm);
 
 -- ---------- 4) الدرج والموظفين ----------
+-- الباقي 200 لكل عربة، إلا لو آخر وردية قفلت على أقل منها (البيانات عشوائية، ويوم كاشه قليل بيطلع أحياناً)
+create or replace function tests.drawer_left() returns numeric language sql security definer as $$
+  select sum(least(200, x.counted_cash)) from (select distinct on (s.truck_id) s.counted_cash from public.shifts s, g where s.tenant_id = g.t order by s.truck_id, s.opened_at desc) x $$;
 create temp table cf as select public.cash_flow_report(t, d - 21, d) f, public.staff_report(t, d - 21, d) s from g;
-select tests.ok((f ->> 'differences')::numeric = -100 and (f ->> 'first_float')::numeric = 400 and (f ->> 'closing')::numeric = 400, 'العجز (4 ورديات × 25)، وأول فكّة، والباقي في الدرج') from cf;
+select tests.ok((f ->> 'differences')::numeric = -100 and (f ->> 'first_float')::numeric = 400 and (f ->> 'closing')::numeric = tests.drawer_left(), 'العجز (4 ورديات × 25)، وأول فكّة، والباقي في الدرج') from cf;
 select tests.ok((f ->> 'closing')::numeric = (f ->> 'opening')::numeric + (f ->> 'sales')::numeric + (f ->> 'refunds')::numeric + (f ->> 'corrections')::numeric + (f ->> 'first_float')::numeric
   + (f ->> 'carried')::numeric + (f ->> 'opening_gaps')::numeric + (f ->> 'added')::numeric + (f ->> 'expenses')::numeric + (f ->> 'handovers')::numeric + (f ->> 'differences')::numeric, 'أول المدة + الحركة = آخر المدة') from cf;
 select tests.ok((x ->> 'shortage')::numeric = -50 and (x ->> 'short_shifts')::int = 2 and x -> 'flags' ? 'shortage', 'العجز على صاحب الوردية، وعليه علامة') from cf, jsonb_array_elements(s -> 'staff') x where x ->> 'name' = 'سالم';
@@ -116,7 +119,7 @@ create temp table q on commit drop as
 select t, z.q, (z.q - interval '3 months')::date prev, a.id a, a.vat_amount av, a.total at, b.id b, b.vat_amount bv, b.total bt
 from g, lateral (select (date_trunc('quarter', d - 60) - interval '6 months')::date q) z,
   lateral (select o.* from public.orders o where o.tenant_id = g.t and o.payment_status = 'paid' and o.vat_amount > 0 and o.refunded_at is null and o.status <> 'cancelled' order by o.id limit 1) a,
-  lateral (select o.* from public.orders o where o.tenant_id = g.t and o.payment_status = 'refunded' and o.vat_amount > 0 order by o.id limit 1) b;
+  lateral (select o.* from public.orders o where o.tenant_id = g.t and o.payment_status = 'refunded' and o.vat_amount > 0 and o.vat_amount <> a.vat_amount order by o.id limit 1) b; -- رقمين مختلفين، وإلا الربعين يتشابهوا بالصدفة
 update public.orders o set paid_at = (q.q + time '01:00') at time zone 'Asia/Riyadh' from q where o.id = q.a;
 update public.payments p set shift_id = null, at = (q.q + time '01:00') at time zone 'Asia/Riyadh' from q where p.order_id = q.a;
 update public.orders o set paid_at = (q.q - 1 + time '23:00') at time zone 'Asia/Riyadh', refunded_at = case when o.refunded_at is not null then (q.q + time '01:30') at time zone 'Asia/Riyadh' end,
@@ -140,7 +143,7 @@ select tests.ok(public.heatmap_report(t2, d - 5, d) -> 'break_even' ->> 'status'
 
 -- ---------- 6) أول شاشة والملخص ----------
 select tests.r_as(0);
-select tests.ok((b ->> 'cash')::numeric = 400 and (b ->> 'open_shifts')::int = 0 and (b -> 'insight' ->> 'pct')::numeric between 5 and 100 and (b -> 'tomorrow' ->> 'avg')::numeric > 0, 'أول شاشة: الكاش والجملة وبكرة') from (select public.owner_brief(t) b from g) y;
+select tests.ok((b ->> 'cash')::numeric = tests.drawer_left() and (b ->> 'open_shifts')::int = 0 and (b -> 'insight' ->> 'pct')::numeric between 5 and 100 and (b -> 'tomorrow' ->> 'avg')::numeric > 0, 'أول شاشة: الكاش والجملة وبكرة') from (select public.owner_brief(t) b from g) y;
 select tests.ok((select b -> 'insight' from (select public.owner_brief(t2) b from (select g.*, tests.r_as(5) from g) g) y) = 'null'::jsonb, 'من غير بيانات: من غير جملة مخترعة');
 select tests.r_as(0);
 -- وردية حقيقية النهارده: الملخص يستنى التقفيل
@@ -150,7 +153,7 @@ select public.place_order(t, jsonb_build_object('id', '06000000-0000-0000-0000-0
 select tests.ok(public.daily_summary(t) is null, 'وردية مفتوحة: من غير ملخص') from g;
 select tests.ok((public.owner_brief(t, k) ->> 'cash')::numeric = 230, 'الكاش اللي المفروض معاك = الدرج دلوقتي') from g;
 select public.close_shift((select id from public.shifts where closed_at is null and tenant_id = t), 220) from g;
-select tests.ok((x ->> 'revenue')::numeric = 30 and (x ->> 'difference')::numeric = -10 and (x ->> 'drawer')::numeric = 420 and x -> 'top' ->> 'name' = 'صنف جديد', 'الملخص بعد آخر تقفيل') from (select public.daily_summary(t) x from g) y;
+select tests.ok((x ->> 'revenue')::numeric = 30 and (x ->> 'difference')::numeric = -10 and (x ->> 'drawer')::numeric = tests.drawer_left() + 20 and x -> 'top' ->> 'name' = 'صنف جديد', 'الملخص بعد آخر تقفيل') from (select public.daily_summary(t) x from g) y;
 -- الفرق في التقرير = الفرق في شاشة الوردية
 select tests.ok(count(*) > 0 and bool_and((x ->> 'difference')::numeric = coalesce((public.shift_summary((x ->> 'id')::uuid) ->> 'corrected_difference')::numeric, (x ->> 'difference')::numeric)), 'فرق الوردية في التقرير = شاشتها')
 from g, jsonb_array_elements(public.cash_flow_report(t, d, d) -> 'shifts') x;
