@@ -290,7 +290,14 @@ create or replace function tests.thief_moves() returns text[] language sql immut
   $q$select to_jsonb(public.edit_order({foreign}, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'product_id', {product}, 'qty', 1)), 'x'))$q$,
   $q$insert into public.order_discounts (order_id, tenant_id, kind, value, base, amount, reason, given_by) values ({unpaid}, {t}, 'amount', 5, 10, 5, 'x', auth.uid())$q$,
   $q$delete from public.order_removals$q$, $q$update public.options set price = 0$q$, $q$select to_jsonb(public.save_option_group({t}, '{"name": "x", "min_pick": 0, "max_pick": 1, "ask": true, "options": [{"name": "y", "price": 0, "cost": 0}]}'))$q$,
-  $q$select to_jsonb(app.write_movement({shift}, 'in', 5, null, 'x', auth.uid(), auth.uid()))$q$
+  $q$select to_jsonb(app.write_movement({shift}, 'in', 5, null, 'x', auth.uid(), auth.uid()))$q$,
+  -- المخزون: يصلّح الرصيد بإيده، يزوّد شراء من جيبه، يشيل الصنف من المتابعة، أو يعدّ على مزاجه
+  $q$update public.stock_moves set qty = 1$q$, $q$delete from public.stock_moves$q$, $q$insert into public.stock_moves (tenant_id, truck_id, item_id, kind, qty, by) values ({t}, {k}, {stock}, 'purchase', 50, auth.uid())$q$,
+  $q$update public.stock_count_lines set counted = 0$q$, $q$delete from public.stock_counts$q$, $q$update public.stock_items set active = false$q$, $q$delete from public.stock_usage$q$, $q$update public.alert_rules set stock_units = 100000$q$,
+  $q$select to_jsonb(public.set_stock_active({stock}, false)::text)$q$, $q$select to_jsonb(public.save_stock_item({t}, jsonb_build_object('name', 'x', 'usage', jsonb_build_array(jsonb_build_object('product_id', {product}, 'qty', 1)))))$q$,
+  $q$select public.buy_stock({new}, {k}, {stock}, 1, 5, false)$q$, $q$select public.buy_stock({new}, {k_other}, {stock}, 1, 5, true)$q$, $q$select public.buy_stock({new}, {k}, {stock}, -1, 5, true)$q$,
+  $q$select public.waste_stock({new}, {k}, {stock}, -5, 'x')$q$, $q$select public.waste_stock({new}, {k}, {stock}, 5, ' ')$q$, $q$select public.count_stock({new}, {k}, '[]')$q$,
+  $q$select public.count_stock({new}, {k_other}, jsonb_build_array(jsonb_build_object('item_id', {stock}, 'units', 5)))$q$
 ] $$;
 -- أسرار ما يشوفهاش: لازم ترجع فاضية أو تترفض
 create or replace function tests.thief_peeks() returns text[] language sql immutable as $$ select array[
@@ -298,7 +305,9 @@ create or replace function tests.thief_peeks() returns text[] language sql immut
   $q$select to_jsonb(x) from public.payments x limit 1$q$, $q$select to_jsonb(x) from public.audit_log x limit 1$q$, $q$select to_jsonb(x) from public.alerts x limit 1$q$, $q$select to_jsonb(x) from public.expenses x limit 1$q$,
   $q$select to_jsonb(id) from public.orders where truck_id = {k_other} limit 1$q$, $q$select to_jsonb(id) from public.orders where tenant_id = {t2} limit 1$q$, $q$select to_jsonb(id) from public.shifts where truck_id = {k_other} limit 1$q$,
   $q$select public.shift_summary({shift}) -> 'expected_cash'$q$, $q$select public.shift_summary({shift}) -> 'cash'$q$, $q$select public.shift_summary({shift_other})$q$, $q$select public.profit_report({t}, current_date, current_date)$q$,
-  $q$select to_jsonb(x) from public.products_with_cost({t}) x limit 1$q$, $q$select to_jsonb(x) from public.options_with_cost({t}) x limit 1$q$, $q$select to_jsonb(cost) from public.options limit 1$q$, $q$select public.customer_lookup({t2}, 'س ر ق 101')$q$, $q$select public.customer_lookup({t}, 'س ر ق 101') -> 'phone'$q$, $q$select to_jsonb(token_hash) from public.devices limit 1$q$
+  $q$select to_jsonb(x) from public.products_with_cost({t}) x limit 1$q$, $q$select to_jsonb(x) from public.options_with_cost({t}) x limit 1$q$, $q$select to_jsonb(cost) from public.options limit 1$q$, $q$select public.customer_lookup({t2}, 'س ر ق 101')$q$, $q$select public.customer_lookup({t}, 'س ر ق 101') -> 'phone'$q$, $q$select to_jsonb(token_hash) from public.devices limit 1$q$,
+  $q$select to_jsonb(x) from public.stock_moves x limit 1$q$, $q$select to_jsonb(x) from public.stock_count_lines x limit 1$q$, $q$select to_jsonb(pack_price) from public.stock_items limit 1$q$, $q$select to_jsonb(x) from public.stock_usage x limit 1$q$,
+  $q$select public.stock_overview({t}, {k})$q$, $q$select public.stock_report({t}, current_date, current_date)$q$
 ] $$;
 
 -- q = الحركة. false = لسه مفيش هدف ليها
@@ -316,6 +325,7 @@ begin
       ('foreign', (select id from sim_order where t = f.t and up and not paid and state = 'new' order by id limit 1)),
       ('closed', (select s.id from public.shifts s where s.truck_id = tr.k and s.closed_at is not null order by s.closed_at limit 1)),
       ('move', (select id from sim_move where shift = tr.shift order by id limit 1)),
+      ('stock', (select id from public.stock_items where tenant_id = tr.t order by id limit 1)),
       ('product', (select p from sim_menu where k = tr.k order by p limit 1))) v(name, id)
   loop
     if strpos(v_sql, '{' || x.name || '}') > 0 then
@@ -383,6 +393,10 @@ begin
       insert into sim_truck (k, t, n, owner, runner, kitchen, menu_at) values (v_k[b], v_t, v_n, u[1], u[b * 2], u[b * 2 + 1], clock_timestamp());
       insert into sim_menu select v_k[b], id, price from public.products where tenant_id = v_t;
     end loop;
+  end loop;
+  -- صنف واحد بيتخصم من كل بيعة: الثابت I-18 بيراجع دفتره طول اليوم
+  for tr in select * from sim_truck where n in (1, 3) loop
+    perform tests.must(tr.owner, format('select to_jsonb(public.save_stock_item(%L, jsonb_build_object(''name'', ''أكواب'', ''usage'', (select jsonb_agg(jsonb_build_object(''product_id'', id, ''qty'', 1)) from public.products where tenant_id = %L))))', tr.t, tr.t));
   end loop;
   commit;
 

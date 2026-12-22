@@ -22,7 +22,7 @@ end $$;
 create or replace function tests.check_reports(p_t uuid, p_from date, p_to date, p_truck uuid) returns setof text language plpgsql as $$
 declare r jsonb := public.profit_report(p_t, p_from, p_to, p_truck); s jsonb := public.staff_report(p_t, p_from, p_to, p_truck) -> 'staff'; h jsonb := public.heatmap_report(p_t, p_from, p_to, p_truck);
   c jsonb := public.customers_report(p_t, p_from, p_to, p_truck) -> 'segments'; m jsonb := public.menu_report(p_t, p_from, p_to, p_truck); f jsonb := public.cash_flow_report(p_t, p_from, p_to, p_truck);
-  k jsonb; v jsonb; x record;
+  k jsonb; v jsonb; x record; st jsonb := public.stock_report(p_t, p_from, p_to, p_truck);
 begin
   for x in select * from (values
     ('طرق الدفع', r -> 'revenue', (select coalesce(sum(value::numeric), 0) from jsonb_each_text(r -> 'by_method'))),
@@ -61,6 +61,9 @@ begin
     ('الطلبات ورا: الخصم', r -> 'discounts', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "discounts"}')),
     ('الطلبات ورا: المرتجع', r -> 'refunds', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "refunds"}')),
     ('الطلبات ورا: اللي ما اندفعش', r -> 'unpaid', tests.behind(p_t, p_from, p_to, p_truck, '{"metric": "unpaid"}')),
+    ('المخزون: ناقص الموظفين', to_jsonb(tests.jsum(st -> 'items', 'short')), tests.jsum(st -> 'staff', 'short')),
+    ('المخزون: قيمة الناقص', to_jsonb(tests.jsum(st -> 'items', 'value')), tests.jsum(st -> 'staff', 'value')),
+    ('المخزون: هدر الموظفين', to_jsonb(tests.jsum(st -> 'items', 'waste')), tests.jsum(st -> 'staff', 'waste')),
     ('عدد الطلبات', r -> 'orders', (public.report_orders(p_t, p_from, p_to, p_truck, '{"metric": "orders"}', 1) ->> 'count')::numeric),
     ('عدد الملغي', r -> 'cancelled', (public.report_orders(p_t, p_from, p_to, p_truck, '{"metric": "cancelled"}', 1) ->> 'count')::numeric)
   ) z(what, want, got) loop
@@ -215,6 +218,21 @@ begin
     where (p_tenant is null or o.tenant_id = p_tenant)
       and ((o.status = 'delivered' and o.payment_status <> 'paid' and o.refunded_at is null) or (o.payment_status::text = 'refunded' and o.status <> 'cancelled' and o.refunded_at is null)
            or (o.refunded_at is not null and (o.status <> 'delivered' or o.payment_status::text <> 'refunded')));
+
+  -- I-18: المخزون. الدفتر لحد كل عدّ = اللي اتعدّ، والملغي ما خدش غير هدره، وكل شراء ليه مصروفه
+  return query
+    select 'I-18', 'عدّ ' || k.id from public.stock_counts k join public.stock_count_lines l on l.count_id = k.id
+    where (p_tenant is null or k.tenant_id = p_tenant)
+      and l.counted <> (select coalesce(sum(m.qty), 0) from public.stock_moves m where m.truck_id = k.truck_id and m.item_id = l.item_id and m.at <= k.at);
+  return query
+    select 'I-18', 'طلب ' || o.id from public.orders o join public.stock_moves m on m.order_id = o.id where (p_tenant is null or o.tenant_id = p_tenant)
+    group by o.id, o.status having sum(m.qty) > 0 or sum(m.qty) filter (where m.kind in ('sale', 'sale_undo')) > 0
+      or (o.status = 'cancelled' and sum(m.qty) filter (where m.kind in ('sale', 'sale_undo')) <> 0)
+      or bool_or((m.tenant_id, m.truck_id) <> (o.tenant_id, o.truck_id));
+  return query
+    select 'I-18', 'شراء ' || m.id from public.stock_moves m left join public.expenses e on e.id = m.expense_id
+    where m.kind = 'purchase' and m.reverses is null and (p_tenant is null or m.tenant_id = p_tenant)
+      and ((e.id is null) <> exists (select 1 from public.stock_moves r where r.reverses = m.id) or (e.amount, e.truck_id, e.tenant_id) <> (m.amount, m.truck_id, m.tenant_id));
 
   -- I-11: كل جدول فيه tenant_id، والعلاقات من نفس العميل
   return query
