@@ -42,7 +42,12 @@ MUT=(
 "grant_update|grant update (payment_method) on public.orders to authenticated; grant select on public.orders to authenticated; create policy oops on public.orders for update using (app.can_see_truck(tenant_id, truck_id))|99_thief_simulation.sql"
 "report_vat|select mut.swap('public.vat_report', 'e.src = ''void''', 'false')|98_reports.sql"
 "report_vat_day|select mut.swap('public.vat_report', 'v_b := app.calendar_start(p_to + 1)', 'v_b := app.day_start(p_tenant, p_to + 1)')|98_reports.sql"
-"none||98_access_matrix.sql 98_food_truck_scenarios.sql 99_thief_simulation.sql race.sh"
+"stock_leak|select mut.swap('public.count_stock', 'return jsonb_build_object(''id'', p_id)', 'return jsonb_build_object(''id'', p_id, ''left'', 1)')|98_stock.sql"
+"stock_twice|select mut.swap('public.waste_stock', 'where m.id = p_id', 'where false and m.id = p_id')|98_stock.sql"
+"stock_partial|select mut.swap('public.count_stock', 'raise exception ''stock_count_incomplete''; end if;', 'null; end if;')|98_stock.sql"
+"stock_undo|drop trigger expenses_stock_undo on public.expenses|98_stock.sql"
+"stock_lock|create or replace function app.stock_lock(p_truck uuid) returns void language sql as 'select null::void'|race.sh"
+"none||98_access_matrix.sql 98_food_truck_scenarios.sql 98_stock.sql 99_thief_simulation.sql race.sh"
 )
 check() { # يطبع أول سطر فشل، أو PASS
   local db="$1" sql="$2" f; shift 2

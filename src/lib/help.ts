@@ -1,5 +1,5 @@
 // مساعدة كل شاشة: 3 سطور بالكثير. video = رابط فيديو الشرح (المرحلة 11)، وفاضي ما يظهر.
-export type HelpTopic = "login" | "signup" | "pin" | "home" | "order" | "train" | "orders" | "kitchen" | "shift" | "menu" | "staff" | "trucks" | "bank" | "settings" | "expenses" | "alerts" | "activity" | "reports" | "customers";
+export type HelpTopic = "login" | "signup" | "pin" | "home" | "order" | "train" | "orders" | "kitchen" | "shift" | "stock" | "menu" | "staff" | "trucks" | "bank" | "settings" | "expenses" | "alerts" | "activity" | "reports" | "customers";
 export type HelpText = { title: string; lines: string[]; video?: string; link?: { href: string; label: string } };
 
 const TRAIN = { href: "/train", label: "جرّب في وضع التدريب" };
@@ -14,6 +14,7 @@ export const HELP: Record<HelpTopic, HelpText> = {
   orders: { title: "الطلبات", lines: ["كل طلب فيه زر واحد للخطوة الجاية.", "الطلب اللي ما اندفع: اضغط «ادفع» قبل ما تسلّمه.", "غلطت؟ «عدّل الطلب» أو «إلغاء الطلب»."] },
   kitchen: { title: "شاشة المطبخ", lines: ["الطلب يوصل لحاله ومعه صوت. الأقدم فوق.", "اضغط «ابدأ التجهيز»، وبعدها «جاهز».", "خل الجهاز على الشاحن وارفع صوته."] },
   shift: { title: "الوردية", lines: ["ابدأها بالفكّة اللي في الدرج.", "أي كاش يطلع أو يدخل، سجّله هنا.", "آخر الشغل عدّ الكاش واكتب الرقم."] },
+  stock: { title: "البضاعة", lines: ["اختر أهم الأصناف: أكواب، خبز، لحم.", "كل بيعة تنقصها لحالها، وأنت تسجّل الشراء والتالف.", "عدّها مع التقفيل، ونقول لك كم الناقص."] },
   menu: { title: "المنيو", lines: ["اضغط على المنتج وعدّل اسمه وسعره وتكلفته.", "الزر اللي جنبه يوقفه عن البيع أو يرجّعه.", "«خلص اليوم» يوقفه لين بكرة بس."] },
   staff: { title: "الموظفين", lines: ["اكتب اسمه، وشغله، ورمز من 4 أرقام.", "اربط جوال العربة من الرئيسية، ويدخل منه برمزه.", "ترك الشغل؟ أوقفه، ويطلع من النظام فوراً."] },
   trucks: { title: "العربات", lines: ["كل عربة لها موظفينها وجهازها وورديتها.", "غيّر الاسم من علامة القلم.", "العربة الموقوفة ما تبيع، وبياناتها تبقى."] },

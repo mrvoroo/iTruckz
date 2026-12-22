@@ -57,6 +57,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # بورتات Supabase المحلي جوه المدى اللي النظام بيوزّع منه، فممكن اتصال عابر ياخد واحد منها: «address already in use»
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: ./e2e/run.sh
       - name: صور الشاشات اللي فشلت (بيانات اختبار بس)
         if: failure()

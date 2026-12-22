@@ -148,7 +148,7 @@ test("النت يطيح والمستخدم يضغط زر: كلام مفهوم و
 
 // ---------- اللمس والتباين ----------
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const SCREENS = { owner: ["", "/menu", "/staff", "/trucks", "/bank", "/settings", "/expenses", "/alerts", "/activity", "/order", "/orders", "/train"], runner: ["/order", "/orders"], kitchen: ["/kitchen"] };
+const SCREENS = { owner: ["", "/menu", "/staff", "/trucks", "/bank", "/settings", "/expenses", "/alerts", "/activity", "/order", "/orders", "/train", "/stock", "/shift"], runner: ["/order", "/orders", "/shift"], kitchen: ["/kitchen"] };
 
 for (const width of [360, 390, 768]) {
   test(`اللمس والتباين على ${width}: axe نظيف، وكل زر 48px، والصفحة ما تطلع برّا`, async ({ as }, info) => {

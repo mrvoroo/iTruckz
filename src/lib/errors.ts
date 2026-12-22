@@ -2,7 +2,7 @@
 // كود جديد في migration من غير سطر هنا = errors.test.ts يفشل.
 
 /** وين يروح الزر. من غير زر = الحل في نفس الشاشة قدامه (خانة ناقصة أو رقم غلط) */
-export type Fix = "reload" | "login" | "shift" | "orders" | "menu" | "expenses" | "settings" | "trucks" | "bank" | "support";
+export type Fix = "reload" | "login" | "shift" | "orders" | "menu" | "expenses" | "settings" | "trucks" | "bank" | "stock" | "support";
 type Row = readonly [what: string, action: string, fix?: Fix];
 
 export const FIX: Record<Fix, { label: string; href?: string }> = {
@@ -15,6 +15,7 @@ export const FIX: Record<Fix, { label: string; href?: string }> = {
   settings: { label: "افتح بيانات الفاتورة", href: "/settings" },
   trucks: { label: "افتح العربات", href: "/trucks" },
   bank: { label: "افتح الحسابات البنكية", href: "/bank" },
+  stock: { label: "افتح البضاعة", href: "/stock" },
   support: { label: "كلّمنا", href: "/support" },
 };
 
@@ -94,6 +95,15 @@ export const ERRORS: Record<string, Row> = {
   invalid_metric: SCREEN,
   invalid_range: ["التاريخ غير صحيح.", "خل البداية قبل النهاية، والفترة أقصر."],
   invalid_rule: ["فيه رقم غير صحيح في القواعد.", "راجع الأرقام واحفظ مرة ثانية."],
+
+  // البضاعة
+  stock_item_unknown: ["الصنف هذا انشال من البضاعة.", "حدّث الصفحة وشوف الموجود.", "reload"],
+  stock_limit: ["عندك 10 أصناف تنعدّ، وهذا الحد.", "أوقف صنف ما تحتاجه وأضف هذا."],
+  stock_item_invalid: ["بيانات الصنف ناقصة أو غير صحيحة.", "راجع الاسم وعدد الباكيت."],
+  stock_usage_invalid: ["ما حددت وش ينباع من هذا الصنف.", "اختر منتج واحد على الأقل وكم ياخذ."],
+  stock_qty_invalid: ["العدد غير صحيح.", "اكتب رقم صحيح من غير كسور."],
+  stock_count_incomplete: ["فيه صنف ما انعدّ، أو الأصناف تغيّرت.", "حدّث الصفحة وعدّها كلها.", "reload"],
+  stock_expense_locked: ["المصروف هذا شراء بضاعة.", "امسحه وسجّل الشراء من جديد.", "stock"],
 
   // العربات والاشتراك
   truck_limit: ["وصلت حد العربات في باقتك.", "كلّمنا ونكبّر الباقة.", "support"],

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, BadgePercent, Ban, CircleDollarSign, Clock, FileText, HandCoins, Landmark, Lock, PencilLine, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UserX, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import {  BadgeCheck, Boxes, BadgePercent, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, PencilLine, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, FileText, UserX, type LucideIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { ActivityFeed, type ActivityGroup } from "@/components/accounts/activity-feed";
@@ -12,7 +12,7 @@ import { EXPENSE_LABEL, PAYMENT_LABEL, money, riyadhTime } from "@/components/or
 
 export const metadata: Metadata = { title: "سجل العمليات" };
 
-const GROUP: Record<string, ActivityGroup> = { order: "orders", rejected: "orders", shift: "cash", cash: "cash", expenses: "cash" };
+const GROUP: Record<string, ActivityGroup> = { order: "orders", rejected: "orders", shift: "cash", cash: "cash", expenses: "cash", stock: "cash" };
 const dayOf = (iso: string) => new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
 
 type Entry = { id: number; actor: string | null; action: string; entity: string; entity_id: string | null; data: Record<string, unknown> | null; at: string };
@@ -91,6 +91,19 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
     case "expenses": {
       const label = `${EXPENSE_LABEL[String(row.category)] ?? "مصروف"} ${money(Number(row.amount ?? 0))} ر.س`;
       return { icon: Receipt, tone: e.action === "delete" ? "warn" : undefined, text: e.action === "insert" ? `أضاف مصروف · ${label}` : e.action === "delete" ? `مسح مصروف · ${label}` : `عدّل مصروف · ${label}` };
+    }
+    case "stock": {
+      const what = `${Number(d.qty ?? 0)} من «${name}»`;
+      if (e.action === "purchase") return { icon: Boxes, text: `اشترى ${what} بـ ${money(Number(d.amount ?? 0))} ر.س${d.drawer ? " من الدرج" : ""}` };
+      if (e.action === "purchase_undo") return { icon: Boxes, tone: "warn", text: `تراجع عن شراء ${what} · ${money(Number(d.amount ?? 0))} ر.س` };
+      if (e.action === "waste") return { icon: Boxes, tone: "warn", text: `سجّل تلف ${what} · «${String(d.reason ?? "")}»` };
+      return { icon: Boxes, text: `عدّ البضاعة · ${((d.items ?? []) as Row[]).map((x) => `${String(x.name)} ${Number(x.counted ?? 0)}`).join("، ")}` };
+    }
+    case "stock_items": {
+      if (e.action === "insert") return { icon: Boxes, text: `بدأ يعدّ «${name}»` };
+      if (e.action === "pause") return { icon: Boxes, tone: "warn", text: `وقّف عدّ «${name}»` };
+      if (e.action === "resume") return { icon: Boxes, text: `رجّع عدّ «${name}» من جديد` };
+      return { icon: Boxes, tone: JSON.stringify(old.usage) !== JSON.stringify(row.usage) ? "warn" : undefined, text: JSON.stringify(old.usage) !== JSON.stringify(row.usage) ? `غيّر المنتجات اللي تنقص من «${name}»` : `عدّل بيانات «${name}» في البضاعة` };
     }
     case "option_groups":
     case "options": {

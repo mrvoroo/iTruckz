@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Banknote, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, HandCoins, Landmark, LoaderCircle, Lock, ReceiptText, TriangleAlert } from "lucide-react";
+import { Banknote, Boxes, Check, ChevronRight, CircleCheck, CreditCard, HandCoins, Landmark, LoaderCircle, Lock, ReceiptText, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,11 @@ import { money, riyadhTime } from "@/components/orders/labels";
 import { useOutbox } from "@/hooks/use-offline";
 import { Card, IconTile, NightPanel, Notice, listCard } from "@/components/kit";
 import { StartShiftForm } from "./start-shift";
+import { ErrorNote } from "@/components/error-note";
+import { StockCount } from "@/components/stock/stock-count";
+import { StockMoves } from "@/components/stock/stock-moves";
+import type { CountItem } from "@/components/stock/types";
+import { safely } from "@/lib/safely";
 import { CashMoves, MovementList, type Movement, type Receiver } from "./cash-moves";
 
 /** blind = المندوب: السيرفر ما يرجّع الكاش المفروض أصلاً قبل العدّ */
@@ -25,19 +30,29 @@ export type ClosedShift = {
   summary: ShiftNumbers & { counted_cash: number; difference: number; late_cash?: number; corrected_difference?: number; handed_after?: number };
 };
 
+/** due = آخر وردية تقفّلت والبضاعة ما انعدّت بعدها. null = المالك ما شغّل البضاعة، فما يظهر عنها شي */
+export type ShiftStock = { truckId: string; items: CountItem[]; due: boolean };
+
 const n = (v: unknown) => Number(v ?? 0);
 
-export function ShiftPanel({ slug, open, closed, manager, receivers }: {
-  slug: string; open: OpenedShift | null; closed: ClosedShift[]; manager: boolean; receivers: Receiver[];
+export function ShiftPanel({ slug, open, closed, manager, receivers, stock }: {
+  slug: string; open: OpenedShift | null; closed: ClosedShift[]; manager: boolean; receivers: Receiver[]; stock: ShiftStock | null;
 }) {
   // النتيجة هنا (مش جوه الوردية) عشان تفضل ظاهرة بعد ما الصفحة تتحدث والوردية تختفي
   const [result, setResult] = useState<number | null>(null);
   // العدّ شاشة لحاله: وهو يعدّ ما يشوف كاش الوردية ولا الورديات اللي قبلها، لا المندوب ولا المدير
   const [counting, setCounting] = useState(false);
+  const [stocking, setStocking] = useState(false);
+  const [stocked, setStocked] = useState(false);
+  const countStock = () => { setResult(null); setStocked(false); setStocking(true); window.scrollTo({ top: 0 }); };
   const last = closed[0];
   const step = result !== null ? 3 : open ? 1 : 0;
+  if (stock && stocking) {
+    return <StockCount slug={slug} truckId={stock.truckId} items={stock.items} later="أعدّها بعدين" onLater={() => setStocking(false)} onDone={() => { setStocking(false); setStocked(true); window.scrollTo({ top: 0 }); }} />;
+  }
   return (
     <div className="grid gap-5">
+      {stocked ? <Notice tone="good" icon={CircleCheck} role="status">انحفظ عدّ البضاعة. يعطيك العافية.</Notice> : null}
       {result !== null ? (
         <>
           <Steps at={step} />
@@ -46,17 +61,35 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
             <h2 className="font-display text-2xl font-bold">الوردية تقفّلت</h2>
             <Diff value={result} />
             <p className="text-ink-3">يعطيك العافية. باقي تسلّم الكاش للمدير من تحت.</p>
-            <Button variant="secondary" size="xl" className="mt-1 w-full" onClick={() => setResult(null)}>تمام</Button>
+            {stock ? (
+              <>
+                <Button size="xl" className="mt-1 w-full" onClick={countStock}><Boxes /> باقي عدّ البضاعة</Button>
+                <Button variant="ghost" size="lg" className="w-full" onClick={() => setResult(null)}>أعدّها بعدين</Button>
+              </>
+            ) : <Button variant="secondary" size="xl" className="mt-1 w-full" onClick={() => setResult(null)}>تمام</Button>}
           </Card>
         </>
       ) : open && counting ? (
         <CountStep slug={slug} shift={open} onBack={() => setCounting(false)} onClosed={(d) => { setResult(d); setCounting(false); }} />
-      ) : open ? <OpenShift slug={slug} shift={open} manager={manager} receivers={receivers} onCount={() => setCounting(true)} /> : (
+      ) : open ? <OpenShift slug={slug} shift={open} manager={manager} receivers={receivers} stock={stock} onCount={() => { setStocked(false); setCounting(true); }} /> : (
         <>
           <Steps at={step} />
           <Card><StartShiftForm slug={slug} /></Card>
         </>
       )}
+
+      {stock?.due && result === null && !(open && counting) ? (
+        <Card className="grid gap-4">
+          <div className="flex items-center gap-3">
+            <IconTile icon={Boxes} tone="warn" />
+            <div>
+              <h2 className="font-display text-lg font-bold leading-snug">باقي تعدّ البضاعة</h2>
+              <p className="text-sm text-ink-3">الوردية تقفّلت وما انعدّت. دقيقة وتخلص.</p>
+            </div>
+          </div>
+          <Button size="xl" onClick={countStock}>عدّ البضاعة</Button>
+        </Card>
+      ) : null}
 
       {!open && last && n(last.summary?.handed_after) < n(last.summary?.counted_cash) ? (
         <Card className="grid gap-4">
@@ -122,8 +155,8 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-function OpenShift({ slug, shift, manager, receivers, onCount }: {
-  slug: string; shift: OpenedShift; manager: boolean; receivers: Receiver[]; onCount: () => void;
+function OpenShift({ slug, shift, manager, receivers, stock, onCount }: {
+  slug: string; shift: OpenedShift; manager: boolean; receivers: Receiver[]; stock: ShiftStock | null; onCount: () => void;
 }) {
   const x = shift.numbers;
   const rows: [string, number, "+" | "−"][] = ([
@@ -153,6 +186,7 @@ function OpenShift({ slug, shift, manager, receivers, onCount }: {
       </NightPanel>
 
       <CashMoves slug={slug} shiftId={shift.id} manager={manager} receivers={receivers} />
+      {stock ? <StockMoves slug={slug} truckId={stock.truckId} items={stock.items} drawer="only" /> : null}
 
       <Card className="grid gap-3">
         <h2 className="font-display text-lg font-bold">{x.blind ? "اللي دخل وطلع" : "من وين جا الرقم؟"}</h2>
@@ -206,7 +240,7 @@ function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: Ope
             if (!sure) { setSure(true); return; }
             start(async () => {
               setError(null);
-              const r = await closeShift(slug, shift.id, counted, note);
+              const r = await safely(closeShift(slug, shift.id, counted, note));
               if (r.error) { setError(r.error); setSure(false); } else onClosed(r.difference ?? 0);
             });
           }}>
@@ -238,7 +272,7 @@ function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: Ope
           </Button>
           {sure ? <Button type="button" variant="ghost" disabled={pending} onClick={() => setSure(false)}>أعدّ مرة ثانية</Button>
             : <Button type="button" variant="ghost" onClick={onBack}><ChevronRight /> رجوع للوردية</Button>}
-          {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+          {error ? <ErrorNote text={error} /> : null}
         </form>
       </Card>
     </>

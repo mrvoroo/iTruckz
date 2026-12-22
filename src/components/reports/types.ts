@@ -2,10 +2,11 @@
 type Money = number;
 export type Totals = {
   revenue: Money; refunds: Money; vat: Money; cost: Money; waste: Money; discounts: Money; sold: number; orders: number; cancelled: number; unpaid: Money;
-  expenses: Money; general_expenses: Money; gross: Money; net: Money; margin_pct: number | null; avg_order: Money | null;
+  expenses: Money; general_expenses: Money; stock_bought: Money; gross: Money; net: Money; margin_pct: number | null; avg_order: Money | null;
 };
 export type Profit = Totals & {
   partial: boolean;
+  stock_no_cost: string[];
   previous: Totals & { from: string; to: string };
   change: { net: Money; revenue: Money; revenue_pct: number | null };
   by_method: Partial<Record<"cash" | "card" | "transfer", Money>>;
@@ -27,6 +28,12 @@ export type StaffRow = {
   uid: string | null; name: string; role: string | null; active: boolean; sales: Money; orders: number; avg_order: Money | null; refunds: Money; refund_count: number; discounts: Money;
   cancelled: number; cancelled_total: Money; corrections: number; removed: number; shifts: number; shortage: Money; overage: Money; short_shifts: number; flags: ("shortage" | "cancels" | "discounts")[];
 };
+type StockLine = { name: string; short: number; value: Money; waste: number };
+/** null = البضاعة ما اشتغلت */
+export type Stock = {
+  items: (StockLine & { id: string; bought: number; bought_amount: Money; sold: number; waste_orders: number; extra: number })[];
+  staff: (StockLine & { uid: string | null; waste_flag: boolean; items: StockLine[] })[];
+} | null;
 export type MenuClass = "star" | "thin" | "hidden" | "dog" | "no_cost" | "new" | "early";
 export type MenuRow = { id: string | null; name: string; price: Money | null; qty: number; revenue: Money; cost: Money; profit: Money; unit_profit: Money | null; margin_pct: number | null; class: MenuClass };
 export type Menu = { sold: number; revenue: Money; profit: Money; products: MenuRow[]; other: { revenue: Money; profit: Money }; options: { name: string; qty: number; revenue: Money; profit: Money }[] };
