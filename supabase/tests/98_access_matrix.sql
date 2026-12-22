@@ -294,7 +294,7 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('change_payment_method(uuid,app.payment_method,uuid,text)', 'YY------', $q$select public.change_payment_method(tests.mid(3), 'card', null, 'x')$q$),
   ('issue_invoice(uuid)', 'YYY-----', $q$select public.issue_invoice(tests.mid(3))$q$),
   ('open_shift(uuid,uuid,numeric)', 'YYY-----', $q$select public.open_shift({t}, {k}, 0) from (select public.close_shift({shift}, 0)) x$q$),
-  ('close_shift(uuid,numeric,text)', 'YYY-----', $q$select public.close_shift({shift}, 0)$q$),
+  ('close_shift(uuid,numeric,text,numeric)', 'YYY-----', $q$select public.close_shift({shift}, 0)$q$),
   ('shift_summary(uuid)', 'YYY-----', $q$select public.shift_summary({shift})$q$),
   ('add_cash_movement(uuid,app.cash_movement_kind,numeric,app.expense_category,text)', 'YYY-----', $q$select public.add_cash_movement({shift}, 'expense', 1, 'gas', 'x')$q$),
   ('add_cash_movement(uuid,app.cash_movement_kind,numeric,app.expense_category,text)', 'YY------', $q$select public.add_cash_movement({shift}, 'handover', 1, null, 'x')$q$),

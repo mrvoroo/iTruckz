@@ -22,7 +22,7 @@ export type Cash = {
   banks: { id: string | null; label: string; account: string | null; total: Money; count: number }[];
   received: { name: string; total: Money; count: number }[];
   drawers: { truck: string; cash: Money; open: boolean; staff: string | null }[];
-  shifts: { id: string; truck: string; staff: string; closed_by: string; opened_at: string; closed_at: string; expected: Money; counted: Money; difference: Money }[];
+  shifts: { id: string; truck: string; staff: string; closed_by: string; opened_at: string; closed_at: string; expected: Money; counted: Money; difference: Money; card: Money; card_counted: Money | null; card_difference: Money | null }[];
 };
 export type StaffRow = {
   uid: string | null; name: string; role: string | null; active: boolean; sales: Money; orders: number; avg_order: Money | null; refunds: Money; refund_count: number; discounts: Money;

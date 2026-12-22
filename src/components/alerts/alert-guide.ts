@@ -35,5 +35,8 @@ export const ALERT_GUIDE: Record<AlertKind, { title: string; todo: string; amoun
   stock_low: { title: "قربت تخلص", todo: "اشترِ قبل الزحمة" },
   stock_waste: { title: "تلف كثير", todo: "شوف التالف بعينك، واسأله عن السبب" },
   stock_uncounted: { title: "البضاعة ما انعدّت", todo: "خلّه يعدّها من شاشة الوردية" },
+  card_short: { title: "الشبكة ناقصة", todo: "طابق طلبات الشبكة مع الجهاز، واسأله عن الكاش", amount: "difference" },
+  card_over: { title: "الشبكة زايدة", todo: "طابق طلبات الوردية مع الجهاز", amount: "difference" },
+  card_uncounted: { title: "ما كتب إجمالي الشبكة", todo: "اطلب ورقة الموازنة وطابقها", amount: "expected_card" },
   stock_changed: { title: "تغيير في البضاعة", todo: "تأكد إنه باتفاق معك" },
 };

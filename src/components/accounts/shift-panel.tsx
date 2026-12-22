@@ -27,19 +27,20 @@ export type ShiftNumbers = {
 export type OpenedShift = { id: string; openedAt: string; openedBy: string; gap: number; numbers: ShiftNumbers; movements: Movement[] };
 export type ClosedShift = {
   id: string; openedAt: string; closedAt: string; openedBy: string; closedBy: string; gap: number; note: string | null;
-  summary: ShiftNumbers & { counted_cash: number; difference: number; late_cash?: number; corrected_difference?: number; handed_after?: number };
+  summary: ShiftNumbers & { counted_cash: number; difference: number; late_cash?: number; corrected_difference?: number; handed_after?: number; counted_card?: number | null; corrected_card?: number; corrected_card_difference?: number | null };
 };
 
 /** due = آخر وردية تقفّلت والبضاعة ما انعدّت بعدها. null = المالك ما شغّل البضاعة، فما يظهر عنها شي */
 export type ShiftStock = { truckId: string; items: CountItem[]; due: boolean };
 
+type Closing = { cash: number; card: number | null };
 const n = (v: unknown) => Number(v ?? 0);
 
 export function ShiftPanel({ slug, open, closed, manager, receivers, stock }: {
   slug: string; open: OpenedShift | null; closed: ClosedShift[]; manager: boolean; receivers: Receiver[]; stock: ShiftStock | null;
 }) {
   // النتيجة هنا (مش جوه الوردية) عشان تفضل ظاهرة بعد ما الصفحة تتحدث والوردية تختفي
-  const [result, setResult] = useState<number | null>(null);
+  const [result, setResult] = useState<Closing | null>(null);
   // العدّ شاشة لحاله: وهو يعدّ ما يشوف كاش الوردية ولا الورديات اللي قبلها، لا المندوب ولا المدير
   const [counting, setCounting] = useState(false);
   const [stocking, setStocking] = useState(false);
@@ -59,7 +60,13 @@ export function ShiftPanel({ slug, open, closed, manager, receivers, stock }: {
           <Card className="grid justify-items-center gap-3 px-5 py-8 text-center">
             <span aria-hidden className="grid size-18 place-items-center rounded-full bg-good-bg text-good"><Check className="size-10" strokeWidth={2.6} /></span>
             <h2 className="font-display text-2xl font-bold">الوردية تقفّلت</h2>
-            <Diff value={result} />
+            {result.card === null ? <Diff value={result.cash} /> : (
+              <dl className="grid justify-items-center gap-2">
+                {([["الدرج", result.cash], ["الشبكة", result.card]] as const).map(([k, v]) => (
+                  <div key={k} className="flex items-center gap-3"><dt className="font-semibold text-ink-2">{k}</dt><dd><Diff value={v} /></dd></div>
+                ))}
+              </dl>
+            )}
             <p className="text-ink-3">يعطيك العافية. باقي تسلّم الكاش للمدير من تحت.</p>
             {stock ? (
               <>
@@ -127,6 +134,9 @@ function ClosedRow({ s }: { s: ClosedShift }) {
       <p className="text-sm text-ink-3">
         {s.openedBy === s.closedBy ? s.openedBy : `فتحها ${s.openedBy} وقفّلها ${s.closedBy}`} · المفروض <b className="num text-ink-2">{money(n(x?.expected_cash))}</b> · انعدّ <b className="num text-ink-2">{money(n(x?.counted_cash))}</b>
       </p>
+      {x?.counted_card != null && x.corrected_card !== undefined ? (
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-3">الشبكة المسجّلة <b className="num text-ink-2">{money(n(x.corrected_card))}</b> · الجهاز <b className="num text-ink-2">{money(n(x.counted_card))}</b> {n(x.corrected_card_difference) ? <Diff value={n(x.corrected_card_difference)} small /> : null}</p>
+      ) : null}
       {n(x?.handovers) || n(x?.handed_after) ? (
         <p className="text-sm text-ink-3">تسليم أثناء الوردية <b className="num text-ink-2">{money(n(x?.handovers))}</b> · بعدها <b className="num text-ink-2">{money(n(x?.handed_after))}</b></p>
       ) : null}
@@ -218,9 +228,10 @@ function OpenShift({ slug, shift, manager, receivers, stock, onCount }: {
   );
 }
 
-function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: OpenedShift; onBack: () => void; onClosed: (difference: number) => void }) {
+function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: OpenedShift; onBack: () => void; onClosed: (r: Closing) => void }) {
   const x = shift.numbers;
   const [counted, setCounted] = useState("");
+  const [card, setCard] = useState("");
   const [note, setNote] = useState("");
   const [sure, setSure] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -240,15 +251,17 @@ function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: Ope
             if (!sure) { setSure(true); return; }
             start(async () => {
               setError(null);
-              const r = await safely(closeShift(slug, shift.id, counted, note));
-              if (r.error) { setError(r.error); setSure(false); } else onClosed(r.difference ?? 0);
+              const r = await safely(closeShift(slug, shift.id, counted, note, card));
+              if (r.error) { setError(r.error); setSure(false); } else onClosed({ cash: r.difference ?? 0, card: r.cardDifference ?? null });
             });
           }}>
           {sure ? (
             <div className="grid gap-2 py-3 text-center" role="status">
               <h2 className="font-semibold text-ink-2">عدّيت الدرج وطلع</h2>
               <p className="flex items-baseline justify-center gap-2 font-display text-6xl font-bold leading-none"><span className="num">{counted}</span> <span className="text-xl font-semibold text-ink-3">ر.س</span></p>
-              <p className="text-ink-3">بعد التقفيل ما يتغيّر الرقم.</p>
+              {card === "" ? <p className="font-semibold text-warn">ما كتبت إجمالي جهاز الشبكة. لو فيه بيع شبكة يوصل تنبيه لصاحب العربة.</p>
+                : <p className="text-lg font-semibold text-ink-2">وجهاز الشبكة <span className="num font-display font-bold text-ink">{card}</span> ر.س</p>}
+              <p className="text-ink-3">بعد التقفيل ما تتغيّر الأرقام.</p>
             </div>
           ) : (
             <>
@@ -263,6 +276,12 @@ function CountStep({ slug, shift, onBack, onClosed }: { slug: string; shift: Ope
                 <Label htmlFor="counted" className="text-base">كم طلع؟</Label>
                 <Input id="counted" inputMode="decimal" dir="ltr" autoFocus value={counted} onChange={(e) => setCounted(normalizeNumber(e.target.value))}
                   placeholder="0" className="num h-18 text-center font-display text-4xl font-bold" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="card-total" className="flex items-center gap-2 text-base"><CreditCard aria-hidden className="size-5 text-ink-3" /> كم إجمالي جهاز الشبكة؟</Label>
+                <Input id="card-total" inputMode="decimal" dir="ltr" value={card} onChange={(e) => setCard(normalizeNumber(e.target.value))} aria-describedby="card-hint"
+                  placeholder="0" className="num h-14 text-center font-display text-2xl font-bold" />
+                <p id="card-hint" className="text-sm text-ink-3">سوّ موازنة من الجهاز وانقل الإجمالي. ما بعت شبكة؟ اكتب 0.</p>
               </div>
               <Input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder="ملاحظة (اختياري)" aria-label="ملاحظة التقفيل" />
             </>

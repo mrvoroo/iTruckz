@@ -32,19 +32,22 @@ export async function openShift(slug: string, opening: unknown, truckId?: string
   return { ok: true };
 }
 
-export type ShiftResult = { ok?: boolean; error?: string; difference?: number; expected?: number };
+export type ShiftResult = { ok?: boolean; error?: string; difference?: number; expected?: number; cardDifference?: number | null };
 
-export async function closeShift(slug: string, shiftId: string, counted: unknown, note: string): Promise<ShiftResult> {
+export async function closeShift(slug: string, shiftId: string, counted: unknown, note: string, card: string): Promise<ShiftResult> {
   const m = await member(slug);
   if (!m) return { error: LOGIN_TEXT };
   const p = cashSchema.safeParse(counted);
   if (!p.success) return { error: firstError(p.error) };
+  // فاضي = ما كتبه. السيرفر ينبّه المالك لو فيه بيع شبكة
+  const c = card === "" ? null : cashSchema.safeParse(card);
+  if (c && !c.success) return { error: firstError(c.error) };
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.rpc("close_shift", { p_shift: shiftId, p_counted: p.data, p_note: note.trim().slice(0, 200) });
+  const { data, error } = await supabase.rpc("close_shift", { p_shift: shiftId, p_counted: p.data, p_note: note.trim().slice(0, 200), p_card: c ? c.data : null });
   if (error) return { error: errorText(error.message) };
   refresh();
-  const s = data as { difference: number; expected_cash: number };
-  return { ok: true, difference: Number(s.difference), expected: Number(s.expected_cash) };
+  const s = data as { difference: number; expected_cash: number; card_difference?: number | null }; // فرق الشبكة للإدارة بس
+  return { ok: true, difference: Number(s.difference), expected: Number(s.expected_cash), cardDifference: s.card_difference == null ? null : Number(s.card_difference) };
 }
 
 // ---------- حركة الدرج ----------

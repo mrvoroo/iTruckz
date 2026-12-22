@@ -73,8 +73,9 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
         return { icon: Unlock, tone: gap ? "warn" : undefined, text: `فتح الوردية · كاش البداية ${money(Number(d.opening_cash ?? 0))} ر.س${gap ? ` · ${gap < 0 ? "ناقص" : "زايد"} ${money(Math.abs(gap))} عن اللي انترك` : ""}` };
       }
       const diff = Number(d.difference ?? 0);
-      return { icon: Lock, tone: diff < 0 ? "bad" : diff > 0 ? "warn" : undefined,
-        text: `قفّل الوردية · ${diff === 0 ? "مضبوط" : diff < 0 ? `عجز ${money(-diff)} ر.س` : `زيادة ${money(diff)} ر.س`}` };
+      const card = Number(d.card_difference ?? 0);
+      return { icon: Lock, tone: diff < 0 || card < 0 ? "bad" : diff > 0 || card > 0 ? "warn" : undefined,
+        text: `قفّل الوردية · ${diff === 0 ? "مضبوط" : diff < 0 ? `عجز ${money(-diff)} ر.س` : `زيادة ${money(diff)} ر.س`}${card ? ` · الشبكة ${card < 0 ? "ناقصة" : "زايدة"} ${money(Math.abs(card))} ر.س` : ""}` };
     }
     case "cash": {
       const amount = `${money(Math.abs(Number(d.amount ?? 0)))} ر.س`;

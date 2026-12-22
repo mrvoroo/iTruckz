@@ -81,9 +81,10 @@ export const sent = (page) => page.getByRole("status").filter({ hasText: "وصل
 export const saved = (page) => page.getByRole("status").filter({ hasText: "انحفظ على الجهاز" });
 export const offlineBar = (page) => page.getByRole("status").filter({ hasText: "النت مقطوع" });
 export const uploadBar = (page) => page.getByRole("status").filter({ hasText: /النت رجع|سجّل دخولك/ });
-export async function countDrawer(page, amount) {
+export async function countDrawer(page, amount, card) {
   await page.getByRole("button", { name: "عدّ وقفّل الوردية" }).click();
   await page.getByLabel("كم طلع؟").fill(String(amount));
+  if (card !== undefined) await page.getByLabel("كم إجمالي جهاز الشبكة؟").fill(String(card));
   await page.getByRole("button", { name: "التالي" }).click();
   await page.getByRole("button", { name: "العدّ نهائي، قفّل" }).click();
 }
