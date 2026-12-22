@@ -78,6 +78,9 @@ export function signedProperties(id: SigningIdentity, signingTime: string): stri
     + `</xades:Cert></xades:SigningCertificate></xades:SignedSignatureProperties></xades:SignedProperties>`;
 }
 
+/** زي ما أداة الهيئة 3.4.9 بتحسبه: base64 لنص الـ hex، مش للـ hash نفسه (مثال الدليل GL 5 بيقول غير كده، والأداة بترفضه) */
+const propertiesDigest = (properties: string) => hexThenBase64(properties);
+
 export function ublExtensions(hash: string, signature: string, id: SigningIdentity, properties: string): string {
   const xpath = (expr: string) => `<ds:Transform Algorithm="${XPATH}"><ds:XPath>${expr}</ds:XPath></ds:Transform>`;
   const digest = (value: string) => `<ds:DigestMethod Algorithm="${SHA256_URI}"></ds:DigestMethod><ds:DigestValue>${value}</ds:DigestValue>`;
@@ -88,8 +91,7 @@ export function ublExtensions(hash: string, signature: string, id: SigningIdenti
     + `<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"></ds:SignatureMethod>`
     + `<ds:Reference Id="invoiceSignedData" URI=""><ds:Transforms>${xpath("not(//ancestor-or-self::ext:UBLExtensions)")}${xpath("not(//ancestor-or-self::cac:Signature)")}`
     + `${xpath("not(//ancestor-or-self::cac:AdditionalDocumentReference[cbc:ID='QR'])")}<ds:Transform Algorithm="${C14N11}"></ds:Transform></ds:Transforms>${digest(hash)}</ds:Reference>`
-    // قسم 5 خطوة 5: base64 للـ hash نفسه (مثال الدليل mSglVb… = 99282555…)
-    + `<ds:Reference Type="http://uri.etsi.org/01903#SignedProperties" URI="#xadesSignedProperties">${digest(sha256(properties).toString("base64"))}</ds:Reference></ds:SignedInfo>`
+    + `<ds:Reference Type="http://www.w3.org/2000/09/xmldsig#SignatureProperties" URI="#xadesSignedProperties">${digest(propertiesDigest(properties))}</ds:Reference></ds:SignedInfo>`
     + `<ds:SignatureValue>${signature}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${id.certificate}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>`
     + `<ds:Object><xades:QualifyingProperties xmlns:xades="${XADES}" Target="signature">${properties}</xades:QualifyingProperties></ds:Object>`
     + `</ds:Signature></sac:SignatureInformation></sig:UBLDocumentSignatures></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>`;
