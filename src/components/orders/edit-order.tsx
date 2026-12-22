@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
-import { Choice, Notice } from "@/components/kit";
+import { Choice, Notice, listCard } from "@/components/kit";
 import { editOrder } from "@/app/t/[slug]/order-actions";
 import { sar, toHalalas } from "@/lib/halalas";
 import { addLine, defaultOptions, needsChoice, optionNames, unitHalalas, type CartLine, type MenuCategory, type MenuProduct } from "@/lib/menu";
@@ -58,7 +58,7 @@ export function EditOrderSheet({ slug, order, menu, onClose }: {
       </div>
     }>
       {choosing ? <OptionsSheet product={choosing} onClose={() => setChoosing(null)} onDone={(options, qty) => { add(choosing, options, qty); setChoosing(null); }} /> : null}
-      <ul className="grid divide-y divide-line">
+      <ul className={cn(listCard, "shadow-none")}>
         {order.items.map((i) => {
           const qty = left[i.id] ?? i.qty;
           return (
@@ -87,9 +87,9 @@ export function EditOrderSheet({ slug, order, menu, onClose }: {
 
 function Row({ name, detail, qty, struck, fresh, onLess, onMore }: { name: string; detail: string; qty: number; struck?: boolean; fresh?: boolean; onLess: () => void; onMore: (() => void) | null }) {
   return (
-    <li className="flex items-center gap-2 py-2.5">
+    <li className={cn("flex items-center gap-2 p-3", fresh && "bg-good-bg/60", struck && "bg-bad-bg/60")}>
       <div className="min-w-0 flex-1">
-        <p className={cn("font-semibold", struck && "text-bad line-through")}>{name} {fresh ? <span className="text-sm font-bold text-good">جديد</span> : null}</p>
+        <p className={cn("font-semibold", struck && "text-bad line-through")}>{name} {fresh ? <span className="ms-1 rounded-full bg-good-bg px-2 py-0.5 text-xs font-bold text-good">جديد</span> : null}</p>
         {detail ? <p className="text-sm text-ink-3">{detail}</p> : null}
       </div>
       <div className="flex items-center" dir="ltr">

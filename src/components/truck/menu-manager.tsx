@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { normalizeNumber } from "@/lib/validation";
-import { Choice } from "@/components/kit";
+import { Badge, Choice, listCard } from "@/components/kit";
 import { setSoldOut } from "@/app/t/[slug]/order-actions";
 import { OptionGroups, type Group } from "./option-groups";
 import { deleteCategory, deleteProduct, moveCategory, saveCategory, saveProduct, setProductActive } from "@/app/t/[slug]/manage-actions";
@@ -28,7 +28,7 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-6 pb-28">
+    <div className="grid grid-cols-1 items-start gap-6 pb-28 lg:grid-cols-2">
       {sections.map(({ cat, first, last }) => {
         const items = products.filter((p) => p.categoryId === (cat?.id ?? null));
         return (
@@ -38,7 +38,7 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
             ) : (
               <h2 className="px-1 font-display text-lg font-bold text-ink-3">بدون تصنيف</h2>
             )}
-            <ul className="grid grid-cols-1 gap-2">
+            <ul className={cn(listCard, "grid-cols-1")}>
               {items.map((p) => (
                 <li key={p.id}>
                   <ProductRow slug={slug} p={p} groups={groups} open={editing === p.id} onToggle={() => setEditing(editing === p.id ? null : p.id)} />
@@ -51,26 +51,28 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
                   </AnimatePresence>
                 </li>
               ))}
+              {cat ? (
+                <li>
+                  <AnimatePresence initial={false}>
+                    {editing === `new:${cat.id}` ? (
+                      <Expand key="n">
+                        <ProductForm slug={slug} categories={categories} groups={groups} initial={{ categoryId: cat.id }} onDone={() => setEditing(null)} />
+                      </Expand>
+                    ) : (
+                      <button type="button" onClick={() => setEditing(`new:${cat.id}`)} className="flex min-h-14 w-full items-center gap-2 px-4 font-semibold text-sky-700 transition-colors hover:bg-sky-50">
+                        <Plus className="size-5" /> منتج في «{cat.name}»
+                      </button>
+                    )}
+                  </AnimatePresence>
+                </li>
+              ) : null}
             </ul>
-            {cat ? (
-              <AnimatePresence initial={false}>
-                {editing === `new:${cat.id}` ? (
-                  <Expand key="n">
-                    <ProductForm slug={slug} categories={categories} groups={groups} initial={{ categoryId: cat.id }} onDone={() => setEditing(null)} />
-                  </Expand>
-                ) : (
-                  <button type="button" onClick={() => setEditing(`new:${cat.id}`)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-sky-700 hover:border-sky-200">
-                    <Plus className="size-4" /> منتج في «{cat.name}»
-                  </button>
-                )}
-              </AnimatePresence>
-            ) : null}
           </section>
         );
       })}
 
-      <NewCategory slug={slug} />
-      <OptionGroups slug={slug} groups={groups} products={products.map((p) => ({ id: p.id, name: p.name }))} />
+      <div className="lg:col-span-2"><NewCategory slug={slug} /></div>
+      <div className="lg:col-span-2"><OptionGroups slug={slug} groups={groups} products={products.map((p) => ({ id: p.id, name: p.name }))} /></div>
     </div>
   );
 }
@@ -78,7 +80,7 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
 function Expand({ children }: { children: React.ReactNode }) {
   return (
     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
-      <div className="pt-2">{children}</div>
+      <div>{children}</div>
     </motion.div>
   );
 }
@@ -87,14 +89,13 @@ function ProductRow({ slug, p, groups, open, onToggle }: { slug: string; p: Prod
   const [active, setActive] = useState(p.active);
   const [pending, start] = useTransition();
   return (
-    <div className={cn("flex items-center gap-3 rounded-2xl border bg-card p-3 ps-4 transition-colors", open ? "border-sky-300" : "border-line", !active && "bg-muted")}>
+    <div className={cn("flex items-center gap-3 p-3 ps-4 transition-colors", open ? "bg-sky-50" : "hover:bg-sky-50/50", !active && "bg-muted")}>
       <button type="button" onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>
-          <span className="block truncate text-xs text-ink-3">{p.soldOut ? <b className="text-bad">خلص اليوم · </b> : null}{groups.filter((g) => p.groupIds.includes(g.id!)).map((g) => `${g.name} · `).join("")}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
+          <span className="flex items-center gap-2"><span className={cn("truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>{p.soldOut ? <Badge tone="bad" className="shrink-0 px-2 py-0.5">خلص اليوم</Badge> : null}</span>
+          <span className="block truncate text-sm text-ink-3">{groups.filter((g) => p.groupIds.includes(g.id!)).map((g) => `${g.name} · `).join("")}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
         </span>
-        <span className="num shrink-0 font-display text-lg font-bold text-ink">{fmt(p.price)}</span>
-        <span className="shrink-0 text-xs text-ink-3">ر.س</span>
+        <span className="shrink-0 font-display text-xl font-bold text-ink"><span className="num">{fmt(p.price)}</span> <small className="text-xs font-normal text-ink-3">ر.س</small></span>
       </button>
       <Switch
         size="lg"
@@ -133,7 +134,7 @@ function ProductForm({ slug, categories, groups, initial, onDone }: { slug: stri
 
   return (
     <form
-      className="grid gap-4 rounded-2xl border-2 border-sky-200 bg-sky-50/50 p-4"
+      className="grid grid-cols-1 gap-4 bg-sky-50 p-4 pt-2"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => saveProduct(slug, { id: initial.id ?? null, name, price, cost: cost || "0", categoryId, groupIds, active: initial.active ?? true }));
@@ -169,7 +170,7 @@ function ProductForm({ slug, categories, groups, initial, onDone }: { slug: stri
           <div className="flex flex-wrap gap-2" role="radiogroup">
             {categories.map((c) => (
               <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} onClick={() => setCategoryId(c.id)}
-                className={cn("min-h-12 rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
+                className={cn("min-h-12 rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-700 bg-sky-700 text-white" : "border-line bg-card text-ink-2")}>
                 {c.name}
               </button>
             ))}
@@ -249,7 +250,7 @@ function NewCategory({ slug }: { slug: string }) {
   const [pending, start] = useTransition();
   if (!open) {
     return (
-      <Button variant="secondary" size="lg" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="lg" className="w-full lg:w-auto" onClick={() => setOpen(true)}>
         <Plus /> تصنيف جديد
       </Button>
     );

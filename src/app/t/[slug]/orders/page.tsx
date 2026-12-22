@@ -58,9 +58,9 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-xl grid-cols-1 gap-4 p-5">
+      <main className="mx-auto grid max-w-xl grid-cols-1 gap-4 p-5 md:max-w-6xl">
         <h1 className="sr-only">الطلبات</h1>
-        <OrdersNav base={base} active="orders" role={m.role} />
+        <div className="mx-auto w-full max-w-xl"><OrdersNav base={base} active="orders" role={m.role} /></div>
         <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={orders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.paymentStatus }))} />
         <OrdersList slug={slug} base={base} orders={orders} canUnpay={isManager(m.role)} menu={menu} rules={rules}

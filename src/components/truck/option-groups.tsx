@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { ArrowUp, CircleAlert, LoaderCircle, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
-import { Choice, EmptyState, Notice } from "@/components/kit";
+import { Choice, EmptyState, Notice, listCard } from "@/components/kit";
 import { normalizeNumber } from "@/lib/validation";
 import { deleteOptionGroup, saveOptionGroup } from "@/app/t/[slug]/manage-actions";
 
@@ -35,10 +36,10 @@ export function OptionGroups({ slug, groups, products }: { slug: string; groups:
         {groups.length && !adding ? <Button variant="ghost" className="text-sky-700" onClick={() => setAdding(true)}><Plus /> مجموعة</Button> : null}
       </div>
       {groups.length ? (
-        <ul className="grid grid-cols-1 gap-2">
+        <ul className={cn(listCard, "lg:grid lg:grid-cols-2 lg:divide-y-0")}>
           {groups.map((g) => (
             <li key={g.id}>
-              <button type="button" onClick={() => setEditing(g)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-3 ps-4 text-start transition-colors hover:border-sky-200">
+              <button type="button" onClick={() => setEditing(g)} className="flex min-h-16 w-full items-center gap-3 p-3 ps-4 text-start transition-colors hover:bg-sky-50/60">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{g.name}</span>
                   <span className="block truncate text-sm text-ink-3">{g.options.map((o) => o.name).join("، ")}</span>

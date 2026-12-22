@@ -18,22 +18,22 @@ export function toItem(i: RawItem): OrderItem {
 /** أصناف الطلب باختياراتها، والجديد والمشطوب بعد التعديل */
 export function OrderLines({ items, removed }: { items: OrderItem[]; removed: RemovedItem[] }) {
   return (
-    <ul className="grid gap-1.5 text-[0.9375rem]">
+    <ul className="grid gap-2">
       {items.map((i) => (
-        <li key={i.id} className="flex items-baseline gap-2">
-          <span className="num w-7 shrink-0 font-bold">{i.qty}×</span>
+        <li key={i.id} className="flex items-start gap-2.5">
+          <span className="num mt-px grid h-6 min-w-7 shrink-0 place-items-center rounded-lg bg-muted px-1 text-sm font-bold">{i.qty}</span>
           <span className="min-w-0 flex-1">
-            <span className="font-semibold">{i.name}</span>
-            {i.options.length ? <span className="text-ink-2"> · {i.options.join("، ")}</span> : null}
-            {i.note ? <span className="text-ink-3"> «{i.note}»</span> : null}
-            {i.added ? <span className="ms-1.5 text-sm font-bold text-good">انضاف بعدين</span> : null}
+            <span className="font-semibold">{i.name}</span>{" "}
+            {i.added ? <span className="ms-2 whitespace-nowrap rounded-full bg-good-bg px-2 py-0.5 text-xs font-bold text-good">انضاف بعدين</span> : null}
+            {i.options.length ? <span className="block text-sm text-ink-2">{i.options.join("، ")}</span> : null}
+            {i.note ? <span className="block text-sm text-ink-3">«{i.note}»</span> : null}
           </span>
         </li>
       ))}
       {removed.map((r, k) => (
-        <li key={`r${k}`} className="flex items-baseline gap-2 text-ink-3">
-          <span className="num w-7 shrink-0 font-bold">{r.qty}×</span>
-          <span className="min-w-0 flex-1"><s>{r.name}{r.options ? ` · ${r.options}` : ""}</s> <span className="text-sm font-bold text-bad">انشال</span></span>
+        <li key={`r${k}`} className="flex items-start gap-2.5 text-ink-3">
+          <span className="num mt-px grid h-6 min-w-7 shrink-0 place-items-center rounded-lg bg-bad-bg px-1 text-sm font-bold text-bad">{r.qty}</span>
+          <span className="min-w-0 flex-1"><s>{r.name}{r.options ? ` · ${r.options}` : ""}</s> <span className="ms-1 whitespace-nowrap rounded-full bg-bad-bg px-2 py-0.5 text-xs font-bold text-bad">انشال</span></span>
         </li>
       ))}
     </ul>
