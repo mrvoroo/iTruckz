@@ -1,0 +1,62 @@
+# الفحص الليلي: مش متفعّل. بيشتغل بالإيد بس لحد ما صاحب المشروع يجهّز السر ويشيل علامة التعليق من schedule.
+#   1. شغّل supabase/nightly-reader.sql على مشروع trial واكتب باسوورد للمستخدم (التعليمات في الملف).
+#   2. GitHub ← Settings ← Environments ← trial ← سر اسمه NIGHTLY_DB_URL (رابط Session pooler بمستخدم nightly_reader.<project-ref>).
+#   3. الـ schedule بيشتغل من الفرع الأساسي بس، يعني بعد ما الملف يوصل main.
+# أي مخالفة بتفتح Issue فيه اسم القاعدة وعددها بس، من غير أي بيانات عملاء.
+name: Nightly
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "30 0 * * *" # 3:30 الفجر بتوقيت الرياض
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    name: ثوابت الفلوس على trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: trial
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: الفحص
+        env:
+          NIGHTLY_DB_URL: ${{ secrets.NIGHTLY_DB_URL }}
+        run: |
+          [ -n "$NIGHTLY_DB_URL" ] || { echo "السر NIGHTLY_DB_URL مش موجود"; exit 2; }
+          code=0; ./scripts/nightly-check.sh > out.txt || code=$?
+          cat out.txt
+          if [ "$code" = 1 ]; then ./scripts/nightly-issue.sh "الفحص الليلي: قاعدة فلوس اتكسرت على trial" out.txt; fi
+          exit "$code"
+
+  thief:
+    name: الموظف الحرامي بأرقام عشوائية جديدة
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          seeds="$RANDOM,$RANDOM,$RANDOM,$RANDOM,$RANDOM,$RANDOM"
+          echo "seeds: $seeds"
+          export PGOPTIONS="-c tests.seeds=$seeds -c tests.ops=1500"
+          if ! ./scripts/test-db.sh > full.txt 2>&1; then
+            tail -30 full.txt
+            { echo "seeds=$seeds ops=1500"; grep -m1 ERROR full.txt || true; } > out.txt
+            ./scripts/nightly-issue.sh "الفحص الليلي: محاكاة الموظف الحرامي لقت خطأ" out.txt
+            exit 1
+          fi

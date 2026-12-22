@@ -12,3 +12,7 @@ STAFF_PIN_PEPPER=e2e-only-pepper-e2e-only-pepper-e2e-only
 set +a
 [ -n "${SKIP_BUILD:-}" ] || npm run build
 npx playwright test --config e2e/playwright.config.mjs --trace off "$@"
+
+# الفلوس بعد كل اللي الشاشات عملته: نفس الفحص الليلي بنفس المستخدم اللي يقرا بس
+psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/nightly-reader.sql -c "alter role nightly_reader password 'e2e-only'"
+NIGHTLY_DB_URL="${DB_URL/postgres:postgres/nightly_reader:e2e-only}" ./scripts/nightly-check.sh

@@ -68,7 +68,7 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
   await expect(runner.getByRole("button", { name: "اتسلّم" })).toBeDisabled();
 });
 
-test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ t, as }) => {
+test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ as }) => {
   const kitchen = await as("kitchen");
   const tokens = [];
   kitchen.on("websocket", (w) => w.on("framesent", ({ payload }) => { const x = String(payload).match(/"access_token":"([^"]+)"/); if (x) tokens.push(x[1]); }));
@@ -119,9 +119,8 @@ test("المالك يوقف الموظف: جلسته تقف في نفس اللح
   await sell(runner, "بعدين"); // الشاشة لسه مفتوحة قدامه
   await expect(sent(runner)).toHaveCount(0);
   await runner.goto(`${t.base}/orders`);
+  await expect(runner.getByRole("button", { name: /ماجد/ })).toBeVisible(); // رجع لأسماء الموظفين لوحده
   await expect(runner.getByRole("tab", { name: /شغّالة/ })).toHaveCount(0);
-  await runner.goto(t.base);
-  await expect(runner.getByRole("button", { name: /ماجد/ })).toBeVisible(); // رجع لأسماء الموظفين
   await expect(runner.getByRole("button", { name: /سالم/ })).toHaveCount(0);
   expect(await rows(`orders?tenant_id=eq.${t.tenant}&select=id`)).toEqual([]);
 });
