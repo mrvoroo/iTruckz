@@ -1,4 +1,5 @@
 import { test, expect, sell, sent, saved, dismiss, openShift, rows, offlineBar, uploadBar } from "./world.mjs";
+import { proxy } from "./proxy.mjs";
 
 const orders = (t) => rows(`orders?tenant_id=eq.${t.tenant}&select=id,total,number,payment_status&order=number`);
 
@@ -46,20 +47,21 @@ test("بدون نت: 6 طلبات، تحديث، قفل التبويب وفتح�
   expect(new Set(pays.map((p) => p.shift_id)).size).toBe(1);
 });
 
-test("النت يقطع في نص الإرسال: الرد يضيع، والطلب ما يتكررش", async ({ t, as }) => {
-  const page = await as("runner");
-  // السيرفر ياخد الطلب، والجوال ما يوصلوش الرد
-  let dropped = 0;
-  await page.route("**/order", async (route) => {
-    const body = route.request().postData(); // WebKit ما يورّيش جسم الطلب أحياناً: أول POST بعد الضغط هو الطلب
-    if (route.request().method() !== "POST" || (body && !body.includes("deviceCreatedAt")) || dropped) return route.fallback();
-    dropped++; await route.fetch(); await route.abort("connectionreset");
-  });
-  await sell(page, "بعدين");
-  await expect(saved(page)).toBeVisible();
-  expect(dropped).toBe(1);
-  await page.reload(); // الرفع التاني
-  await expect(uploadBar(page)).toHaveCount(0);
-  await page.waitForTimeout(1500);
-  expect(await orders(t)).toHaveLength(1);
+test("النت يقطع في نص الإرسال: الرد يضيع، والطلب ما يتكررش", async ({ t, as }, info) => {
+  let dropped = 0, cut = true; // المتصفح ممكن يعيد الإرسال لوحده، فالقطع مستمر لحد ما الجوال يستسلم ويحفظ
+  const port = 3130 + info.parallelIndex;
+  const line = await proxy(port, 3100, { lose: (body) => body.includes("deviceCreatedAt") && cut && !!++dropped });
+  try {
+    const page = await as("runner");
+    await page.goto(`http://localhost:${port}${t.base}/order`);
+    await sell(page, "بعدين");
+    await expect(saved(page)).toBeVisible();
+    expect(dropped).toBeGreaterThan(0);
+    cut = false;
+    expect(await orders(t)).toHaveLength(1); // وصل السيرفر فعلاً، والجوال مش عارف
+    await page.reload(); // الرفع التاني
+    await expect(uploadBar(page)).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(await orders(t)).toHaveLength(1);
+  } finally { line.closeAllConnections(); line.close(); }
 });

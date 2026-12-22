@@ -96,7 +96,7 @@ export async function openShift(form, amount) {
 // أي خطأ JS، أو حاجة سياسة المتصفح (CSP) منعتها
 export function watch(page, errors, who = "") {
   // Safari بيسجل أي نداء اتلغى عشان الصفحة اتنقلت كأنه خطأ. ده مش خطأ في الموقع
-  page.on("pageerror", (e) => { if (!/^\/localhost:3100\/.* due to access control checks\.$/.test(e.message)) errors.push(`${who}: ${e.message}`); });
+  page.on("pageerror", (e) => { if (!/^\/localhost:\d+\/.* due to access control checks\.$/.test(e.message)) errors.push(`${who}: ${e.message}`); });
   page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`${who} مخالفة CSP: ${m.text()}`); });
 }
 
