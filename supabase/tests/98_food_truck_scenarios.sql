@@ -56,21 +56,27 @@ set role authenticated;
 select tests.ok((select total = 8 from tests.sc_sell(now() - interval '5 minutes', jsonb_build_object('items', (select jsonb_build_array(jsonb_build_object('product_id', off)) from sc)))), 'المنتج الموقوف بيتقبل من جهاز كان بدون نت');
 reset role;
 
--- ---------- خطأ معروف: الاشتراك خلص، وعلى الجهاز طلبات اتعملت قبل ما يخلص ----------
--- القرار (TEST_PLAN قسم 5): تتقبل لو وقتها قبل الانتهاء. دلوقتي بتترفض وبتروح «طلبات مرفوضة» للمدير. لما يتصلح السطر ده هيفشل: خليه يتأكد إنها اتقبلت.
+-- ---------- الاشتراك خلص، وعلى الجهاز طلبات اتعملت قبل ما يخلص: القرار على وقت البيع ----------
 update public.tenants set trial_ends_at = now() - interval '10 minutes' where id = (select t from sc);
 select tests.login('98100000-0000-0000-0000-000000000002');
 set role authenticated;
-do $$ begin
-  perform tests.sc_sell(now() - interval '1 hour', '{"parts": [{"method": "cash"}]}');
-  raise exception 'FAIL: اتصلح! الطلب اللي قبل الانتهاء اتقبل. حدّث الاختبار ده';
-exception when insufficient_privilege then raise notice 'معروف: طلب اتعمل بدون نت قبل ما الاشتراك يخلص بيترفض (%)', sqlerrm;
-end $$;
+select tests.ok((select total > 0 and payment_status = 'paid' from tests.sc_sell(now() - interval '1 hour', '{"parts": [{"method": "cash"}]}')), 'طلب بدون نت قبل انتهاء الاشتراك بيتقبل بعده');
+select tests.throws($$select tests.sc_sell(now() - interval '5 minutes')$$, 'طلب بدون نت بعد الانتهاء مرفوض');
+select tests.throws($$select tests.sc_sell(now() - interval '25 hours')$$, 'وقت أقدم من 24 ساعة ما يفتحش باب بيع بعد الانتهاء');
+select tests.throws($$select tests.sc_sell(now() - interval '1 hour', '{"offline": false}')$$, 'طلب والنت شغال ما ينفعش يتأرّخ لقبل الانتهاء');
 select tests.throws($$select tests.sc_sell(now())$$, 'طلب جديد بعد الانتهاء مرفوض');
 -- الكاش اللي في الدرج ما يتحبسش: الوردية تتقفل عادي
-select tests.ok((public.close_shift((select id from public.shifts where truck_id = (select k from sc) and closed_at is null), 100 + 52 * 3.33) ->> 'difference')::numeric = 0, 'الوردية تتقفل بعد انتهاء الاشتراك ومظبوطة');
+select tests.ok((public.close_shift((select id from public.shifts where truck_id = (select k from sc) and closed_at is null), 100 + 53 * 3.33) ->> 'difference')::numeric = 0, 'الوردية تتقفل بعد انتهاء الاشتراك ومظبوطة');
 reset role;
 select set_config('request.jwt.claims', '', false);
+select tests.ok((select count(*) from public.audit_log where tenant_id = (select t from sc) and action = 'late_upload' and (data ->> 'after_expiry')::boolean) = 1, 'والمالك شايف إنه وصل بعد الانتهاء');
+update public.tenants set trial_ends_at = now() + interval '1 day', status = 'suspended' where id = (select t from sc);
+select tests.login('98100000-0000-0000-0000-000000000002');
+set role authenticated;
+select tests.throws($$select tests.sc_sell(now() - interval '1 hour')$$, 'العربة الموقوفة ما تبيعش بأي وقت');
+reset role;
+select set_config('request.jwt.claims', '', false);
+select tests.throws($$update public.orders o set number = 1 where o.tenant_id = (select t from sc) and o.number = 2$$, 'رقمين زي بعض في نفس اليوم مرفوضين');
 select tests.ok((select count(*) from tests.check_invariants((select t from sc))) = 0, 'الثوابت سليمة');
 \o
 \echo ALL FOOD TRUCK SCENARIOS PASSED
