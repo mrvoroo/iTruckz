@@ -63,3 +63,22 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: e2e, path: /tmp/itruckz-e2e/results, retention-days: 3, if-no-files-found: ignore }
+
+  safari:
+    name: رحلات الشاشات على Safari
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      # بورتات Supabase المحلي جوه المدى اللي النظام بيوزّع منه، فممكن اتصال عابر ياخد واحد منها: «address already in use»
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - run: ./e2e/run.sh
+        env: { E2E_SAFARI: "1" }
+      - name: صور الشاشات اللي فشلت (بيانات اختبار بس)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: safari, path: /tmp/itruckz-e2e/results, retention-days: 3, if-no-files-found: ignore }
