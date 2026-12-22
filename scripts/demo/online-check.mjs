@@ -1,5 +1,5 @@
 // بيمشي دورة التجربة اللي في المستند من المتصفح: node scripts/demo/online-check.mjs https://الرابط
-// بيبدأ بمسح بيانات التجربة، وبيسيبها ممسوحة في الآخر
+// بيبدأ بمسح بيانات التجربة، وبيسيبها ممسوحة في الآخر. مع look بيبص بس من غير ما يغيّر أي حاجة
 import { chromium, devices, expect } from "@playwright/test";
 
 const SITE = process.argv[2], T = "/t/karak-demo", PHONE = process.argv.includes("phone");
@@ -48,7 +48,21 @@ const card = (p, n) => p.getByRole("listitem").filter({ has: p.getByText(`#${n}`
 
 let at = "";
 try {
-  at = "مسح"; const owner = await person("owner");
+  at = "بصة"; const owner = await person("owner");
+  if (process.argv.includes("look")) {
+    let api; owner.on("request", (r) => { if (r.url().includes("/rest/v1/") && r.headers().apikey) api ??= { url: r.url().split("/rest/v1/")[0], key: r.headers().apikey }; });
+    await owner.goto("/demo"); await expect(owner.getByRole("link", { name: "ادخل" })).toHaveCount(6); step("صفحة البداية");
+    await enter(owner, "owner");
+    await owner.goto(`${T}/staff`); await expect(owner.getByRole("button", { name: "غيّر الاسم" }).first()).toBeVisible(); step("الموظفين: الشاشة الجديدة");
+    for (const path of ["stock", "orders", "reports", "alerts"]) { const r = await owner.goto(`${T}/${path}`); expect(r.status()).toBe(200); await expect(owner.getByText("جاري التحميل…")).toHaveCount(0); await expect(owner.locator("main h1, main h2").first()).toBeVisible(); }
+    step("البضاعة والطلبات والتقارير والتنبيهات بتفتح");
+    if (api) { // من غير دخول: الدالة لازم ترفض (42501)، مش «مش موجودة»
+      const r = await fetch(`${api.url}/rest/v1/rpc/set_order_car`, { method: "POST", headers: { apikey: api.key, "content-type": "application/json" }, body: JSON.stringify({ p_order: "00000000-0000-0000-0000-000000000000", p_type: null, p_color: null }) });
+      expect(await r.text()).toContain("42501"); step("حفظ السيارة موجود ومقفول على الغريب");
+    } else console.log("- حفظ السيارة ما اتفحصش");
+    await browser.close(); process.exit(errors.length ? 1 : 0);
+  }
+  at = "مسح";
   await owner.goto("/demo/reset"); await owner.getByRole("button").click(); await owner.waitForURL("**/demo");
   await expect(owner.getByRole("link", { name: "ادخل" })).toHaveCount(6); step("صفحة البداية والبدء من جديد");
 

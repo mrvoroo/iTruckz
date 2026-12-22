@@ -1,11 +1,11 @@
-name: التجربة الأونلاين (الدورة كلها على الرابط)
+name: التجربة الأونلاين (بصة على الرابط)
 on:
   push:
     branches: [claude/project-thread-i47eb3]
     paths: [".github/workflows/demo-online.yml"]
 
 jobs:
-  cycle: # بيمسح بيانات التجربة قبل وبعد. زوّد الرقم ده عشان يشتغل تاني: 3
+  cycle: # بيبص بس وما بيمسحش حاجة. زوّد الرقم ده عشان يشتغل تاني: 4. الدورة الكاملة من غير look بتمسح بيانات التجربة
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -14,9 +14,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install chromium
-      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app
-      - run: sleep 120 # المسح مرتين ورا بعض بيبطّأ قاعدة التجربة دقيقة أو اتنين
-      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app phone
+      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app look
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: /tmp/demo-fail-*.png }
