@@ -59,7 +59,7 @@ test("البضاعة: مقفولة = ولا كلمة. تشتغل ← بيع ← 
   await runner.getByRole("button", { name: "العدّ نهائي، احفظ" }).click();
   await expect(runner.getByText("انحفظ عدّ البضاعة")).toBeVisible();
   await expect(runner.locator("main")).not.toContainText(/145|باقي تعدّ البضاعة/);
-  await runner.goto(`${t.base}/stock`);
+  await runner.goto(`${t.base}/stock`, { waitUntil: "commit" });
   await expect(runner).toHaveURL(new RegExp(`${t.base}/order$`));
 
   await owner.goto(`${t.base}/alerts`);

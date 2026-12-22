@@ -13,7 +13,7 @@ function tellReact(el: HTMLInputElement, known: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+function Input({ className, type, ref, ...props }: React.ComponentProps<"input">) {
   const own = React.useRef<HTMLInputElement>(null)
   const { value } = props
   const first = React.useRef(value)
@@ -29,7 +29,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
-      ref={own}
+      ref={(el) => { own.current = el; if (typeof ref === "function") return ref(el); if (ref) ref.current = el }}
     />
   )
 }
