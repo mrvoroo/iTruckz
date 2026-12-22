@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
+import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { AlertsPanel, type RejectedItem, type Rules } from "@/components/alerts/alerts-panel";
 import { PAYMENT_LABEL } from "@/components/orders/labels";
-import { alertText } from "@/lib/alert-text";
+import { ALERT_GUIDE } from "@/components/alerts/alert-guide";
+import { alertText, type AlertKind } from "@/lib/alert-text";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager } from "@/lib/session";
 import { SLUG_RE } from "@/lib/slug";
@@ -39,10 +41,14 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <ManageShell tenantName={me.member.tenant.name} base={base} title="التنبيهات" subtitle="أي شي غريب في الكاش أو الطلبات: إيش صار ومين ومتى.">
       <AlertsPanel slug={slug} owner={me.member.role === "owner"} rules={(rules as Rules | null) ?? DEFAULT_RULES}
-        alerts={(rows ?? []).map((a) => ({
-          id: a.id, severity: a.severity, text: alertText(a.kind, (a.data ?? {}) as Record<string, unknown>, names), who: names.get(a.actor) ?? null,
+        alerts={(rows ?? []).map((a) => {
+          const guide = ALERT_GUIDE[a.kind as AlertKind];
+          const amount = guide?.amount ? (a.data as Record<string, unknown> | null)?.[guide.amount] : null;
+          return {
+          id: a.id, severity: a.severity, title: guide?.title ?? "تنبيه يحتاج مراجعة", todo: guide?.todo ?? null, amount: amount ? Math.abs(Number(amount)) : null, text: alertText(a.kind, (a.data ?? {}) as Record<string, unknown>, names), who: names.get(a.actor) ?? null,
           truck: truckName(a.truck_id), at: a.at, seen: a.seen_at !== null, resolved: a.resolved_at !== null,
-        }))}
+          };
+        })}
         rejected={(rejected ?? []).map((r): RejectedItem => {
           const p = (r.payload ?? {}) as Payload;
           return {
@@ -57,7 +63,7 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function AlertsPage(props: PageProps<"/t/[slug]/alerts">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Alerts params={props.params} />
     </Suspense>
   );

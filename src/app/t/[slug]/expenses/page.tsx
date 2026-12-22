@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
+import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { ExpensesManager } from "@/components/accounts/expenses-manager";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -29,7 +30,7 @@ async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
   const fromDrawer = new Set((drawer ?? []).map((d) => d.expense_id));
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="المصاريف" subtitle="بنزين وغاز ومولد وإيجار ورواتب. بتتخصم من صافي الربح في التقارير.">
+    <ManageShell tenantName={me.member.tenant.name} base={base} title="المصاريف" subtitle="بنزين وغاز وإيجار ورواتب. تنخصم من صافي الربح في التقارير.">
       <ExpensesManager slug={slug} today={today} trucks={trucks ?? []}
         expenses={(rows ?? []).map((e) => ({ id: e.id, category: e.category, amount: Number(e.amount), note: e.note, spentOn: e.spent_on, truckId: e.truck_id, drawer: fromDrawer.has(e.id) }))} />
     </ManageShell>
@@ -38,7 +39,7 @@ async function Expenses({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function ExpensesPage(props: PageProps<"/t/[slug]/expenses">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Expenses params={props.params} />
     </Suspense>
   );

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
+import { CircleAlert } from "lucide-react";
+import { Notice, PageSkeleton } from "@/components/kit";
 import { TruckHeader } from "@/components/truck/truck-header";
 import { OfflineBar } from "@/components/orders/offline-bar";
 import { OrdersNav } from "@/components/orders/orders-nav";
@@ -44,11 +46,12 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-xl gap-4 p-5">
+      <main className="mx-auto grid max-w-xl gap-5 p-5 pb-12">
+        <h1 className="sr-only">الوردية</h1>
         <OrdersNav base={base} active="shift" role={m.role} truckName={truck?.name} />
         <OfflineBar slug={slug} />
         {!truck ? (
-          <p className="rounded-2xl bg-warn-bg p-4 font-semibold text-warn">إنت مش مربوط بعربة. كلّم صاحب العربة.</p>
+          <Notice tone="warn" icon={CircleAlert}>ما أنت مربوط بعربة. كلّم صاحب العربة.</Notice>
         ) : (
           <ShiftPanel
             slug={slug}
@@ -74,7 +77,7 @@ async function Shift({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function ShiftPage(props: PageProps<"/t/[slug]/shift">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Shift params={props.params} />
     </Suspense>
   );

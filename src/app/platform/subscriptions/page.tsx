@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { BarChart } from "@/components/accounts/bar-chart";
@@ -34,8 +35,8 @@ async function Subscriptions() {
   return (
     <PlatformShell base={base} active="subscriptions">
       <div>
-        <h1 className="font-display text-2xl font-bold">الاشتراكات</h1>
-        <p className="text-sm text-ink-3">مين في التجربة، ومين مشترك، وباقي له قد إيه، ومين محتاج تكلّمه.</p>
+        <h1 className="font-display text-3xl font-bold">الاشتراكات</h1>
+        <p className="text-ink-3">مين في التجربة، ومين مشترك، وباقي له قد إيه، ومين محتاج تكلّمه.</p>
       </div>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="محتاجين متابعة" value={String(soon.length)} hint="تجربة قربت تخلص أو اشتراك قرب ينتهي" tone={soon.length ? "warn" : undefined} />
@@ -54,17 +55,17 @@ async function Subscriptions() {
       {s ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="الدخل الشهري (آخر 12 شهر)">
-            <BarChart title="الدخل الشهري" bars={s.income_months.map((m) => ({ key: m.month, label: MONTHS[Number(m.month.slice(5)) - 1].slice(0, 3), value: N(m.income), tip: sar(N(m.income)) }))} />
+            <BarChart title="الدخل الشهري" labelEvery={2} bars={s.income_months.map((m) => ({ key: m.month, label: MONTHS[Number(m.month.slice(5)) - 1].slice(0, 8), value: N(m.income), tip: sar(N(m.income)) }))} />
           </Panel>
           <Panel title="آخر المدفوعات">
             {s.payments.length ? (
-              <ul className="grid max-h-80 gap-2 overflow-y-auto text-sm">
+              <ul className="grid max-h-96 grid-cols-1 gap-2 overflow-y-auto text-sm">
                 {s.payments.map((p, i) => (
                   <li key={i}>
-                    <Link href={`${base}/tenants/${p.tenant_id}`} className="flex items-center gap-2 rounded-xl bg-muted p-2.5 hover:bg-sky-50">
+                    <Link href={`${base}/tenants/${p.tenant_id}`} className="flex items-center gap-3 rounded-2xl bg-muted p-3 transition-colors hover:bg-sky-100">
                       <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.tenant} · {PLAN[p.plan]}</p>
-                        <p className="truncate text-xs text-ink-3">{METHOD[p.method] ?? p.method}{p.reference ? ` · ${p.reference}` : ""} · {fmtDay(p.at)} · لحد {fmtDay(p.until)}</p></div>
-                      <span className="num shrink-0 font-display font-bold">{sar(N(p.amount))}</span>
+                        <p className="text-xs leading-relaxed text-ink-2">{METHOD[p.method] ?? p.method}{p.reference ? ` · ${p.reference}` : ""} · {fmtDay(p.at)} · لحد {fmtDay(p.until)}</p></div>
+                      <span className="shrink-0 font-display font-bold">{sar(N(p.amount))}</span>
                     </Link>
                   </li>
                 ))}
@@ -82,12 +83,12 @@ type Item = { t: TenantRow; s: ReturnType<typeof subState> };
 function Row({ base, t, s: st }: Item & { base: string }) {
   return (
     <li>
-      <Link href={`${base}/tenants/${t.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-card p-3 transition hover:border-sky-300">
+      <Link href={`${base}/tenants/${t.id}`} className="grid gap-2 rounded-2xl bg-muted p-3.5 transition-colors hover:bg-sky-100 sm:flex sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{t.name}</p>
-          <p className="truncate text-xs text-ink-3">{PLAN[t.plan]} · {sar(N(t.price))} / شهر · {t.city ?? "—"} · {N(t.orders)} طلب في 30 يوم</p>
+          <p className="font-display text-lg font-bold leading-snug">{t.name}</p>
+          <p className="text-sm leading-snug text-ink-2">{PLAN[t.plan]} · {sar(N(t.price))} / شهر · {t.city ?? "—"} · {N(t.orders)} طلب في 30 يوم</p>
         </div>
-        <Pill tone={st.tone}>{st.label}</Pill>
+        <span className="justify-self-start"><Pill tone={st.tone}>{st.label}</Pill></span>
       </Link>
     </li>
   );
@@ -102,5 +103,5 @@ function Section({ base, title, items, empty }: { base: string; title: string; i
 }
 
 export default function SubscriptionsPage() {
-  return <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}><Subscriptions /></Suspense>;
+  return <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}><Subscriptions /></Suspense>;
 }

@@ -1,0 +1,30 @@
+import type { AlertKind } from "@/lib/alert-text";
+
+/** عنوان قصير لكل تنبيه، ووش يسوي صاحب العربة. الأرقام والتفاصيل من alertText. amount = اسم الرقم الجاي من السيرفر */
+export const ALERT_GUIDE: Record<AlertKind, { title: string; todo: string; amount?: string }> = {
+  shortage: { title: "عجز في الدرج", todo: "اسأله عن الفرق قبل الوردية الجاية", amount: "difference" },
+  overage: { title: "زيادة في الدرج", todo: "اسأله عن بيع ما تسجّل", amount: "difference" },
+  repeat_shortage: { title: "عجز متكرر", todo: "عدّ الدرج معه الوردية الجاية" },
+  opening_gap: { title: "الفكّة ما طابقت", todo: "اسأل اللي قفّل واللي فتح", amount: "gap" },
+  device_gap: { title: "طلبات ما وصلت", todo: "افتح جهاز العربة وشغّل النت" },
+  rejected_order: { title: "طلب ما انقبل", todo: "سجّله من جديد لو انقبضت فلوسه", amount: "total" },
+  no_shift: { title: "كاش من غير وردية", todo: "خلّه يبدأ الوردية قبل البيع", amount: "cash" },
+  cancel_after_prep: { title: "إلغاء بعد التجهيز", todo: "اسأله وين راح الطلب", amount: "total" },
+  many_cancels: { title: "إلغاء كثير", todo: "شوف أسباب الإلغاء في السجل" },
+  method_change: { title: "تغيّرت طريقة الدفع", todo: "طابقها مع الشبكة أو البنك", amount: "total" },
+  price_mismatch: { title: "فرق في السعر", todo: "حدّث الصفحة على جهاز العربة", amount: "total" },
+  refund: { title: "فلوس رجعت لعميل", todo: "تأكد من السبب", amount: "total" },
+  ready_unpaid: { title: "طلب جاهز ما اندفع", todo: "حصّله أو ألغه", amount: "total" },
+  shift_open_long: { title: "وردية طوّلت", todo: "خلّه يعدّ ويقفّل" },
+  late_cash: { title: "كاش وصل متأخر", todo: "انحسب في فرق ورديته، راجعه", amount: "cash" },
+  outside_shift: { title: "كاش برّا الوردية", todo: "تأكد إنه دخل الدرج", amount: "cash" },
+  late_upload: { title: "طلب وصل متأخر", todo: "افتح الجهاز كل يوم على النت" },
+  old_price: { title: "بيع بسعر قديم", todo: "حدّث الصفحة على جهاز العربة" },
+  new_device: { title: "جهاز جديد", todo: "لو ما تعرفه غيّر رموز الموظفين" },
+  off_hours: { title: "بيع بعد التقفيل", todo: "اسأله ليش باع من غير وردية" },
+  rules_changed: { title: "القواعد تغيّرت", todo: "راجعها في آخر الصفحة" },
+  unpaid_at_close: { title: "وردية تقفّلت وفيها طلبات ما اندفعت", todo: "اسأله هل قبض فلوسها", amount: "total" },
+  big_expense: { title: "مصاريف كثيرة من الدرج", todo: "اطلب الفواتير", amount: "total" },
+  admin_handover: { title: "استلام كاش بنفسه", todo: "تأكد إن المبلغ وصلك", amount: "amount" },
+  movement_void: { title: "تراجع عن حركة درج", todo: "تأكد من السبب", amount: "amount" },
+};
