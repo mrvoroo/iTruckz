@@ -25,13 +25,11 @@ DB="restore_check_$$_$RANDOM"
 DROP='"${SERVER[@]}" -c "drop database if exists $DB with (force)"'
 URL="$(sed -E "s#^(postgres(ql)?://[^/]*/)[^?]*#\1$DB#" <<<"$RESTORE_SERVER_URL")"
 
-# الأدوار اللي Supabase بيعملها: الصلاحيات في النسخة مكتوبة بأساميها
+# الأدوار اللي Supabase بيعملها: الصلاحيات في النسخة مكتوبة بأساميها. الأدوار على مستوى السيرفر، فاللي بنزوّده بنشيله
+ROLES="$("${SERVER[@]}" -c "select r from unnest(array['anon', 'authenticated', 'service_role', 'authenticator', 'dashboard_user', 'supabase_admin', 'supabase_auth_admin', 'nightly_reader', 'postgres']) r where r not in (select rolname from pg_roles)")"
+for r in $ROLES; do "${SERVER[@]}" -c "create role $r nologin"; done
+DROP="$DROP"'; for r in $ROLES; do "${SERVER[@]}" -c "drop role $r"; done'
 psql "$URL" -X -q -v ON_ERROR_STOP=1 <<'SQL'
-do $$ declare r text; begin
-  foreach r in array array['anon', 'authenticated', 'service_role', 'authenticator', 'dashboard_user', 'supabase_admin', 'supabase_auth_admin', 'nightly_reader', 'postgres'] loop
-    if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if;
-  end loop;
-end $$;
 drop schema public;
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;

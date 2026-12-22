@@ -40,7 +40,7 @@ export function EInvoiceLinkPanel({ link }: { link: EInvoiceLink }) {
         <Badge tone={pause ? "good" : "warn"}>{pause ? "الربط شغّال" : "الربط متوقف"}</Badge>
         <Badge tone={CERT[link.cert][0]}>{CERT[link.cert][1]}{link.expires_at ? ` · ${fmtDay(link.expires_at)}` : ""}</Badge>
       </p>
-      <p className="text-sm text-ink-2">{link.waiting ? `${link.waiting} فاتورة تنتظر الإرسال.` : "ما فيه فواتير تنتظر."} {pause ? "الإيقاف ما يوقف البيع: الفواتير تنتظر لين يرجع." : "الفواتير تنتظر، ومهلة الهيئة 24 ساعة."}</p>
+      <p className="text-sm text-ink-2">{link.waiting ? `${link.waiting} فاتورة تنتظر الإرسال.` : "ما فيه فواتير تنتظر."} {pause ? "الإيقاف ما يوقف البيع: الفواتير تنتظر لين يرجع." : "الفواتير الجديدة ما تنرسل لين ترجّع الربط، ومهلة الهيئة 24 ساعة."}</p>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => {
         e.preventDefault();
         start(async () => { setError(null); const r = await safely(setEInvoicePaused(link.id, pause, reason)); if (r.error) setError(r.error); else setReason(""); });
