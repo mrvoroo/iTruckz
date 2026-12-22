@@ -1,0 +1,137 @@
+import { test, expect, sell, sent, dismiss, openShift, pinLogin, linkDevice, rows, newTruck, signInBrowser, PIN, ITEM } from "./world.mjs";
+
+test("المندوب: رمز غلط، وردية إجبارية، بيع بكل الطرق، عدّ أعمى، والعجز يوصل المالك", async ({ t, as, page, context }) => {
+  await linkDevice(context, t);
+  await pinLogin(page, t, "runner", "0000");
+  await expect(page.getByText("الرمز غلط")).toBeVisible();
+  for (const d of PIN) await page.getByRole("button", { name: d, exact: true }).click();
+  await page.waitForURL(`**${t.base}/order`);
+
+  // كاش من غير وردية: تتفتح في مكانها والبيع يكمل لوحده
+  await sell(page, "كاش", { plate: "أ ب ج 1234" });
+  await openShift(page.getByRole("dialog"), 100);
+  await expect(sent(page)).toContainText("#1");
+  await dismiss(page, sent(page));
+  await sell(page, "شبكة", { items: 2 });
+  await dismiss(page, sent(page));
+  await sell(page, "بعدين");
+  await expect(sent(page)).toContainText("#3");
+
+  await page.goto(`${t.base}/orders`);
+  await page.getByRole("button", { name: "اتدفع" }).click();
+  await page.getByRole("button", { name: "كاش", exact: true }).click();
+  await expect(page.getByRole("button", { name: "اتدفع" })).toHaveCount(0);
+
+  // الدرج 120: المندوب ما يشوفش الرقم قبل العدّ، ولا يوصل للتقارير
+  await page.goto(`${t.base}/shift`);
+  await expect(page.getByText("الوردية شغّالة")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/المفروض|120/);
+  for (const p of ["reports", "menu", "staff", "alerts", "settings", "activity", "expenses", "bank", "trucks"]) {
+    await page.goto(`${t.base}/${p}`);
+    await expect(page, p).toHaveURL(new RegExp(`${t.base}/order$`));
+  }
+
+  // ياخد 20 ويقفّل
+  await page.goto(`${t.base}/shift`);
+  await page.getByLabel(/عدّ كل الكاش/).fill("100");
+  await page.getByRole("button", { name: "التالي" }).click();
+  await page.getByRole("button", { name: /العدّ نهائي/ }).click();
+  await expect(page.getByText("الوردية تقفّلت")).toBeVisible();
+  await expect(page.getByText(/عجز 20/).first()).toBeVisible();
+
+  const owner = await as("owner", { path: "/alerts" });
+  await expect(owner.getByText(/عجز 20/).first()).toBeVisible();
+  const [s] = await rows(`shifts?tenant_id=eq.${t.tenant}&select=expected_cash,counted_cash`);
+  expect(s).toEqual({ expected_cash: 120, counted_cash: 100 });
+});
+
+test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما يقدرش يقبض ولا يلغي", async ({ t, as }) => {
+  const kitchen = await as("kitchen");
+  await kitchen.waitForURL(`**${t.base}/kitchen`);
+  await kitchen.getByRole("button", { name: "ابدأ الشغل" }).click();
+  await expect(kitchen.getByText("ما فيه طلبات جديدة")).toBeVisible();
+
+  const runner = await as("runner");
+  await sell(runner, "بعدين");
+  await expect(sent(runner)).toBeVisible();
+  // من غير تحديث للصفحة
+  await kitchen.getByRole("button", { name: "ابدأ التجهيز" }).click({ timeout: 15_000 });
+  await kitchen.getByRole("button", { name: "جاهز" }).click();
+  await expect(kitchen.getByText("ينتظر المندوب يسلّمه")).toBeVisible();
+  await expect(kitchen.getByText("ر.س")).toHaveCount(0);
+
+  await kitchen.goto(`${t.base}/order`);
+  await expect(kitchen).toHaveURL(new RegExp("/kitchen$"));
+  await kitchen.goto(`${t.base}/shift`);
+  await expect(kitchen).toHaveURL(new RegExp("/kitchen$"));
+
+  // من غير دفع مفيش تسليم
+  await runner.goto(`${t.base}/orders`);
+  await expect(runner.getByRole("button", { name: "اتسلّم" })).toBeDisabled();
+});
+
+test("الأدمن: يلغي طلب مدفوع ويرجّع الفلوس، وما يوصلش لإعدادات المالك", async ({ t, as }) => {
+  const runner = await as("runner");
+  await sell(runner, "كاش");
+  await openShift(runner.getByRole("dialog"), 0);
+  await expect(sent(runner)).toBeVisible();
+  // المندوب نفسه مالوش زرار إلغاء على المدفوع
+  await runner.goto(`${t.base}/orders`);
+  await expect(runner.getByRole("button", { name: "يتجهز" })).toBeVisible();
+  await expect(runner.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(0);
+
+  const admin = await as("admin", { path: "/orders" });
+  await admin.getByRole("button", { name: "إلغاء الطلب" }).click();
+  await admin.getByRole("radio", { name: "أيوه، رجّعتها" }).click();
+  await admin.getByLabel("سبب الإلغاء").fill("العميل مشي");
+  await admin.locator("form").getByRole("button", { name: /إلغاء|الغ|ألغ/ }).click();
+  await expect(admin.getByRole("tab", { name: "شغّالة (0)" })).toBeVisible();
+  const pays = await rows(`payments?tenant_id=eq.${t.tenant}&select=kind,amount&order=amount.desc`);
+  expect(pays).toEqual([{ kind: "sale", amount: 10 }, { kind: "refund", amount: -10 }]);
+
+  for (const p of ["settings", "trucks"]) {
+    await admin.goto(`${t.base}/${p}`);
+    await expect(admin, p).toHaveURL(new RegExp(`${t.base}$`));
+  }
+  await admin.goto(`${t.base}/staff`);
+  await expect(admin.getByRole("listitem").filter({ hasText: "المالك" }).getByRole("button")).toHaveCount(0);
+});
+
+test("المالك يوقف الموظف: جلسته تقف في نفس اللحظة", async ({ t, as }) => {
+  const runner = await as("runner");
+  const owner = await as("owner", { path: "/staff" });
+  await owner.getByRole("listitem").filter({ hasText: "سالم" }).getByRole("button", { name: "أوقف الموظف" }).click();
+  await expect(owner.getByText("موقوف")).toBeVisible();
+  await sell(runner, "بعدين"); // الشاشة لسه مفتوحة قدامه
+  await expect(sent(runner)).toHaveCount(0);
+  await runner.goto(`${t.base}/orders`);
+  await expect(runner.getByRole("tab", { name: /شغّالة/ })).toHaveCount(0);
+  await runner.goto(t.base);
+  await expect(runner.getByRole("button", { name: /ماجد/ })).toBeVisible(); // رجع لأسماء الموظفين
+  await expect(runner.getByRole("button", { name: /سالم/ })).toHaveCount(0);
+  expect(await rows(`orders?tenant_id=eq.${t.tenant}&select=id`)).toEqual([]);
+});
+
+test("الغريب: من غير دخول، ومالك عربة تانية، وجهاز ملغي", async ({ t, page, browser, contextOptions }) => {
+  const pages = ["", "/order", "/orders", "/kitchen", "/shift", "/reports", "/menu", "/staff", "/alerts", "/settings", "/activity", "/expenses", "/bank", "/trucks"];
+  const blocked = async (p) => {
+    for (const x of pages) {
+      await p.goto(t.base + x);
+      await expect(p.getByRole("heading", { name: "دخول صاحب العربة" }), x || "/").toBeVisible();
+      await expect(p.locator("body"), x || "/").not.toContainText(ITEM);
+    }
+  };
+  await blocked(page);
+
+  const other = await newTruck();
+  const c = await browser.newContext(contextOptions);
+  await signInBrowser(c, other.owner);
+  await blocked(await c.newPage());
+  await c.close();
+
+  await fetch(`${process.env.API_URL}/rest/v1/devices?id=eq.${t.device}`, { method: "PATCH", headers: { apikey: process.env.SERVICE_ROLE_KEY, authorization: `Bearer ${t.token}`, "content-type": "application/json" }, body: JSON.stringify({ revoked_at: new Date().toISOString() }) });
+  await linkDevice(page.context(), t);
+  await page.goto(t.base);
+  await expect(page.getByRole("heading", { name: "دخول صاحب العربة" })).toBeVisible();
+  await expect(page.getByText("سالم")).toHaveCount(0);
+});
