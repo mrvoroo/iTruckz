@@ -87,7 +87,7 @@ export async function countDrawer(page, amount) {
 }
 export async function dismiss(page, box) { await expect(box).toBeVisible(); await box.getByRole("button", { name: "إخفاء" }).click(); await expect(box).toBeHidden(); }
 export async function openShift(form, amount) {
-  await form.getByLabel(/كم الفكّة/).fill(String(amount));
+  await form.getByLabel(/كم كاش البداية/).fill(String(amount));
   await form.getByRole("button", { name: "ابدأ الوردية" }).click();
 }
 

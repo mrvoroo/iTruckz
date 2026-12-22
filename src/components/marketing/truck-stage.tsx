@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const PHASES = [
   { title: "انطلب", text: "من السيارة، باللوحة" },
   { title: "يتجهز", text: "المطبخ سمعه فوراً" },
-  { title: "انسلّم", text: "والحساب مسجّل" },
+  { title: "تم التسليم", text: "والحساب مسجّل" },
 ];
 
 /**

@@ -25,7 +25,7 @@ export async function DailySummary({ tenantId, base }: { tenantId: string; base:
         </div>
         <p className="flex items-center gap-2 text-sm text-ink-3">الدرج عند التقفيل <DifferenceBadge value={d.difference} /></p>
         <dl className="grid grid-cols-2 gap-x-5 sm:grid-cols-4">
-          {([["المبيعات", d.revenue, "ر.س"], ["الطلبات", d.orders ?? d.sold, ""], ["انسلّم لكم", d.handed, "ر.س"], ["باقي في الدرج", d.drawer, "ر.س"]] as const).map(([k, v, u]) => (
+          {([["المبيعات", d.revenue, "ر.س"], ["الطلبات", d.orders ?? d.sold, ""], ["استلمته الإدارة", d.handed, "ر.س"], ["باقي في الدرج", d.drawer, "ر.س"]] as const).map(([k, v, u]) => (
             <div key={k} className="border-t border-line py-2"><dt className="text-sm text-ink-3">{k}</dt><dd className="font-display text-lg font-bold"><span className="num">{sar(v)}</span> <small className="font-normal text-ink-3">{u}</small></dd></div>
           ))}
         </dl>

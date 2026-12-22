@@ -24,7 +24,7 @@ export type Movement = {
 
 const MOVE: Record<MoveKind, { label: string; title: string; icon: LucideIcon }> = {
   expense: { label: "مصروف", title: "مصروف من الدرج", icon: Receipt },
-  in: { label: "إضافة فكّة", title: "فكّة دخلت الدرج", icon: Coins },
+  in: { label: "إضافة كاش", title: "كاش دخل الدرج", icon: Coins },
   handover: { label: "تسليم كاش", title: "تسليم كاش", icon: HandCoins },
 };
 
@@ -97,7 +97,7 @@ function MoveForm({ slug, shiftId, kind, manager, receivers, onDone }: {
       </div>
       {kind !== "handover" ? (
         <Input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} aria-label="ملاحظة"
-          placeholder={kind === "in" ? "من وين الفكّة؟ (اختياري)" : manager ? "ملاحظة (اختياري)" : "راح في إيش؟"} />
+          placeholder={kind === "in" ? "من وين الكاش؟ (اختياري)" : manager ? "ملاحظة (اختياري)" : "راح في إيش؟"} />
       ) : null}
       {withPin ? (
         <div className="grid gap-3">

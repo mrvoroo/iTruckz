@@ -70,7 +70,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
     case "shift": {
       if (e.action === "open") {
         const gap = Number(d.opening_gap ?? 0);
-        return { icon: Unlock, tone: gap ? "warn" : undefined, text: `فتح الوردية · فكّة ${money(Number(d.opening_cash ?? 0))} ر.س${gap ? ` · ${gap < 0 ? "ناقص" : "زايد"} ${money(Math.abs(gap))} عن اللي انترك` : ""}` };
+        return { icon: Unlock, tone: gap ? "warn" : undefined, text: `فتح الوردية · كاش البداية ${money(Number(d.opening_cash ?? 0))} ر.س${gap ? ` · ${gap < 0 ? "ناقص" : "زايد"} ${money(Math.abs(gap))} عن اللي انترك` : ""}` };
       }
       const diff = Number(d.difference ?? 0);
       return { icon: Lock, tone: diff < 0 ? "bad" : diff > 0 ? "warn" : undefined,
@@ -81,7 +81,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       const note = d.note ? ` · «${d.note}»` : "";
       if (e.action === "void") return { icon: HandCoins, tone: "warn", text: `تراجع عن حركة درج · ${amount}${note}` };
       if (e.action === "handover") return { icon: HandCoins, text: `سلّم كاش ${amount} لـ ${names.get(String(d.received_by)) ?? "المدير"}${d.after_close ? " بعد التقفيل" : ""}${note}` };
-      if (e.action === "in") return { icon: HandCoins, text: `أضاف فكّة للدرج · ${amount}${note}` };
+      if (e.action === "in") return { icon: HandCoins, text: `أضاف كاش للدرج · ${amount}${note}` };
       return { icon: Receipt, text: `مصروف من الدرج · ${EXPENSE_LABEL[String(d.category)] ?? ""} ${amount}${note}` };
     }
     case "rejected":

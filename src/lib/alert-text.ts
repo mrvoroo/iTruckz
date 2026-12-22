@@ -39,7 +39,7 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
     case "unpaid_at_close": return `الوردية تقفّلت وفيها ${sum(d.count)} طلب ما اندفع بـ ${sum(d.total)} ر.س`;
     case "big_expense": return `مصاريف المندوب من الدرج وصلت ${sum(d.total)} ر.س في الوردية. آخرها ${sum(d.amount)}${d.note ? ` · «${d.note}»` : ""}`;
     case "admin_handover": return `سجّل إنه استلم كاش ${sum(d.amount)} ر.س من الدرج بنفسه`;
-    case "movement_void": return `تراجع عن ${d.kind === "handover" ? "تسليم كاش" : d.kind === "expense" ? "مصروف" : "إضافة فكّة"} ${sum(d.amount)} ر.س${reason}`;
+    case "movement_void": return `تراجع عن ${d.kind === "handover" ? "تسليم كاش" : d.kind === "expense" ? "مصروف" : "إضافة كاش"} ${sum(d.amount)} ر.س${reason}`;
     case "free_order": return `${order} انعطى مجاني · ${sum(d.amount)} ر.س${reason}${d.approved_by ? ` · وافق ${who(d.approved_by)}` : ""}`;
     case "many_discounts": return `خصومات كثيرة اليوم: ${sum(d.amount)} ر.س من مبيعات ${sum(d.sales)}`;
     case "item_removed": {

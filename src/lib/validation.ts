@@ -174,7 +174,7 @@ export const expenseSchema = z.object({
 
 export const cashSchema = amount("المبلغ لازم يكون رقم");
 
-/** حركة على درج الوردية: فكّة داخلة، أو مصروف طالع (بيدخل المصاريف لوحده) */
+/** حركة على درج الوردية: كاش داخل، أو مصروف طالع (بيدخل المصاريف لوحده) */
 export const cashMovementSchema = z
   .object({
     shiftId: z.guid(),

@@ -23,7 +23,8 @@ test("البضاعة: مقفولة = ولا كلمة. تشتغل ← بيع ← 
   await owner.getByRole("button", { name: "احفظ" }).click();
   await expect(owner.getByText("«أكواب» صار ينعدّ")).toBeVisible();
   await owner.getByRole("button", { name: "عدّ البضاعة" }).click();
-  await owner.getByLabel("أكواب: كم حبة").fill("100");
+  await owner.getByRole("button", { name: "أكواب: عدّ بالـباكيت" }).click();
+  await owner.getByLabel("أكواب: كم باكيت").fill("2");
   await owner.getByRole("button", { name: "التالي" }).click();
   await owner.getByRole("button", { name: "العدّ نهائي، احفظ" }).click();
   await expect(owner.getByText("انحفظ العدّ")).toBeVisible();
@@ -49,9 +50,10 @@ test("البضاعة: مقفولة = ولا كلمة. تشتغل ← بيع ← 
   await runner.goto(`${t.base}/shift`);
   await countDrawer(runner, 50);
   await runner.getByRole("button", { name: "باقي عدّ البضاعة" }).click();
-  await runner.getByRole("button", { name: "احسبها لي بالباكيت" }).click();
-  await runner.getByLabel("أكواب: كم باكيت مقفول").fill("2");
-  await runner.getByLabel("أكواب: كم حبة مفتوحة").fill("40");
+  await runner.getByRole("button", { name: "أكواب: عدّ بالـباكيت" }).click();
+  await runner.getByLabel("أكواب: كم باكيت").fill("2");
+  await runner.getByRole("button", { name: "أكواب: عدّ بالـحبة" }).click();
+  await runner.getByLabel("أكواب: كم حبة").fill("40");
   await expect(runner.locator("main")).not.toContainText(/145|المفروض|المسجّل|ناقص/);
   await runner.getByRole("button", { name: "التالي" }).click();
   await runner.getByRole("button", { name: "العدّ نهائي، احفظ" }).click();
