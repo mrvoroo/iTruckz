@@ -27,4 +27,8 @@ export const ALERT_GUIDE: Record<AlertKind, { title: string; todo: string; amoun
   big_expense: { title: "مصاريف كثيرة من الدرج", todo: "اطلب الفواتير", amount: "total" },
   admin_handover: { title: "استلام كاش بنفسه", todo: "تأكد إن المبلغ وصلك", amount: "amount" },
   movement_void: { title: "تراجع عن حركة درج", todo: "تأكد من السبب", amount: "amount" },
+  free_order: { title: "طلب مجاني", todo: "تأكد من السبب واللي وافق", amount: "amount" },
+  many_discounts: { title: "خصومات كثيرة", todo: "شوف أسباب الخصم في السجل", amount: "amount" },
+  item_removed: { title: "صنف انشال بعد التجهيز", todo: "اسأله وين راح الصنف" },
+  old_menu: { title: "بيع بمنيو قديم", todo: "حدّث الصفحة على جهاز العربة" },
 };

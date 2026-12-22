@@ -56,9 +56,29 @@ export const productSchema = z.object({
   price: money("السعر لازم يكون رقم"),
   cost: money("التكلفة لازم تكون رقم"),
   categoryId: z.guid().nullable(),
-  hasSugar: z.boolean(),
   active: z.boolean(),
+  /** مجموعات الاختيارات بالترتيب. من غيرها ما تتلمسش */
+  groupIds: z.array(z.guid()).max(20).optional(),
 });
+
+/** مجموعة اختيارات بأسعارها (حجم، إضافات، سكر) */
+export const optionGroupSchema = z
+  .object({
+    id: z.guid().nullable(),
+    name: z.string().trim().min(1, "اكتب اسم المجموعة").max(40),
+    min: z.number().int().min(0).max(20),
+    max: z.number().int().min(1).max(20),
+    ask: z.boolean(),
+    options: z.array(z.object({
+      id: z.guid().nullable(),
+      name: z.string().trim().min(1, "اكتب اسم كل اختيار").max(40),
+      price: money("سعر الاختيار لازم يكون رقم"),
+      cost: money("التكلفة لازم تكون رقم"),
+    })).min(1, "أضف اختيار واحد على الأقل").max(30, "30 اختيار كحد أقصى"),
+    productIds: z.array(z.guid()).max(500),
+  })
+  .refine((g) => g.min <= g.options.length, { message: "عدد الاختيارات أقل من المطلوب" })
+  .refine((g) => g.ask || g.min === 0 || g.options[0].price === 0, { message: "أول اختيار يتحدد لحاله، فلازم يكون بدون زيادة في السعر" });
 
 export const categoryNameSchema = z.string().trim().min(1, "اكتب اسم التصنيف").max(40);
 export const truckNameSchema = z.string().trim().min(1, "اكتب اسم العربة").max(60);
@@ -75,6 +95,26 @@ export const SUGAR_LEVELS = ["normal", "extra", "stevia", "none"] as const;
 export type Sugar = (typeof SUGAR_LEVELS)[number];
 export const PAYMENT_METHODS = ["later", "cash", "card", "transfer"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** جزء من الدفع. المبلغ نص بهللتين («12.50») زي ما الكاشير شافه، والسيرفر بيتأكد إنه مطابق */
+export const paymentPartSchema = z
+  .object({ id: z.guid().optional(), method: z.enum(["cash", "card", "transfer"]), amount: z.string().regex(/^\d{1,7}\.\d{2}$/, "المبلغ غلط"), bankAccountId: z.guid().nullable() })
+  .refine((p) => p.method !== "transfer" || p.bankAccountId !== null, { message: "اختر الحساب اللي تحوّل عليه" });
+export type PaymentPart = z.input<typeof paymentPartSchema>;
+export const paymentPartsSchema = z.array(paymentPartSchema).min(1, "اختر طريقة الدفع").max(3);
+
+export const discountSchema = z.object({
+  kind: z.enum(["percent", "amount"]),
+  value: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/, "اكتب الخصم رقم"),
+  reason: z.string().trim().min(1, "اكتب سبب الخصم").max(200),
+});
+export type Discount = z.input<typeof discountSchema>;
+
+/** رمز مدير على خصم لطلب بعينه. maxAmount = المبلغ اللي المدير شافه */
+export const approveDiscountSchema = z.object({
+  orderId: z.guid(), kind: z.enum(["percent", "amount"]), value: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/),
+  maxAmount: z.string().regex(/^\d{1,7}\.\d{2}$/), approverId: z.guid({ message: "اختر المدير" }), pin: z.string().max(4),
+});
 
 const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
 
@@ -96,12 +136,18 @@ export const orderSchema = z
     // إمتى المنيو ده نزل من السيرفر، والإجمالي اللي الموظف شافه (للمراجعة بس، السعر من السيرفر)
     menuAt: z.iso.datetime().optional(),
     clientTotal: z.number().min(0).max(9_999_999).optional(),
+    parts: paymentPartsSchema.optional(),
+    discount: discountSchema.optional(),
     // اتحفظ على الجهاز واترفع بعدين (فالكاش يتقبل من غير وردية بعلامة)، ورقمه المتسلسل على الجهاز (عشان الناقص يبان)
     offline: z.boolean().optional(),
     deviceId: z.guid().optional(),
     deviceSeq: z.number().int().min(1).max(1_000_000_000).optional(),
     items: z
-      .array(z.object({ productId: z.guid(), qty: z.number().int().min(1).max(99), sugar: z.enum(SUGAR_LEVELS).nullable(), note: optText(80) }))
+      .array(z.object({
+        productId: z.guid(), qty: z.number().int().min(1).max(99), note: optText(80),
+        options: z.array(z.guid()).max(50).optional(),
+        sugar: z.enum(SUGAR_LEVELS).nullable().optional(), // طلب محفوظ على جهاز من قبل ما السكر يبقى مجموعة
+      }))
       .min(1, "السلة فاضية"),
   })
   .refine((o) => o.paymentMethod !== "transfer" || o.bankAccountId !== null, { message: "اختار الحساب اللي اتحوّل عليه", path: ["bankAccountId"] });
@@ -154,6 +200,8 @@ export const alertRulesSchema = z.object({
   expense_limit: z.coerce.number().min(0).max(10_000),
   cancel_pct: z.coerce.number().min(0).max(100),
   cancel_min: z.coerce.number().int().min(1).max(100),
+  discount_limit: z.coerce.number().min(0).max(100),
+  discount_pct: z.coerce.number().min(0).max(100),
   unpaid_minutes: z.coerce.number().int().min(5).max(1440),
   open_hours: z.coerce.number().int().min(1).max(168),
 }).partial();
@@ -164,7 +212,17 @@ export const rejectedSchema = z.object({
   clientTotal: z.number().min(0).max(9_999_999).optional(), paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   plate: optText(40), carType: optText(40), carColor: optText(40), phone: optText(40), deviceCreatedAt: optText(40),
   deviceId: z.guid().optional(), deviceSeq: z.number().int().min(1).max(1_000_000_000).optional(),
-  items: z.array(z.object({ productId: optText(60), qty: z.number() })).max(200).optional(),
+  items: z.array(z.object({ productId: optText(60), qty: z.number(), options: z.array(z.string().max(60)).max(50).optional() })).max(200).optional(),
+  discount: discountSchema.optional().catch(undefined), parts: paymentPartsSchema.optional().catch(undefined),
+});
+
+/** تعديل طلب ما اندفع: تقليل سطر موجود، أو سطر جديد */
+export const editOrderSchema = z.object({
+  changes: z.array(z.union([
+    z.object({ itemId: z.guid(), qty: z.number().int().min(0).max(99) }),
+    z.object({ id: z.guid(), productId: z.guid(), qty: z.number().int().min(1).max(99), options: z.array(z.guid()).max(50), note: optText(80) }),
+  ])).min(1).max(100),
+  reason: optText(200),
 });
 
 /** الرقم الضريبي في السعودية: 15 رقم يبدأ وينتهي بـ 3 */

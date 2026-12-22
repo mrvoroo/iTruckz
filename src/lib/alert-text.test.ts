@@ -10,7 +10,7 @@ test("كل نوع تنبيه في الداتابيز له جملة", () => {
   const sql = readdirSync(dir).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
   const raised = [...sql.matchAll(/raise_alert\((?:p_tenant|s\.tenant_id|o\.tenant_id), (?:[\w.]+|null), '(\w+)'/g)].map((m) => m[1]);
   assert.ok(raised.length >= 8, "الاختبار لقى التنبيهات في الملفات");
-  const audit = ["no_shift", "late_cash", "outside_shift", "late_upload", "old_price", "price_mismatch", "refund", "method_change", "cancel_after_prep"];
+  const audit = ["no_shift", "late_cash", "outside_shift", "late_upload", "old_price", "price_mismatch", "refund", "method_change", "cancel_after_prep", "item_removed", "old_menu"];
   for (const k of [...raised, ...audit, "shortage", "overage"]) assert.ok((ALERT_KINDS as readonly string[]).includes(k), `ناقص: ${k}`);
 });
 
