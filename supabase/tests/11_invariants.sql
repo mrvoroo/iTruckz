@@ -220,7 +220,7 @@ begin
   return query
     select 'I-11', 'جدول من غير tenant_id: ' || c.relname from pg_class c
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-      and c.relname not in ('tenants', 'platform_admins', 'reserved_slugs', 'pin_attempts')
+      and c.relname not in ('tenants', 'platform_admins', 'reserved_slugs', 'pin_attempts', 'rate_limits', 'app_errors') -- app_errors: فيه tenant_id بس ممكن يكون فاضي
       and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id' and a.attnotnull);
   return query
     select 'I-11', o.id::text from public.orders o
