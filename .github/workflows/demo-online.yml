@@ -14,9 +14,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install chromium
+      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app
+      - run: sleep 120 # المسح مرتين ورا بعض بيبطّأ قاعدة التجربة دقيقة أو اتنين
       - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app phone
-      - run: node scripts/demo/online-check.mjs https://itruckz-demo-production.up.railway.app phone
-        if: always()
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: /tmp/demo-fail-*.png }
