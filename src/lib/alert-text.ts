@@ -29,7 +29,7 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
     case "shift_open_long": return "الوردية مفتوحة من وقت طويل وما تقفّلت";
     case "late_cash": return `${order} كاش ${sum(d.cash ?? d.total)} ر.س وصل بعد ما تقفّلت ورديته`;
     case "outside_shift": return `${order} كاش ${sum(d.cash ?? d.total)} ر.س وقته برّا أي وردية`;
-    case "late_upload": return `${order} وصل من الجهاز بعد أكثر من يوم`;
+    case "late_upload": return d.after_expiry ? `${order} انباع بدون نت قبل ما يخلص الاشتراك ووصل بعده` : `${order} وصل من الجهاز بعد أكثر من يوم`;
     case "old_price": return `${order} انباع بسعر قديم`;
     case "new_device": return `جهاز جديد بدأ يبيع${d.number ? ` من طلب #${d.number}` : ""}. لو ما تعرفه اسأل الموظف`;
     case "off_hours": return "بيع بعد ما تقفّلت الوردية ومن غير وردية جديدة";
