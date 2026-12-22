@@ -115,7 +115,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
               { href: `${base}/shift`, icon: Wallet, label: "الوردية" },
               { href: `${base}/reports`, icon: ChartColumn, label: "التقارير" },
               { href: `${base}/expenses`, icon: Receipt, label: "المصاريف" },
-              { href: `${base}/activity`, icon: History, label: "السجل" },
+              { href: `${base}/staff`, icon: Users, label: "الموظفين" },
             ].map((x) => (
               <Link key={x.href} href={x.href} className="relative grid min-h-26 content-center justify-items-center gap-2 rounded-[var(--radius-card)] bg-card p-3 font-semibold shadow-[var(--shadow-card)] ring-1 ring-line/70 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.97]">
                 <x.icon aria-hidden className="size-7 text-sky-700" strokeWidth={1.9} /> {x.label}
@@ -130,9 +130,9 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
           <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-card shadow-[var(--shadow-card)] ring-1 ring-line/70">
             <Row href={`${base}/menu`} icon={UtensilsCrossed} title="المنيو" text={count ? `${count} صنف شغّال` : "أضف أصنافك وأسعارك"} />
             <Row href={`${base}/stock`} icon={Boxes} title="البضاعة" text={stock ? `${stock} ${stock > 2 && stock < 11 ? "أصناف" : "صنف"} تنعدّ مع التقفيل` : "اعرف وش ناقص: أكواب، خبز، لحم"} />
-            <Row href={`${base}/staff`} icon={Users} title="الموظفين" text={staffCount ? `${staffCount} ${staffCount > 2 && staffCount < 11 ? "موظفين" : "موظف"}` : "أضف المندوب والمطبخ"} />
             {m.role === "owner" ? <Row href={`${base}/trucks`} icon={TruckIcon} title="العربات" text={trucks?.length === 1 ? "عربة وحدة" : trucks?.length === 2 ? "عربتين" : `${trucks?.length ?? 0} عربات`} /> : null}
             <Row href={`${base}/bank`} icon={Landmark} title="الحسابات البنكية" text="للدفع بالتحويل" />
+            <Row href={`${base}/activity`} icon={History} title="السجل" text="كل تعديل، ومين سوّاه" />
             {m.role === "owner" ? <Row href={`${base}/settings`} icon={FileText} title="بيانات الفاتورة" text="الاسم والرقم الضريبي" /> : null}
           </ul>
           <Card>

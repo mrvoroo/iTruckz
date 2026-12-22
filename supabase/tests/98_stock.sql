@@ -362,6 +362,27 @@ update public.products set cost = 0.5 where name = 'موية';
 select tests.ok((select public.profit_report(t2, current_date, current_date) -> 'stock_no_cost' = '[]' from g), 'سجّل التكلفة: التنبيه راح');
 reset role;
 
+-- ---------- 14) جرد بعد شراء: أول عدّ يتقارن بالمسجل ----------
+-- اللي حصل في التجربة: اشترى 10 وتلف 1 وكتب 19، والنظام قال «كله مضبوط»
+create or replace function tests.gap(p uuid) returns int language sql security definer as $$ select coalesce(sum(z.diff), 0)::int from g, app.stock_gaps(g.t2, g.k, now() - interval '1 day', 'infinity', p) z $$;
+create or replace function tests.bal2(p uuid) returns int language sql security definer as $$ select app.stock_balance(g.t2, g.k, p) from g $$;
+create or replace function tests.count_t2(n int, p_packs int, p_units int) returns jsonb language sql as $$
+  select public.count_stock(tests.kid(n), k, jsonb_build_array(jsonb_build_object('item_id', small, 'packs', p_packs, 'units', p_units), jsonb_build_object('item_id', big, 'units', tests.bal2(big)), jsonb_build_object('item_id', meat, 'units', 50))) from g $$;
+select tests.as_user(945);
+set role authenticated;
+update g set small = public.save_stock_item(t2, '{"name": "كاسات", "pack_size": 10}'::jsonb || jsonb_build_object('usage', (select jsonb_agg(jsonb_build_object('product_id', id, 'qty', 1)) from public.products where name = 'موية'))),
+  big = (select id from public.stock_items where name = 'علب'), k = (select id from public.trucks limit 1), meat = public.save_stock_item(t2, jsonb_build_object('name', 'شفاطات', 'usage', (select jsonb_agg(jsonb_build_object('product_id', id, 'qty', 1)) from public.products where name = 'موية')));
+select public.buy_stock(tests.kid(960), k, small, 1, 10, false), public.waste_stock(tests.kid(961), k, small, 1, 'انكسر') from g;
+select tests.count_t2(962, 1, 9);
+select tests.ok(tests.bal2(small) = 19 and tests.gap(small) = 10, 'اشترى 10 وتلف 1 وعدّ 19: زايد 10 يبان، مش «كله مضبوط»') from g;
+select tests.ok(tests.gap(meat) = 0, 'صنف من غير شراء مسجل: أول عدّ بداية') from g;
+select tests.count_t2(963, 0, 9);
+select tests.ok(tests.bal2(small) = 9 and tests.gap(small) = 0, 'صلّح العدد لـ 9: مطابق ومفيش فرق') from g;
+select tests.count_t2(964, 0, 6);
+select tests.ok(tests.gap(small) = -3, 'عدّ 6 والمسجل 9: ناقص 3 من أول جرد') from g;
+select tests.ok((select bool_and(z ->> 'staff' is null) from g, jsonb_array_elements(public.stock_overview(t2, k) -> 'gaps') z), 'ومن غير وردية: ما يتحسبش على موظف');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 select tests.ok((select count(*) from tests.check_invariants((select t from g))) = 0, 'الثوابت سليمة: ' || coalesce((select string_agg(rule || ' ' || detail, '، ') from tests.check_invariants((select t from g))), ''));
 \o
