@@ -48,3 +48,12 @@ export async function extendTrial(tenantId: string, days: number): Promise<Actio
   refresh();
   return { ok: true };
 }
+
+export async function setEInvoicePaused(tenantId: string, pause: boolean, reason: string): Promise<ActionResult> {
+  if (!z.guid().safeParse(tenantId).success) return { error: "العميل غلط" };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("platform_einvoice_state", { p_tenant: tenantId, p_pause: pause, p_reason: reason });
+  if (error) return { error: errorText(error.message) };
+  refresh();
+  return { ok: true };
+}

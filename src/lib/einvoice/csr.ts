@@ -51,7 +51,7 @@ export function createCsr(input: CsrInput): { privateKeyPem: string; csrPem: str
   );
   const extension = (id: string, value: Buffer) => der(0x30, oid(id), der(0x04, value));
   const extensions = der(0x30,
-    extension("1.3.6.1.4.1.311.20.2", printable(TEMPLATE[input.environment])),
+    extension("1.3.6.1.4.1.311.20.2", utf8(TEMPLATE[input.environment])),
     extension("2.5.29.17", der(0x30, der(0xa4, alternative))),
   );
   const info = der(0x30, der(0x02, Buffer.from([0])), subject, publicKey.export({ type: "spki", format: "der" }),

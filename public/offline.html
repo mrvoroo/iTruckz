@@ -12,7 +12,7 @@
     .icon { width: 4rem; height: 4rem; margin: 0 auto 1rem; display: grid; place-items: center; border-radius: 1rem; background: #fef3c7; color: #b45309; }
     h1 { margin: 0 0 .5rem; font-size: 1.4rem; }
     p { margin: 0 0 1.5rem; color: #475569; line-height: 1.7; }
-    button { width: 100%; height: 3.5rem; border: 0; border-radius: .9rem; background: #0369a1; color: #fff; font: inherit; font-weight: 700; font-size: 1.05rem; }
+    .button { display: grid; place-items: center; height: 3.5rem; text-decoration: none; border-radius: .9rem; background: #0369a1; color: #fff; font: inherit; font-weight: 700; font-size: 1.05rem; }
   </style>
 </head>
 <body>
@@ -22,7 +22,8 @@
     </div>
     <h1>ما فيه نت</h1>
     <p>هذي الصفحة تحتاج نت. شاشة «طلب جديد» تشتغل بدون نت إذا فتحتها مرة والنت شغّال.</p>
-    <button type="button" onclick="location.reload()">جرّب مرة ثانية</button>
+    <!-- رابط لنفس الصفحة بدل سكربت: سياسة المتصفح (CSP) بتمنع onclick -->
+    <a class="button" href="">جرّب مرة ثانية</a>
   </main>
 </body>
 </html>

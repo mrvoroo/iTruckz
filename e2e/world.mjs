@@ -91,22 +91,34 @@ export async function openShift(form, amount) {
   await form.getByRole("button", { name: "ابدأ الوردية" }).click();
 }
 
-// t = عربة جاهزة · as(role) = صفحة في متصفح لوحده بدور معيّن · أي خطأ JS في الصفحة بيفشّل الاختبار
+// أي خطأ JS، أو حاجة سياسة المتصفح (CSP) منعتها
+export function watch(page, errors, who = "") {
+  // Safari بيسجل أي نداء اتلغى عشان الصفحة اتنقلت كأنه خطأ. ده مش خطأ في الموقع
+  page.on("pageerror", (e) => { if (!/^\/localhost:3100\/.* due to access control checks\.$/.test(e.message)) errors.push(`${who}: ${e.message}`); });
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(`${who} مخالفة CSP: ${m.text()}`); });
+}
+
+// t = عربة جاهزة · as(role) = صفحة في متصفح لوحده بدور معيّن · أي خطأ JS أو مخالفة CSP بيفشّل الاختبار
 export const test = base.extend({
+  page: async ({ page }, provide) => {
+    const errors = [];
+    watch(page, errors);
+    await provide(page);
+    expect(errors, "أخطاء في الصفحة").toEqual([]);
+  },
   t: async ({}, provide) => { await provide(await newTruck()); },
   as: async ({ browser, contextOptions, t }, provide) => {
     const errors = [], open = [];
     await provide(async (role, { path } = {}) => {
       const context = await browser.newContext(contextOptions); open.push(context);
       const page = await context.newPage();
-      // Safari بيسجل أي نداء اتلغى عشان الصفحة اتنقلت كأنه خطأ. ده مش خطأ في الموقع
-      page.on("pageerror", (e) => { if (!/^\/localhost:3100\/.* due to access control checks\.$/.test(e.message)) errors.push(`${role}: ${e.message}`); });
+      watch(page, errors, role);
       if (role === "owner") { await signInBrowser(context, t.owner); await page.goto(t.base + (path ?? "")); }
       else if (t.staff[role]) { await linkDevice(context, t); await pinLogin(page, t, role); await expect(page.getByRole("button", { name: "خروج" })).toBeVisible(); if (path) await page.goto(t.base + path); }
       return page;
     });
     await Promise.all(open.map((c) => c.close()));
-    expect(errors, "أخطاء JavaScript في الصفحة").toEqual([]);
+    expect(errors, "أخطاء في الصفحة").toEqual([]);
   },
 });
 export { expect };
