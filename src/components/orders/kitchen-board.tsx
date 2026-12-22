@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Check, ChefHat, CircleAlert, CloudOff, Flame, LoaderCircle, MessageSquareText, PackageX, PencilLine, Volume2 } from "lucide-react";
+import { BellRing, Check, ChefHat, CloudOff, Flame, LoaderCircle, MessageSquareText, MoonStar, PackageX, PencilLine, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/kit";
 import { advanceOrder } from "@/app/t/[slug]/order-actions";
 import { useLiveOrders, type OrderEvent } from "@/hooks/use-live-orders";
 import { useOnline } from "@/hooks/use-offline";
+import { useSoundReady } from "@/hooks/use-sound";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { playNewOrder, unlockSound } from "@/lib/sound";
 import type { OrderItem, RemovedItem } from "./order-lines";
 import { SoldOutSheet } from "./product-grid";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type KitchenOrder = {
   id: string; number: number; status: "new" | "preparing" | "ready"; createdAt: string;
@@ -36,6 +40,8 @@ export function KitchenBoard({ slug, tenantId, orders, products }: { slug: strin
   const [soldOpen, setSoldOpen] = useState(false);
   const known = useRef(new Map(orders.map((o) => [o.id, o.editedAt])));
   const online = useOnline();
+  const sound = useSoundReady();
+  const awake = useWakeLock(started);
 
   // الساعة للعدّادات (كل 15 ثانية كفاية)
   useEffect(() => {
@@ -67,7 +73,7 @@ export function KitchenBoard({ slug, tenantId, orders, products }: { slug: strin
           <h2 className="font-display text-3xl font-bold">شاشة المطبخ</h2>
           <p className="mt-2 text-lg text-ink-3">
             {waiting ? <>فيه <b className="num text-ink">{waiting}</b> {waiting > 2 && waiting < 11 ? "طلبات" : "طلب"} ينتظر. </> : null}
-            اضغط وابدأ، ويوصلك صوت مع كل طلب جديد.
+            اضغط وابدأ، ويوصلك صوت مع كل طلب جديد. ارفع صوت الجهاز.
           </p>
         </div>
         <Button size="xl" variant="sun" className="h-16 w-full text-xl" onClick={() => { unlockSound(); setStarted(true); }}>
@@ -82,9 +88,17 @@ export function KitchenBoard({ slug, tenantId, orders, products }: { slug: strin
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-end gap-3">
         {soldOut.length ? <p className="min-w-0 flex-1 text-ink-2"><b className="text-saffron-300">خلص اليوم:</b> {soldOut.map((p) => p.name).join("، ")}</p> : null}
+        <Button size="lg" variant="outline" onClick={() => { unlockSound(); playNewOrder(); }}><Volume2 /> جرّب الصوت</Button>
         <Button size="lg" variant="outline" onClick={() => setSoldOpen(true)}><PackageX /> خلص صنف</Button>
       </div>
       {soldOpen ? <SoldOutSheet slug={slug} products={products} onClose={() => setSoldOpen(false)} /> : null}
+      {!sound ? (
+        <Notice tone="bad" icon={VolumeX} role="alert" className="items-center text-lg">
+          <div className="flex flex-wrap items-center justify-between gap-3">الصوت مقفول، وما راح تسمع الطلب الجديد.
+            <Button size="lg" variant="sun" onClick={() => { unlockSound(); playNewOrder(); }}><Volume2 /> شغّل الصوت</Button></div>
+        </Notice>
+      ) : null}
+      {!awake ? <Notice tone="warn" icon={MoonStar} className="text-base">الشاشة ممكن تنام لحالها. خل الجهاز على الشاحن، ومن إعداداته خل قفل الشاشة «أبداً».</Notice> : null}
       {!online ? (
         <Notice tone="warn" icon={CloudOff} role="alert" className="text-base">النت مقطوع، والطلبات الجديدة ما توصلك لين يرجع. اسأل المندوب عن الطلبات.</Notice>
       ) : null}
@@ -197,10 +211,10 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
         {o.note ? <Notice icon={MessageSquareText} className="text-lg">{o.note}</Notice> : null}
         {o.offline ? <Notice tone="warn" icon={CloudOff}>انطلب والنت مقطوع. تأكد من المندوب، يمكن انسلّم من قبل.</Notice> : null}
         <Button size="xl" disabled={pending} className={cn("h-16 text-xl font-bold", next.to === "ready" && "bg-[#6fe08a] text-[#05210f] hover:bg-[#8ceaa2]")}
-          onClick={() => start(async () => { setError(null); const r = await advanceOrder(slug, o.id, next.to); if (r.error) setError(r.error); })}>
+          onClick={() => start(async () => { setError(null); const r = await safely(advanceOrder(slug, o.id, next.to)); if (r.error) setError(r.error); })}>
           {pending ? <LoaderCircle className="animate-spin" /> : next.to === "ready" ? <Check strokeWidth={3} /> : <Flame />} {next.label}
         </Button>
-        {error ? <Notice tone="bad" icon={CircleAlert} role="alert" className="text-base">{error}</Notice> : null}
+        {error ? <ErrorNote text={error} className="text-base" /> : null}
       </div>
     </article>
   );

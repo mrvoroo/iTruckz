@@ -2,11 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleAlert, LoaderCircle, Smartphone } from "lucide-react";
+import { Check, LoaderCircle, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Choice, IconTile, Notice } from "@/components/kit";
+import { Choice, IconTile } from "@/components/kit";
 import { Input } from "@/components/ui/input";
 import { linkDevice, unlinkDevice } from "@/app/t/[slug]/actions";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 type Truck = { id: string; name: string };
 
@@ -22,7 +24,7 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
   const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setError(null);
-      const r = await fn();
+      const r = await safely(fn());
       if (r.error) setError(r.error);
       else {
         setOpen(false);
@@ -67,7 +69,7 @@ export function DeviceCard({ slug, trucks, linked }: { slug: string; trucks: Tru
           </Button>
         </form>
       )}
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </div>
   );
 }

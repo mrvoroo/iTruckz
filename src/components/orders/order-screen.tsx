@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgePercent, Car, Check, ChevronDown, CircleAlert, CloudOff, History, LoaderCircle, MessageSquareText, Minus, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
+import { BadgePercent, Car, Check, ChevronDown, CloudOff, History, LoaderCircle, MessageSquareText, Minus, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,10 +19,12 @@ import { GroupChoices, OptionsSheet } from "./options-sheet";
 import { PayFields, payParts, startPay, toParts, type BankAccount } from "./pay-fields";
 import { ProductGrid } from "./product-grid";
 import { CAR_TYPES, CAR_COLORS, money } from "./labels";
+import { ErrorNote } from "@/components/error-note";
 
 // شاشة الطلب: السيارة فوق، المنتجات في النص، والسلة تحت (على التابلت والكمبيوتر جنب المنتجات). الهدف: طلب كامل في أقل من 10 ثواني.
-export function OrderScreen({ slug, truckId, menuAt, categories, products, banks, rules }: {
-  slug: string; truckId: string; menuAt: string; categories: MenuCategory[]; products: MenuProduct[]; banks: BankAccount[]; rules: DiscountRules;
+// training: نفس الشاشة من غير أي نداء للسيرفر ولا سطر في طابور الجهاز
+export function OrderScreen({ training = false, slug, truckId, menuAt, categories, products, banks, rules }: {
+  training?: boolean; slug: string; truckId: string; menuAt: string; categories: MenuCategory[]; products: MenuProduct[]; banks: BankAccount[]; rules: DiscountRules;
 }) {
   const router = useRouter();
   const [plate, setPlate] = useState("");
@@ -68,7 +70,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   // اللوحة القديمة: نجيب سجل العميل بعد ما يوقف كتابة
   useEffect(() => {
     const clean = plate.replace(/\s+/g, "");
-    if (clean.length < 3) return;
+    if (training || clean.length < 3) return;
     let live = true;
     const t = setTimeout(async () => {
       // من السيرفر لو فيه نت، ولو لأ (أو السيرفر ما ردّش) من النسخة اللي على الجهاز
@@ -83,7 +85,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
       }
     }, 400);
     return () => { live = false; clearTimeout(t); };
-  }, [plate, slug]);
+  }, [plate, slug, training]);
   const known = customer?.plate === plate ? customer.info : null;
 
   const add = (p: MenuProduct, options: string[], qty = 1) => {
@@ -109,6 +111,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   const submit = () => {
     const incomplete = cart.find((l) => missingGroup(l.p, l.options));
     if (incomplete) return setChoosing({ product: incomplete.p, lineId: incomplete.id });
+    if (training) { setDone({ total: sar(total) }); reset(); return; }
     start(async () => {
       setError(null);
       const first = cart[0]?.p.name ?? "طلب";
@@ -167,7 +170,9 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
             className={cn("flex items-center gap-3 rounded-2xl p-4 md:col-start-1", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
             {done.queued ? <CloudOff className="size-6 shrink-0" /> : <Check className="size-6 shrink-0" />}
-            {done.queued ? (
+            {training ? (
+              <p className="flex-1 font-semibold">ممتاز! كذا يوصل الطلب للمطبخ · <span className="num">{done.total}</span> ر.س<br /><span className="text-sm font-normal">تدريب، ما انحفظ ولا انحسب. جرّب مرة ثانية.</span></p>
+            ) : done.queued ? (
               <p className="flex-1 font-semibold">الطلب انحفظ على الجهاز · <span className="num">{done.total}</span> ر.س<br />
                 <span className="text-sm font-normal">يوصل المطبخ أول ما يرجع النت. قول لهم عليه الحين.</span></p>
             ) : (
@@ -229,7 +234,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
       </section>
 
       <div className="md:col-start-1">
-        <ProductGrid slug={slug} categories={categories} products={products} onPick={pickProduct}
+        <ProductGrid slug={training ? null : slug} categories={categories} products={products} onPick={pickProduct}
           count={(id) => cart.reduce((n, l) => (l.productId === id ? n + l.qty : n), 0)} />
       </div>
 
@@ -265,7 +270,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
               <p className="font-semibold text-ink-2">اضغط على منتج ويطلع هنا</p>
             </div>
           )}
-          {error || (count && blocked) ? <Notice tone="bad" icon={CircleAlert} role="alert" className="mb-2">{error ?? blocked}</Notice> : null}
+          {error || (count && blocked) ? <ErrorNote text={(error ?? blocked)!} className="mb-2" /> : null}
           <div className="flex gap-2 md:flex-col md:gap-3">
             <p className="hidden items-baseline justify-between border-t border-line pt-3 md:flex"><span className="font-semibold text-ink-2">الإجمالي</span>
               <span className="font-display text-3xl font-bold"><span className="num">{sar(Math.max(0, total))}</span> <small className="text-base font-normal text-ink-3">ر.س</small></span></p>

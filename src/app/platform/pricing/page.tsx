@@ -53,10 +53,10 @@ async function Pricing() {
     .sort((a, b) => N(b.sales) - N(a.sales)).slice(0, 10);
 
   const advice = med === null
-    ? "لسه مفيش مبيعات كفاية نحكم بيها. أول ما 5 تركات أو أكتر يبيعوا شهر، الرقم هيبقى واضح."
+    ? "للحين ما فيه مبيعات كافية نحكم عليها. إذا 5 تركات أو أكثر باعوا شهر، الرقم يصير واضح."
     : med < 2 ? `الاشتراك ${pct(med)} بس من مبيعات الترك العادي. السعر منخفض مقارنة بالقيمة: فيه مساحة ترفع السعر أو تدفع الناس للاحترافي.`
-    : med <= 6 ? `الاشتراك حوالي ${pct(med)} من مبيعات الترك العادي. ده سعر مناسب ومريح للعميل.`
-    : `الاشتراك ${pct(med)} من مبيعات الترك العادي، وده عالي على التركات الصغيرة. فكّر في باقة أرخص أو خصم سنوي.`;
+    : med <= 6 ? `الاشتراك حوالي ${pct(med)} من مبيعات الترك العادي. هذا سعر مناسب ومريح للعميل.`
+    : `الاشتراك ${pct(med)} من مبيعات الترك العادي، وهذا عالي على التركات الصغيرة. فكّر في باقة أرخص أو خصم سنوي.`;
 
   return (
     <PlatformShell base={base} active="pricing">
@@ -81,7 +81,7 @@ async function Pricing() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="الاشتراك كام % من مبيعات كل ترك">
-          {selling.length ? <BarChart title="توزيع نسبة الاشتراك من المبيعات" bars={buckets} /> : <p className="text-sm text-ink-3">لسه مفيش مبيعات</p>}
+          {selling.length ? <BarChart title="توزيع نسبة الاشتراك من المبيعات" bars={buckets} /> : <p className="text-sm text-ink-3">للحين ما فيه مبيعات</p>}
           <p className="text-xs text-ink-3">أقل من 5% يعتبر سعر مريح لأي نظام كاشير.</p>
         </Panel>
         <Panel title="كل باقة: متوسط المبيعات والاستخدام">
@@ -96,13 +96,13 @@ async function Pricing() {
             ))}
           </ul>
         </Panel>
-        <Panel title="أعلى نسبة اشتراك من المبيعات (ممكن يحسّوا إنه غالي)">
+        <Panel title="أعلى نسبة اشتراك من المبيعات (ممكن يحسّون إنه غالي)">
           <Ranked rows={[...shares].sort((a, b) => b.share - a.share).slice(0, 8).map((x) => ({ name: x.t.name, value: x.share, sub: `مبيعات ${sar(N(x.t.sales))} · ${PLAN[x.t.plan]}`, href: `${base}/tenants/${x.t.id}` }))}
             format={(v) => pct(v)} />
         </Panel>
         <Panel title="مرشحين للترقية">
           <Ranked rows={upsell.map((t) => ({ name: t.name, value: N(t.sales), sub: `${t.status === "trial" ? "تجربة" : PLAN[t.plan]} · ${N(t.staff)} موظف · ${N(t.trucks)} عربة`, href: `${base}/tenants/${t.id}` }))}
-            format={sar} empty="مفيش مرشحين دلوقتي" />
+            format={sar} empty="ما فيه مرشحين الحين" />
         </Panel>
       </div>
     </PlatformShell>

@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowUp, CircleAlert, LoaderCircle, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowUp, LoaderCircle, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
-import { Choice, EmptyState, Notice, listCard } from "@/components/kit";
+import { Choice, EmptyState, listCard } from "@/components/kit";
 import { normalizeNumber } from "@/lib/validation";
 import { deleteOptionGroup, saveOptionGroup } from "@/app/t/[slug]/manage-actions";
+import { ErrorNote } from "@/components/error-note";
 
 export type OptionRow = { id: string | null; name: string; price: string; cost: string };
 export type Group = { id: string | null; name: string; min: number; max: number; ask: boolean; options: OptionRow[]; productIds: string[] };
@@ -144,7 +145,7 @@ function GroupSheet({ slug, initial, products, onClose }: { slug: string; initia
             {products.map((p) => <Choice key={p.id} role="checkbox" on={on.includes(p.id)} onClick={() => setOn(on.includes(p.id) ? on.filter((x) => x !== p.id) : [...on, p.id])}>{p.name}</Choice>)}
           </div>
         </fieldset>
-        {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+        {error ? <ErrorNote text={error} /> : null}
       </form>
     </Sheet>
   );

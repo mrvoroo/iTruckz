@@ -11,16 +11,19 @@ import { cn } from "@/lib/utils";
 import { normalizeNumber } from "@/lib/validation";
 import { Badge, Choice, listCard } from "@/components/kit";
 import { setSoldOut } from "@/app/t/[slug]/order-actions";
+import { ReadyMenu, SamplePrices } from "./ready-menu";
 import { OptionGroups, type Group } from "./option-groups";
 import { deleteCategory, deleteProduct, moveCategory, saveCategory, saveProduct, setProductActive } from "@/app/t/[slug]/manage-actions";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type Category = { id: string; name: string };
-export type Product = { id: string; name: string; price: number; cost: number; categoryId: string | null; active: boolean; soldOut: boolean; groupIds: string[] };
+export type Product = { id: string; name: string; price: number; cost: number; categoryId: string | null; active: boolean; soldOut: boolean; sample: boolean; groupIds: string[] };
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 // إدارة المنيو: كل تصنيف قائمة، تدوس على المنتج يفتح تعديله تحته. الإيقاف بزرار واحد.
-export function MenuManager({ slug, categories, products, groups }: { slug: string; categories: Category[]; products: Product[]; groups: Group[] }) {
+export function MenuManager({ slug, businessType, categories, products, groups }: { slug: string; businessType: string; categories: Category[]; products: Product[]; groups: Group[] }) {
   const [editing, setEditing] = useState<string | null>(null); // id المنتج، أو "new:<categoryId>"
   const sections = [
     ...categories.map((c, i) => ({ cat: c, first: i === 0, last: i === categories.length - 1 })),
@@ -29,6 +32,7 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 pb-28 lg:grid-cols-2">
+      {products.length === 0 ? <ReadyMenu slug={slug} businessType={businessType} /> : <SamplePrices slug={slug} count={products.filter((p) => p.sample).length} />}
       {sections.map(({ cat, first, last }) => {
         const items = products.filter((p) => p.categoryId === (cat?.id ?? null));
         return (
@@ -92,7 +96,7 @@ function ProductRow({ slug, p, groups, open, onToggle }: { slug: string; p: Prod
     <div className={cn("flex items-center gap-3 p-3 ps-4 transition-colors", open ? "bg-sky-50" : "hover:bg-sky-50/50", !active && "bg-muted")}>
       <button type="button" onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2"><span className={cn("truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>{p.soldOut ? <Badge tone="bad" className="shrink-0 px-2 py-0.5">خلص اليوم</Badge> : null}</span>
+          <span className="flex items-center gap-2"><span className={cn("truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>{p.soldOut ? <Badge tone="bad" className="shrink-0 px-2 py-0.5">خلص اليوم</Badge> : null}{p.sample ? <Badge tone="warn" className="shrink-0 px-2 py-0.5">سعر مثال</Badge> : null}</span>
           <span className="block truncate text-sm text-ink-3">{groups.filter((g) => p.groupIds.includes(g.id!)).map((g) => `${g.name} · `).join("")}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
         </span>
         <span className="shrink-0 font-display text-xl font-bold text-ink"><span className="num">{fmt(p.price)}</span> <small className="text-xs font-normal text-ink-3">ر.س</small></span>
@@ -105,7 +109,7 @@ function ProductRow({ slug, p, groups, open, onToggle }: { slug: string; p: Prod
         onCheckedChange={(v) => {
           setActive(v);
           start(async () => {
-            const r = await setProductActive(slug, p.id, v);
+            const r = await safely(setProductActive(slug, p.id, v));
             if (r.error) setActive(!v);
           });
         }}
@@ -127,7 +131,7 @@ function ProductForm({ slug, categories, groups, initial, onDone }: { slug: stri
   const run = (fn: () => Promise<{ error?: string }>, close = true) =>
     start(async () => {
       setError(null);
-      const r = await fn();
+      const r = await safely(fn());
       if (r.error) setError(r.error);
       else if (close) onDone();
     });
@@ -195,7 +199,7 @@ function ProductForm({ slug, categories, groups, initial, onDone }: { slug: stri
         </Button>
       ) : null}
 
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <ErrorNote text={error} /> : null}
       <div className="flex gap-2">
         <Button type="submit" size="lg" className="flex-1" disabled={pending || !name.trim() || price === ""}>
           {pending ? <LoaderCircle className="animate-spin" /> : null} حفظ
@@ -217,7 +221,7 @@ function CategoryHeader({ slug, cat, first, last, empty }: { slug: string; cat: 
   const [name, setName] = useState(cat.name);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await fn(); if (r.error) setError(r.error); else setRenaming(false); });
+  const run = (fn: () => Promise<{ error?: string }>) => start(async () => { setError(null); const r = await safely(fn()); if (r.error) setError(r.error); else setRenaming(false); });
 
   if (renaming) {
     return (
@@ -238,7 +242,7 @@ function CategoryHeader({ slug, cat, first, last, empty }: { slug: string; cat: 
       {empty ? (
         <Button size="icon" variant="ghost" aria-label="احذف التصنيف" disabled={pending} onClick={() => run(() => deleteCategory(slug, cat.id))}><Trash2 className="size-4.5 text-bad" /></Button>
       ) : null}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </div>
   );
 }
@@ -256,13 +260,13 @@ function NewCategory({ slug }: { slug: string }) {
     );
   }
   return (
-    <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await saveCategory(slug, null, name); if (r.error) setError(r.error); else { setOpen(false); setName(""); } }); }}>
+    <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await safely(saveCategory(slug, null, name)); if (r.error) setError(r.error); else { setOpen(false); setName(""); } }); }}>
       <div className="flex gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus placeholder="مثلاً: مشروبات باردة" aria-label="اسم التصنيف" />
         <Button type="submit" disabled={pending || !name.trim()}>{pending ? <LoaderCircle className="animate-spin" /> : null} أضف</Button>
         <Button type="button" size="icon" variant="ghost" aria-label="إلغاء" onClick={() => setOpen(false)}><X /></Button>
       </div>
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </form>
   );
 }

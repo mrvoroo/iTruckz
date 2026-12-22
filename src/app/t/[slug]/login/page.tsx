@@ -20,7 +20,7 @@ async function Gate({ params }: { params: Promise<{ slug: string }> }) {
 
 export default function TruckOwnerLogin(props: PageProps<"/t/[slug]/login">) {
   return (
-    <AuthShell title="دخول صاحب العربة" subtitle="نرسل لك رابط الدخول على إيميلك.">
+    <AuthShell help="login" title="دخول صاحب العربة" subtitle="نرسل لك رابط الدخول على إيميلك.">
       <Suspense fallback={<div className="grid gap-4"><div className="skeleton h-20" /><div className="skeleton h-14" /></div>}>
         <Gate params={props.params} />
       </Suspense>

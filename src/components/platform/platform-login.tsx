@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { startTotp, verifyTotp } from "@/app/platform/auth-actions";
+import { ErrorNote } from "@/components/error-note";
 
 // الخطوة التانية لدخول المطوّر (بعد صفحة الدخول العادية): كود تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator)
 export function PlatformLogin({ enrolled }: { enrolled: boolean }) {
@@ -52,18 +53,18 @@ function EnrollStep() {
     return (
       <div className="grid gap-3 text-center">
         <p className="text-start leading-relaxed text-ink-2">
-          أول مرة: هتربط تطبيق مصادقة على جوالك (Google Authenticator أو Microsoft Authenticator).
-          بعد كده كل دخول محتاج الكود اللي فيه، حتى لو حد وصل لإيميلك.
+          أول مرة: بتربط تطبيق مصادقة على جوالك (Google Authenticator أو Microsoft Authenticator).
+          بعدها كل دخول يحتاج الكود اللي فيه، حتى لو أحد وصل لإيميلك.
         </p>
         <Button size="xl" disabled={pending} onClick={() => start(async () => {
           setError(null);
           const r = await startTotp();
-          if (r.error || !r.factorId) setError(r.error ?? "حصلت مشكلة");
+          if (r.error || !r.factorId) setError(r.error ?? "صارت مشكلة");
           else setSetup({ factorId: r.factorId, qr: r.qr!, secret: r.secret! });
         })}>
           {pending ? <LoaderCircle className="animate-spin" /> : <Smartphone />} اربط التطبيق
         </Button>
-        {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+        {error ? <ErrorNote text={error} /> : null}
       </div>
     );
   }

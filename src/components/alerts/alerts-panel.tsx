@@ -11,6 +11,8 @@ import { closeRejected, saveAlertRules, seeAlerts } from "@/app/t/[slug]/account
 import { normalizeNumber } from "@/lib/validation";
 import { money, riyadhTime } from "@/components/orders/labels";
 import { Awning, Avatar, Badge, Card, IconTile, Notice } from "@/components/kit";
+import { ErrorNote } from "@/components/error-note";
+import { safely } from "@/lib/safely";
 
 export type AlertItem = { id: string; severity: "bad" | "warn"; title: string; amount: number | null; todo: string | null; text: string; who: string | null; truck: string | null; at: string; seen: boolean; resolved: boolean };
 export type RejectedItem = { id: string; items: string; total: number | null; reason: string; who: string; at: string; car: string; payment: string };
@@ -21,11 +23,11 @@ export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: st
   const [pending, start] = useTransition();
   const fresh = alerts.filter((a) => !a.seen && !a.resolved);
   const old = alerts.filter((a) => a.seen || a.resolved);
-  const see = (id: string | null) => start(async () => { const r = await seeAlerts(slug, id); setError(r.error ?? null); });
+  const see = (id: string | null) => start(async () => { const r = await safely(seeAlerts(slug, id)); setError(r.error ?? null); });
 
   return (
     <div className="grid gap-6">
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
 
       {!fresh.length && !rejected.length ? (
         <Card className="overflow-hidden p-0 text-center">
@@ -120,12 +122,12 @@ function Rejected({ slug, r }: { slug: string; r: RejectedItem }) {
         {r.total !== null ? <span className="num shrink-0 font-display text-lg font-bold">{money(r.total)} <small className="text-xs font-normal text-ink-3">ر.س</small></span> : null}
       </div>
       {open ? (
-        <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const x = await closeRejected(slug, r.id, note); setError(x.error ?? null); }); }}>
+        <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const x = await safely(closeRejected(slug, r.id, note)); setError(x.error ?? null); }); }}>
           <Input autoFocus value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder="إيش سويت فيه؟" aria-label="إيش سويت فيه؟" />
           <Button type="submit" disabled={pending || !note.trim()}>{pending ? <LoaderCircle className="animate-spin" /> : null} اقفله</Button>
         </form>
       ) : <Button variant="secondary" onClick={() => setOpen(true)}>راجعته</Button>}
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
     </li>
   );
 }
@@ -151,7 +153,7 @@ function RulesForm({ slug, rules }: { slug: string; rules: Rules }) {
       <summary className="flex min-h-18 cursor-pointer list-none items-center gap-3 rounded-[var(--radius-card)] px-4 font-display text-lg font-bold [&::-webkit-details-marker]:hidden">
         <IconTile icon={SlidersHorizontal} /> متى يوصلك تنبيه؟ <ChevronDown aria-hidden className="ms-auto size-5 text-ink-3 transition-transform group-open:rotate-180" />
       </summary>
-      <form className="grid gap-3 border-t border-line p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await saveAlertRules(slug, { blind_count: blind, ...v }); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "انحفظ" }); }); }}>
+      <form className="grid gap-3 border-t border-line p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await safely(saveAlertRules(slug, { blind_count: blind, ...v })); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "انحفظ" }); }); }}>
         <div className="flex min-h-14 items-center gap-3 rounded-2xl bg-muted px-4 py-2">
           <Label htmlFor="blind" className="flex-1 leading-relaxed">المندوب يعدّ الدرج من غير ما يشوف الكاش المفروض (الأفضل)</Label>
           <Switch id="blind" size="lg" checked={blind} onCheckedChange={setBlind} />

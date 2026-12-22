@@ -24,7 +24,7 @@ export type Stats = {
 
 export const PLAN: Record<Plan, string> = { basic: "أساسي", pro: "احترافي", fleet: "أسطول" };
 export const PLAN_PRICE = (p: Plan, extra = 0) => (p === "basic" ? 99 : p === "pro" ? 199 : 449 + 129 * extra);
-export const BUSINESS: Record<string, string> = { coffee: "قهوة", tea_karak: "شاي وكرك", juice: "عصيرات", burger: "برجر", desserts: "حلويات", other: "غيره" };
+export const BUSINESS: Record<string, string> = { coffee: "قهوة", tea_karak: "شاي وكرك", juice: "عصيرات", burger: "برجر", desserts: "حلويات", ice_cream: "آيس كريم", other: "غيره" };
 export const METHOD: Record<string, string> = { transfer: "تحويل", stc_pay: "STC Pay", cash: "كاش", other: "غيره", card: "شبكة", later: "آجل" };
 export const N = (v: unknown) => Number(v ?? 0);
 const DAY = 86_400_000;
@@ -71,7 +71,7 @@ export function Panel({ title, action, children, className }: { title: string; a
 }
 
 /** قايمة مرتبة بعمود رفيع بلون واحد، والرقم مكتوب جنبه */
-export function Ranked({ rows, format = (v) => money(Math.round(v * 100) / 100), empty = "مفيش بيانات لسه" }: {
+export function Ranked({ rows, format = (v) => money(Math.round(v * 100) / 100), empty = "ما فيه بيانات للحين" }: {
   rows: { name: string; value: number; sub?: string; href?: string }[]; format?: (v: number) => string; empty?: string;
 }) {
   if (!rows.length) return <p className="text-sm text-ink-3">{empty}</p>;

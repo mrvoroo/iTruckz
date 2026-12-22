@@ -2,19 +2,21 @@
 
 import { useState, useTransition } from "react";
 import { motion } from "motion/react";
-import { CircleAlert, PackageX, Plus, UtensilsCrossed } from "lucide-react";
+import { PackageX, Plus, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { Choice, EmptyState, Notice } from "@/components/kit";
+import { Choice, EmptyState } from "@/components/kit";
 import { setSoldOut } from "@/app/t/[slug]/order-actions";
 import { sar, toHalalas } from "@/lib/halalas";
 import type { MenuCategory, MenuProduct } from "@/lib/menu";
+import { ErrorNote } from "@/components/error-note";
 
 /** المنيو كأزرار: التصنيفات فوق، ودوسة على المنتج تضيفه */
 export function ProductGrid({ slug, categories, products, count, onPick }: {
-  slug: string; categories: MenuCategory[]; products: MenuProduct[]; count: (id: string) => number; onPick: (p: MenuProduct) => void;
+  /** null = تدريب: من غير زر «خلص صنف» لأنه يوقف البيع الحقيقي */
+  slug: string | null; categories: MenuCategory[]; products: MenuProduct[]; count: (id: string) => number; onPick: (p: MenuProduct) => void;
 }) {
   const tabs = [...categories, ...(products.some((p) => !p.categoryId) ? [{ id: "none", name: "غيره" }] : [])];
   const [chosen, setTab] = useState("");
@@ -29,7 +31,7 @@ export function ProductGrid({ slug, categories, products, count, onPick }: {
         <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-0.5 pe-4 [scrollbar-width:none] [mask-image:linear-gradient(to_left,#000_calc(100%-1.25rem),transparent)]" role="tablist" aria-label="التصنيفات">
           {tabs.length > 1 ? tabs.map((c) => <Choice key={c.id} role="tab" on={tab === c.id} onClick={() => setTab(c.id)}>{c.name}</Choice>) : null}
         </div>
-        <Button type="button" variant="ghost" className="shrink-0 px-3 text-sm" onClick={() => setSoldOpen(true)}><PackageX /> خلص صنف</Button>
+        {slug ? <Button type="button" variant="ghost" className="shrink-0 px-3 text-sm" onClick={() => setSoldOpen(true)}><PackageX /> خلص صنف</Button> : null}
       </div>
       <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-4">
         {shown.map((p) => {
@@ -53,7 +55,7 @@ export function ProductGrid({ slug, categories, products, count, onPick }: {
           );
         })}
       </div>
-      {soldOpen ? <SoldOutSheet slug={slug} products={products} onClose={() => setSoldOpen(false)} /> : null}
+      {slug && soldOpen ? <SoldOutSheet slug={slug} products={products} onClose={() => setSoldOpen(false)} /> : null}
     </div>
   );
 }
@@ -64,7 +66,7 @@ export function SoldOutSheet({ slug, products, onClose }: { slug: string; produc
   return (
     <Sheet title="إيش خلص اليوم؟" onClose={onClose}>
       <p className="-mt-2 text-sm text-ink-3">اللي تقفله ما ينباع من أي جهاز، ويرجع لحاله بكرة.</p>
-      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      {error ? <ErrorNote text={error} /> : null}
       <ul className="grid divide-y divide-line">
         {products.map((p) => <SoldOutRow key={p.id} slug={slug} p={p} onError={setError} />)}
       </ul>
