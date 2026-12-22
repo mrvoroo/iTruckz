@@ -29,7 +29,7 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
 
   const { data: credit } = await db.from("credit_notes").select("number, issued_at").eq("invoice_id", inv.id).maybeSingle();
   const { data: order } = await db.from("orders")
-    .select("number, payment_method, payment_status, status, order_items(name, qty, unit_price)")
+    .select("number, payment_method, payment_status, status, subtotal, discount_amount, order_items(name, qty, unit_price, order_item_options(name, is_default, n))")
     .eq("id", inv.order_id).eq("tenant_id", inv.tenant_id).maybeSingle();
   if (!order) notFound();
 
@@ -42,7 +42,8 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
   const stamp = (stamped ?? { state: "none" }) as { state: "ready" | "pending" | "none"; qr?: string };
   const code = stamp.state === "ready" ? stamp.qr : stamp.state === "none" ? inv.qr_tlv : null;
   const qr = code ? await QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: stamp.state === "ready" ? "L" : "M" }) : null;
-  const items = (order.order_items ?? []) as { name: string; qty: number; unit_price: number }[];
+  const items = (order.order_items ?? []) as { name: string; qty: number; unit_price: number; order_item_options: { name: string; is_default: boolean; n: number }[] }[];
+  const discount = Number(order.discount_amount);
 
   const refunded = order.payment_status === "refunded";
 
@@ -73,12 +74,19 @@ async function Receipt({ params }: { params: Promise<{ slug: string; id: string 
               {items.map((i, k) => (
                 <li key={k} className="flex items-baseline gap-2">
                   <span className="num w-7 shrink-0 font-bold">{i.qty}×</span>
-                  <span className="min-w-0 flex-1 font-semibold">{i.name}</span>
+                  <span className="min-w-0 flex-1 font-semibold">{i.name}
+                    {i.order_item_options.some((o) => !o.is_default) ? <span className="block text-sm font-normal text-ink-3">{i.order_item_options.filter((o) => !o.is_default).sort((a, b) => a.n - b.n).map((o) => o.name).join("، ")}</span> : null}</span>
                   <span className="num shrink-0">{money(Number(i.unit_price) * i.qty)}</span>
                 </li>
               ))}
             </ul>
             <dl className="grid gap-1.5 text-sm">
+              {discount > 0 ? (
+                <>
+                  <div className="flex justify-between"><dt className="text-ink-3">المجموع</dt><dd className="num">{Number(order.subtotal).toFixed(2)}</dd></div>
+                  <div className="flex justify-between font-semibold text-good"><dt>خصم</dt><dd className="num">-{discount.toFixed(2)}</dd></div>
+                </>
+              ) : null}
               {tax ? (
                 <>
                   <div className="flex justify-between"><dt className="text-ink-3">الإجمالي بدون الضريبة</dt><dd className="num">{(total - vat).toFixed(2)}</dd></div>

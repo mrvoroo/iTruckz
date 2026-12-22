@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ChevronRight, ExternalLink, MapPin } from "lucide-react";
+import { Card, PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { TenantActions } from "@/components/platform/tenant-actions";
@@ -67,27 +68,27 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <PlatformShell base={base} active="tenants">
-      <Link href={`${base}/tenants`} className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> كل التركات</Link>
+      <Link href={`${base}/tenants`} className="-my-2 inline-flex min-h-12 w-fit items-center gap-1 pe-3 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> كل التركات</Link>
 
-      <section className="grid gap-4 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+      <Card className="grid gap-5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-bold">{t.name}</h1>
+            <h1 className="font-display text-3xl font-bold">{t.name}</h1>
             <p className="mt-1 text-sm text-ink-3">{[t.city ?? "مدينة غير محددة", BUSINESS[t.business_type] ?? t.business_type, `سجّل ${fmtDay(t.created_at)}`].join(" · ")}</p>
-            <a href={url} target="_blank" rel="noopener noreferrer" dir="ltr" className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-sky-700">{t.slug} <ExternalLink className="size-3.5" /></a>
+            <a href={url} target="_blank" rel="noopener noreferrer" dir="ltr" className="-mb-2 inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-sky-700">{t.slug} <ExternalLink className="size-3.5" /></a>
           </div>
           <Pill tone={s.tone}>{s.label}</Pill>
         </div>
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div><dt className="text-ink-3">المالك</dt><dd className="font-semibold">{d.owner?.name ?? "—"}</dd><dd dir="ltr" className="truncate text-end text-xs text-ink-3 sm:text-start">{d.owner?.email}</dd></div>
+        <dl className="grid grid-cols-2 gap-4 rounded-2xl bg-muted p-4 text-sm sm:grid-cols-4 [&_dt]:text-ink-2">
+          <div><dt className="text-ink-3">المالك</dt><dd className="font-semibold">{d.owner?.name ?? "—"}</dd><dd dir="ltr" className="truncate text-end text-xs text-ink-2">{d.owner?.email}</dd></div>
           <div><dt className="text-ink-3">الباقة</dt><dd className="font-semibold">{PLAN[t.plan]} · {sar(N(t.price))} / شهر</dd></div>
           <div><dt className="text-ink-3">{t.status === "trial" ? "التجربة تخلص" : "مدفوع لحد"}</dt><dd className="font-semibold">{t.status === "trial" ? fmtDay(t.trial_ends_at) : t.paid_until ? fmtDay(t.paid_until) : "—"}</dd></div>
-          <div><dt className="text-ink-3">دفع لنا من البداية</dt><dd className="num font-semibold">{sar(d.subscriptions.reduce((a, b) => a + N(b.amount), 0))}</dd></div>
+          <div><dt className="text-ink-3">دفع لنا من البداية</dt><dd className="font-semibold">{sar(d.subscriptions.reduce((a, b) => a + N(b.amount), 0))}</dd></div>
         </dl>
         <TenantActions t={{ id: t.id, name: t.name, status: t.status, plan: t.plan, extra_trucks: t.extra_trucks }} />
-      </section>
+      </Card>
 
-      <p className="text-sm font-semibold text-ink-3">أرقام آخر 30 يوم</p>
+      <h2 className="px-1 font-display text-xl font-bold">آخر 30 يوم</h2>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="المبيعات" value={sar(N(x.sales))} hint={`متوسط الطلب ${sar(avg)}`} />
         <Stat label="صافي ربح الترك" value={sar(profit)} hint="المبيعات − التكلفة − المصاريف" tone={profit < 0 ? "bad" : undefined} />
@@ -118,9 +119,9 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
         <Panel title="العربات والأماكن">
           <ul className="grid gap-2">
             {d.trucks.map((k, i) => (
-              <li key={i} className="grid gap-0.5 rounded-xl bg-muted p-3 text-sm">
-                <p className="flex items-center gap-2 font-semibold">{k.name}{!k.active ? <Pill tone="bg-card text-ink-3">متوقفة</Pill> : null}<span className="num ms-auto">{sar(N(k.sales))}</span></p>
-                <p className="flex items-center gap-1 text-xs text-ink-3"><MapPin className="size-3.5" />
+              <li key={i} className="grid gap-0.5 rounded-2xl bg-muted p-3.5 text-sm">
+                <p className="flex items-center gap-2 font-semibold">{k.name}{!k.active ? <Pill tone="bg-card text-ink-3">متوقفة</Pill> : null}<span className="ms-auto">{sar(N(k.sales))}</span></p>
+                <p className="flex items-center gap-1 text-xs text-ink-2"><MapPin className="size-3.5" />
                   {k.location ? (k.location.lat && k.location.lng
                     ? <a className="text-sky-700 underline" target="_blank" rel="noopener noreferrer" href={`https://maps.google.com/?q=${k.location.lat},${k.location.lng}`}>{k.location.name}</a>
                     : k.location.name) : "المكان لسه ما اتحددش"} · {N(k.orders)} طلب</p>
@@ -144,9 +145,9 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
           {d.subscriptions.length ? (
             <ul className="grid gap-2 text-sm">
               {d.subscriptions.map((p, i) => (
-                <li key={i} className="flex items-center gap-2 rounded-xl bg-muted p-2.5">
-                  <div className="min-w-0 flex-1"><p className="font-semibold">{PLAN[p.plan]} · {METHOD[p.method] ?? p.method}</p><p className="text-xs text-ink-3">{fmtDay(p.from)} ← {fmtDay(p.until)}{p.reference ? ` · ${p.reference}` : ""}</p></div>
-                  <span className="num font-display font-bold">{sar(N(p.amount))}</span>
+                <li key={i} className="flex items-center gap-2 rounded-2xl bg-muted p-3">
+                  <div className="min-w-0 flex-1"><p className="font-semibold">{PLAN[p.plan]} · {METHOD[p.method] ?? p.method}</p><p className="text-xs text-ink-2">{fmtDay(p.from)} ← {fmtDay(p.until)}{p.reference ? ` · ${p.reference}` : ""}</p></div>
+                  <span className="font-display font-bold">{sar(N(p.amount))}</span>
                 </li>
               ))}
             </ul>
@@ -166,5 +167,5 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
 }
 
 export default function TenantPage(props: PageProps<"/platform/tenants/[id]">) {
-  return <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}><TenantDetail params={props.params} /></Suspense>;
+  return <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}><TenantDetail params={props.params} /></Suspense>;
 }

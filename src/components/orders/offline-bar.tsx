@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { CloudOff, CloudUpload, LoaderCircle, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/kit";
 import { useOnline, useOutbox } from "@/hooks/use-offline";
 import { syncOutbox, refreshCustomers, reportFailed } from "@/lib/offline/sync";
 
@@ -52,28 +53,28 @@ export function OfflineBar({ slug }: { slug: string }) {
   return (
     <AnimatePresence initial={false}>
       {show ? (
-        <motion.div key="bar" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+        <motion.div key="bar" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
           <div className="grid gap-2">
             {!online || pending.length ? (
-              <div role="status" className={cn("flex items-center gap-3 rounded-2xl p-3.5 font-semibold",
-                !online ? "bg-amber-100 text-amber-900" : needsLogin ? "bg-bad-bg text-bad" : "bg-sky-50 text-sky-800")}>
-                {!online ? <CloudOff className="size-5 shrink-0" /> : needsLogin ? <TriangleAlert className="size-5 shrink-0" /> : <LoaderCircle className="size-5 shrink-0 animate-spin" />}
-                <p className="flex-1 text-sm leading-relaxed">
-                  {!online ? "مفيش نت · الطلبات بتتحفظ على الجهاز" : needsLogin ? "سجّل دخولك تاني عشان الطلبات المحفوظة تترفع" : "النت رجع · بيرفع الطلبات المحفوظة"}
+              <div role="status" className={cn("flex min-h-16 items-center gap-3 rounded-[var(--radius-card)] px-4 py-2.5",
+                !online ? "bg-night-900 text-night-ink" : needsLogin ? "bg-warn-bg text-warn" : "bg-sky-100 text-sky-900")}>
+                {!online ? <CloudOff aria-hidden className="size-6 shrink-0 text-saffron-400" /> : needsLogin ? <TriangleAlert aria-hidden className="size-6 shrink-0" /> : <LoaderCircle aria-hidden className="size-6 shrink-0 animate-spin" />}
+                <p className="min-w-0 flex-1 leading-snug">
+                  <b className="block font-display text-base font-bold">{!online ? "النت مقطوع، كمّل بيع" : needsLogin ? "سجّل دخولك مرة ثانية" : "النت رجع"}</b>
+                  <span className={cn("text-sm", !online && "text-night-ink-2")}>{!online ? "طلباتك محفوظة على الجهاز وترتفع لحالها" : needsLogin ? "عشان ترتفع الطلبات المحفوظة" : "جاري رفع الطلبات المحفوظة"}</span>
                 </p>
                 {pending.length ? (
-                  <span className="num flex shrink-0 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-sm">
-                    <CloudUpload className="size-4" /> {pending.length}
+                  <span className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-display font-bold", !online ? "bg-white/12" : "bg-white/70")}>
+                    <CloudUpload aria-hidden className="size-4" /> <span className="num">{pending.length}</span><span className="sr-only">طلب محفوظ</span>
                   </span>
                 ) : null}
               </div>
             ) : null}
 
             {failed.length ? (
-              <p role="status" className="flex items-center gap-3 rounded-2xl bg-bad-bg p-3.5 text-sm font-semibold text-bad">
-                <TriangleAlert className="size-5 shrink-0" />
-                <span className="flex-1"><span className="num">{failed.length}</span> {failed.length === 1 ? "طلب ما انقبل" : "طلبات ما انقبلت"} · جاري إرسالها للمدير يراجعها</span>
-              </p>
+              <Notice role="status" tone="bad" icon={TriangleAlert}>
+                <span><span className="num">{failed.length}</span> {failed.length === 1 ? "طلب ما انقبل" : "طلبات ما انقبلت"} · جاري إرسالها للمدير يراجعها</span>
+              </Notice>
             ) : null}
           </div>
         </motion.div>

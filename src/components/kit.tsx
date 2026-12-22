@@ -18,6 +18,20 @@ export function Awning({ className }: { className?: string }) {
   return <div aria-hidden className={cn("awning h-9 w-full", className)} />;
 }
 
+/** لوحة الليل: الرقم الأهم في الصفحة، تحت المظلة. مرة وحدة في الشاشة */
+export function NightPanel({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="relative overflow-hidden rounded-[26px] bg-night-900 text-night-ink shadow-xl shadow-night-900/25">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(28rem_16rem_at_15%_0%,rgb(251_178_36/0.20),transparent_70%)]" />
+      <Awning className="relative h-6" />
+      <div className={cn("relative grid gap-4 p-5 sm:p-6", className)}>{children}</div>
+    </section>
+  );
+}
+
+/** قائمة في كرت واحد وبين السطور خط */
+export const listCard = "divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-card shadow-[var(--shadow-card)] ring-1 ring-line/70";
+
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-1 ring-line/70", className)} {...p} />;
 }
@@ -55,9 +69,9 @@ export function Avatar({ name, className }: { name: string; className?: string }
 }
 
 /** اختيار من كذا خيار (عربة، مدينة، نوع): 48px ويتقري لقارئ الشاشة */
-export function Choice({ on, className, role = "radio", ...p }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "role"> & { on: boolean; role?: "radio" | "tab" }) {
+export function Choice({ on, className, role = "radio", ...p }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "role"> & { on: boolean; role?: "radio" | "tab" | "checkbox" }) {
   return (
-    <button type="button" role={role} aria-checked={role === "radio" ? on : undefined} aria-selected={role === "tab" ? on : undefined}
+    <button type="button" role={role} aria-checked={role === "tab" ? undefined : on} aria-selected={role === "tab" ? on : undefined}
       className={cn("inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 disabled:opacity-50",
         on ? "border-sky-700 bg-sky-700 text-white" : "border-line bg-card text-ink-2 hover:border-sky-200", className)}
       {...p} />

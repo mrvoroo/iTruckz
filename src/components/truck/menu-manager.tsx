@@ -2,22 +2,25 @@
 
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, ChevronUp, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LoaderCircle, PackageCheck, PackageX, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { normalizeNumber } from "@/lib/validation";
+import { Choice } from "@/components/kit";
+import { setSoldOut } from "@/app/t/[slug]/order-actions";
+import { OptionGroups, type Group } from "./option-groups";
 import { deleteCategory, deleteProduct, moveCategory, saveCategory, saveProduct, setProductActive } from "@/app/t/[slug]/manage-actions";
 
 export type Category = { id: string; name: string };
-export type Product = { id: string; name: string; price: number; cost: number; categoryId: string | null; hasSugar: boolean; active: boolean };
+export type Product = { id: string; name: string; price: number; cost: number; categoryId: string | null; active: boolean; soldOut: boolean; groupIds: string[] };
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 // إدارة المنيو: كل تصنيف قائمة، تدوس على المنتج يفتح تعديله تحته. الإيقاف بزرار واحد.
-export function MenuManager({ slug, categories, products }: { slug: string; categories: Category[]; products: Product[] }) {
+export function MenuManager({ slug, categories, products, groups }: { slug: string; categories: Category[]; products: Product[]; groups: Group[] }) {
   const [editing, setEditing] = useState<string | null>(null); // id المنتج، أو "new:<categoryId>"
   const sections = [
     ...categories.map((c, i) => ({ cat: c, first: i === 0, last: i === categories.length - 1 })),
@@ -25,24 +28,24 @@ export function MenuManager({ slug, categories, products }: { slug: string; cate
   ];
 
   return (
-    <div className="grid gap-6 pb-28">
+    <div className="grid grid-cols-1 gap-6 pb-28">
       {sections.map(({ cat, first, last }) => {
         const items = products.filter((p) => p.categoryId === (cat?.id ?? null));
         return (
-          <section key={cat?.id ?? "none"} className="grid gap-2">
+          <section key={cat?.id ?? "none"} className="grid grid-cols-1 gap-2">
             {cat ? (
               <CategoryHeader slug={slug} cat={cat} first={first} last={last} empty={items.length === 0} />
             ) : (
-              <h2 className="px-1 font-display text-lg font-bold text-ink-3">من غير تصنيف</h2>
+              <h2 className="px-1 font-display text-lg font-bold text-ink-3">بدون تصنيف</h2>
             )}
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-1 gap-2">
               {items.map((p) => (
                 <li key={p.id}>
-                  <ProductRow slug={slug} p={p} open={editing === p.id} onToggle={() => setEditing(editing === p.id ? null : p.id)} />
+                  <ProductRow slug={slug} p={p} groups={groups} open={editing === p.id} onToggle={() => setEditing(editing === p.id ? null : p.id)} />
                   <AnimatePresence initial={false}>
                     {editing === p.id ? (
                       <Expand key="e">
-                        <ProductForm slug={slug} categories={categories} initial={p} onDone={() => setEditing(null)} />
+                        <ProductForm slug={slug} categories={categories} groups={groups} initial={p} onDone={() => setEditing(null)} />
                       </Expand>
                     ) : null}
                   </AnimatePresence>
@@ -53,7 +56,7 @@ export function MenuManager({ slug, categories, products }: { slug: string; cate
               <AnimatePresence initial={false}>
                 {editing === `new:${cat.id}` ? (
                   <Expand key="n">
-                    <ProductForm slug={slug} categories={categories} initial={{ categoryId: cat.id }} onDone={() => setEditing(null)} />
+                    <ProductForm slug={slug} categories={categories} groups={groups} initial={{ categoryId: cat.id }} onDone={() => setEditing(null)} />
                   </Expand>
                 ) : (
                   <button type="button" onClick={() => setEditing(`new:${cat.id}`)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-sky-700 hover:border-sky-200">
@@ -67,6 +70,7 @@ export function MenuManager({ slug, categories, products }: { slug: string; cate
       })}
 
       <NewCategory slug={slug} />
+      <OptionGroups slug={slug} groups={groups} products={products.map((p) => ({ id: p.id, name: p.name }))} />
     </div>
   );
 }
@@ -79,15 +83,15 @@ function Expand({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ProductRow({ slug, p, open, onToggle }: { slug: string; p: Product; open: boolean; onToggle: () => void }) {
+function ProductRow({ slug, p, groups, open, onToggle }: { slug: string; p: Product; groups: Group[]; open: boolean; onToggle: () => void }) {
   const [active, setActive] = useState(p.active);
   const [pending, start] = useTransition();
   return (
     <div className={cn("flex items-center gap-3 rounded-2xl border bg-card p-3 ps-4 transition-colors", open ? "border-sky-300" : "border-line", !active && "bg-muted")}>
-      <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
+      <button type="button" onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>
-          <span className="text-xs text-ink-3">{p.hasSugar ? "بالسكر · " : ""}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
+          <span className="block truncate text-xs text-ink-3">{p.soldOut ? <b className="text-bad">خلص اليوم · </b> : null}{groups.filter((g) => p.groupIds.includes(g.id!)).map((g) => `${g.name} · `).join("")}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
         </span>
         <span className="num shrink-0 font-display text-lg font-bold text-ink">{fmt(p.price)}</span>
         <span className="shrink-0 text-xs text-ink-3">ر.س</span>
@@ -109,12 +113,12 @@ function ProductRow({ slug, p, open, onToggle }: { slug: string; p: Product; ope
   );
 }
 
-function ProductForm({ slug, categories, initial, onDone }: { slug: string; categories: Category[]; initial: Partial<Product>; onDone: () => void }) {
+function ProductForm({ slug, categories, groups, initial, onDone }: { slug: string; categories: Category[]; groups: Group[]; initial: Partial<Product>; onDone: () => void }) {
   const [name, setName] = useState(initial.name ?? "");
   const [price, setPrice] = useState(initial.price != null ? fmt(initial.price) : "");
   const [cost, setCost] = useState(initial.cost != null ? fmt(initial.cost) : "");
   const [categoryId, setCategoryId] = useState<string | null>(initial.categoryId ?? null);
-  const [hasSugar, setHasSugar] = useState(initial.hasSugar ?? false);
+  const [groupIds, setGroupIds] = useState<string[]>(initial.groupIds ?? []);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const profit = Number(price || 0) - Number(cost || 0);
@@ -132,7 +136,7 @@ function ProductForm({ slug, categories, initial, onDone }: { slug: string; cate
       className="grid gap-4 rounded-2xl border-2 border-sky-200 bg-sky-50/50 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => saveProduct(slug, { id: initial.id ?? null, name, price, cost: cost || "0", categoryId, hasSugar, active: initial.active ?? true }));
+        run(() => saveProduct(slug, { id: initial.id ?? null, name, price, cost: cost || "0", categoryId, groupIds, active: initial.active ?? true }));
       }}
     >
       <div className="grid gap-2">
@@ -165,7 +169,7 @@ function ProductForm({ slug, categories, initial, onDone }: { slug: string; cate
           <div className="flex flex-wrap gap-2" role="radiogroup">
             {categories.map((c) => (
               <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} onClick={() => setCategoryId(c.id)}
-                className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
+                className={cn("min-h-12 rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
                 {c.name}
               </button>
             ))}
@@ -173,13 +177,22 @@ function ProductForm({ slug, categories, initial, onDone }: { slug: string; cate
         </fieldset>
       ) : null}
 
-      <label className="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3">
-        <span>
-          <span className="block font-semibold">يتسأل عن السكر</span>
-          <span className="text-xs text-ink-3">عادي، زيادة، ستيفيا، أو بدون</span>
-        </span>
-        <Switch size="lg" checked={hasSugar} onCheckedChange={setHasSugar} />
-      </label>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-base font-semibold">الأحجام والإضافات</legend>
+        {groups.length ? (
+          <div className="flex flex-wrap gap-2" role="group">
+            {groups.map((g) => (
+              <Choice key={g.id} role="checkbox" on={groupIds.includes(g.id!)} onClick={() => setGroupIds(groupIds.includes(g.id!) ? groupIds.filter((x) => x !== g.id) : [...groupIds, g.id!])}>{g.name}</Choice>
+            ))}
+          </div>
+        ) : <p className="text-sm text-ink-3">سوّ مجموعة من «الأحجام والإضافات» آخر الصفحة، وتطلع لك هنا.</p>}
+      </fieldset>
+
+      {initial.id ? (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => setSoldOut(slug, initial.id!, !initial.soldOut))}>
+          {initial.soldOut ? <PackageCheck /> : <PackageX />} {initial.soldOut ? "رجع موجود" : "خلص اليوم"}
+        </Button>
+      ) : null}
 
       {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
       <div className="flex gap-2">

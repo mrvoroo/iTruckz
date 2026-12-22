@@ -26,7 +26,22 @@ begin
   return query
     select 'I-1', o.id::text from public.orders o
     left join lateral (select sum(i.qty * i.unit_price) s, sum(i.qty * i.unit_cost) c from public.order_items i where i.order_id = o.id) x on true
-    where (p_tenant is null or o.tenant_id = p_tenant) and (o.total is distinct from x.s or o.cost_total is distinct from x.c);
+    where (p_tenant is null or o.tenant_id = p_tenant) and (o.subtotal is distinct from x.s or o.cost_total is distinct from x.c or o.total <> o.subtotal - o.discount_amount);
+
+  -- I-15: سعر السطر = سعر المنتج + مجموع اختياراته، وسعر المنتج كان سعره في يوم من الأيام
+  return query
+    select 'I-15', i.id::text from public.order_items i
+    where (p_tenant is null or i.tenant_id = p_tenant)
+      and (i.unit_price <> i.base_price + coalesce((select sum(x.unit_price) from public.order_item_options x where x.order_item_id = i.id), 0)
+           or exists (select 1 from public.order_item_options x join public.options q on q.id = x.option_id where x.order_item_id = i.id and q.tenant_id <> i.tenant_id)
+           or (i.product_id is not null and not exists (select 1 from public.product_prices h where h.product_id = i.product_id and h.price = i.base_price)));
+
+  -- I-16: كل خصم ليه سطر بسبب ومين عمله، والمبلغ على الطلب ما يعدّيش قيمته
+  return query
+    select 'I-16', o.id::text from public.orders o left join public.order_discounts d on d.order_id = o.id
+    where (p_tenant is null or o.tenant_id = p_tenant)
+      and ((o.discount_amount > 0 and d.order_id is null) or d.tenant_id <> o.tenant_id
+           or o.discount_amount > case d.kind when 'percent' then round(o.subtotal * d.value / 100, 2) else d.value end);
 
   -- I-2: سجل العميل = طلباته
   return query

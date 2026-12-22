@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, isManager } from "@/lib/session";
-import { productSchema, categoryNameSchema, truckNameSchema, firstError } from "@/lib/validation";
+import { productSchema, optionGroupSchema, categoryNameSchema, truckNameSchema, firstError } from "@/lib/validation";
 
 export type ActionResult = { ok?: boolean; error?: string };
 
@@ -27,12 +27,14 @@ export async function saveProduct(slug: string, input: unknown): Promise<ActionR
   const p = productSchema.safeParse(input);
   if (!p.success) return { error: firstError(p.error) };
   const v = p.data;
-  const row = { name: v.name, price: v.price, cost: v.cost, category_id: v.categoryId, has_sugar: v.hasSugar, active: v.active };
+  const row = { name: v.name, price: v.price, cost: v.cost, category_id: v.categoryId, active: v.active };
   const supabase = await supabaseServer();
+  const id = v.id ?? crypto.randomUUID();
   const { error } = v.id
-    ? await supabase.from("products").update(row).eq("id", v.id).eq("tenant_id", m.tenant.id)
-    : await supabase.from("products").insert({ ...row, tenant_id: m.tenant.id, sort: Date.now() % 1_000_000 });
-  return done(error);
+    ? await supabase.from("products").update(row).eq("id", id).eq("tenant_id", m.tenant.id)
+    : await supabase.from("products").insert({ ...row, id, tenant_id: m.tenant.id, sort: Date.now() % 1_000_000 });
+  if (error || !v.groupIds) return done(error);
+  return done((await supabase.rpc("set_product_groups", { p_product: id, p_groups: v.groupIds })).error, "انحفظ المنتج، بس اختياراته ما انحفظت. جرّب مرة ثانية");
 }
 
 export async function setProductActive(slug: string, id: string, active: boolean): Promise<ActionResult> {
@@ -50,6 +52,28 @@ export async function deleteProduct(slug: string, id: string): Promise<ActionRes
   const { error } = await supabase.from("products").delete().eq("id", id).eq("tenant_id", m.tenant.id);
   // المنتج اللي اتباع قبل كده ما ينحذفش (عشان التقارير)، يتوقف بدل كده
   return done(error, "المنتج ده اتباع قبل كده، فما ينفع يتحذف. أوقفه بدل كده.");
+}
+
+// ---------- الأحجام والإضافات ----------
+export async function saveOptionGroup(slug: string, input: unknown): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المدير بس يعدّل المنيو" };
+  const p = optionGroupSchema.safeParse(input);
+  if (!p.success) return { error: firstError(p.error) };
+  const g = p.data;
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("save_option_group", {
+    p_tenant: m.tenant.id,
+    p_group: { id: g.id, name: g.name, min_pick: g.min, max_pick: g.max, ask: g.ask, options: g.options, products: g.productIds },
+  });
+  return done(error, "ما قدرنا نحفظ المجموعة. حدّث الصفحة وجرّب مرة ثانية");
+}
+
+export async function deleteOptionGroup(slug: string, id: string): Promise<ActionResult> {
+  const m = await manager(slug);
+  if (!m) return { error: "المدير بس يعدّل المنيو" };
+  const supabase = await supabaseServer();
+  return done((await supabase.rpc("delete_option_group", { p_group: id })).error);
 }
 
 // ---------- التصنيفات ----------

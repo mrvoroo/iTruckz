@@ -19,7 +19,7 @@ export const CAR_COLORS: { name: string; hex: string; dark?: boolean }[] = [
 
 export const SUGAR_LABEL: Record<Sugar, string> = { normal: "عادي", extra: "زيادة", stevia: "ستيفيا", none: "بدون" };
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = { later: "بعدين", cash: "كاش", card: "شبكة", transfer: "تحويل" };
-export const STATUS_LABEL: Record<string, string> = { new: "جديد", preparing: "يتجهز", ready: "جاهز", delivered: "اتسلّم", cancelled: "ملغي" };
+export const STATUS_LABEL: Record<string, string> = { new: "جديد", preparing: "يتجهز", ready: "جاهز", delivered: "انسلّم", cancelled: "ملغي" };
 
 export function money(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2);

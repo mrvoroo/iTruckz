@@ -166,6 +166,8 @@
   }
 }
 @keyframes reveal { from { transform: translateY(36px); } to { transform: none; } }
+.sheet[open] { animation: sheet 0.26s var(--ease-out-soft); }
+@keyframes sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes skeleton { from { opacity: 0.9; } to { opacity: 0.4; } }
 
 .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }

@@ -5,6 +5,7 @@ import { LoaderCircle, Pause, Play, TimerReset, Zap, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Notice } from "@/components/kit";
 import { activateSubscription, extendTrial, setTenantSuspended } from "@/app/platform/actions";
 import { normalizeNumber } from "@/lib/validation";
 import { PLAN, PLAN_PRICE as PRICE, type Plan } from "./shared";
@@ -21,14 +22,14 @@ export function TenantActions({ t }: { t: T }) {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-2">
-        <Button className="h-11" onClick={() => setPanel((v) => !v)}><Zap className="size-4" /> {t.status === "active" ? "جدّد الاشتراك" : "فعّل اشتراك"}</Button>
+        <Button onClick={() => setPanel((v) => !v)}><Zap className="size-4" /> {t.status === "active" ? "جدّد الاشتراك" : "فعّل اشتراك"}</Button>
         {t.status === "trial" ? (
-          <Button variant="outline" className="h-11" disabled={pending} onClick={() => run(() => extendTrial(t.id, 7))}><TimerReset className="size-4" /> مدّ التجربة 7 أيام</Button>
+          <Button variant="outline" disabled={pending} onClick={() => run(() => extendTrial(t.id, 7))}><TimerReset className="size-4" /> مدّ التجربة 7 أيام</Button>
         ) : null}
         {t.status === "suspended" ? (
-          <Button variant="outline" className="h-11" disabled={pending} onClick={() => run(() => setTenantSuspended(t.id, false))}><Play className="size-4" /> رجّعه</Button>
+          <Button variant="outline" disabled={pending} onClick={() => run(() => setTenantSuspended(t.id, false))}><Play className="size-4" /> رجّعه</Button>
         ) : (
-          <Button variant="ghost" className="h-11 text-bad" disabled={pending}
+          <Button variant="ghost" className="text-bad hover:text-bad" disabled={pending}
             onClick={() => { if (window.confirm(`توقف «${t.name}»؟ البيع هيقف عندهم.`)) run(() => setTenantSuspended(t.id, true)); }}>
             <Pause className="size-4" /> وقّف
           </Button>
@@ -36,7 +37,7 @@ export function TenantActions({ t }: { t: T }) {
         {pending ? <LoaderCircle className="size-5 animate-spin self-center text-ink-3" /> : null}
       </div>
       {panel ? <ActivateForm t={t} onDone={() => setPanel(false)} /> : null}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <Notice tone="bad" role="alert">{error}</Notice> : null}
     </div>
   );
 }
@@ -53,10 +54,10 @@ function ActivateForm({ t, onDone }: { t: T; onDone: () => void }) {
   const [pending, start] = useTransition();
   const value = amount ?? String(suggested);
 
-  const chip = (on: boolean) => cn("h-10 rounded-xl border-2 px-3 text-sm font-semibold", on ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2");
+  const chip = (on: boolean) => cn("min-h-12 whitespace-nowrap rounded-xl border-2 px-1 text-sm font-semibold transition-colors duration-150", on ? "border-sky-700 bg-sky-700 text-white" : "border-line bg-card text-ink-2 hover:border-sky-200");
 
   return (
-    <form className="grid gap-3 rounded-xl border-2 border-sky-200 bg-sky-50/50 p-3"
+    <form className="grid gap-4 rounded-2xl bg-muted p-4"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -66,8 +67,8 @@ function ActivateForm({ t, onDone }: { t: T; onDone: () => void }) {
         });
       }}>
       <div className="flex items-center justify-between">
-        <p className="font-semibold">تفعيل «{t.name}»</p>
-        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="إلغاء" onClick={onDone}><X className="size-4" /></Button>
+        <h2 className="font-display text-lg font-bold">تفعيل «{t.name}»</h2>
+        <Button type="button" size="icon" variant="ghost" className="-me-2 hover:bg-card" aria-label="إلغاء" onClick={onDone}><X className="size-4" /></Button>
       </div>
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="الباقة">
         {(Object.keys(PLAN) as Plan[]).map((p) => <button key={p} type="button" role="radio" aria-checked={plan === p} className={chip(plan === p)} onClick={() => { setPlan(p); setAmount(null); }}>{PLAN[p]}</button>)}
@@ -75,7 +76,7 @@ function ActivateForm({ t, onDone }: { t: T; onDone: () => void }) {
       {plan === "fleet" ? (
         <label className="flex items-center gap-2 text-sm">
           <span className="flex-1">عربات زيادة فوق الـ 3 (129 ر.س لكل عربة)</span>
-          <Input type="number" min={0} max={50} value={extra} onChange={(e) => { setExtra(Math.max(0, Math.min(50, Number(e.target.value) || 0))); setAmount(null); }} className="num h-10 w-20 text-center" />
+          <Input type="number" min={0} max={50} value={extra} onChange={(e) => { setExtra(Math.max(0, Math.min(50, Number(e.target.value) || 0))); setAmount(null); }} className="num w-20 text-center" />
         </label>
       ) : null}
       <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="المدة">
@@ -86,14 +87,14 @@ function ActivateForm({ t, onDone }: { t: T; onDone: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="grid gap-1 text-sm">المبلغ (ر.س)
-          <Input inputMode="decimal" dir="ltr" value={value} onChange={(e) => setAmount(normalizeNumber(e.target.value))} className="num h-11 text-center font-bold" />
+          <Input inputMode="decimal" dir="ltr" value={value} onChange={(e) => setAmount(normalizeNumber(e.target.value))} className="num text-center font-bold" />
         </label>
         <label className="grid gap-1 text-sm">رقم العملية (اختياري)
-          <Input dir="ltr" value={reference} onChange={(e) => setReference(e.target.value.slice(0, 80))} className="h-11" />
+          <Input dir="ltr" value={reference} onChange={(e) => setReference(e.target.value.slice(0, 80))} />
         </label>
       </div>
-      <Button type="submit" size="lg" disabled={pending || value === ""}>{pending ? <LoaderCircle className="animate-spin" /> : <Zap />} فعّل</Button>
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      <Button type="submit" size="xl" disabled={pending || value === ""}>{pending ? <LoaderCircle className="animate-spin" /> : <Zap />} فعّل</Button>
+      {error ? <Notice tone="bad" role="alert">{error}</Notice> : null}
     </form>
   );
 }

@@ -7,6 +7,8 @@ import { PeriodChips, parsePeriod } from "@/components/platform/period-chips";
 import { EInvoiceAlert, type LateTruck } from "@/components/platform/einvoice-alert";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, N, PLAN, Panel, Ranked, Stat, pct, sar, type Plan, type Stats } from "@/components/platform/shared";
+import { NightPanel, Notice, PageSkeleton } from "@/components/kit";
+import { money } from "@/components/orders/labels";
 import { PLATFORM_BASE, platformGate } from "@/lib/platform";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -29,13 +31,13 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
     <PlatformShell base={base} active="overview">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold">نظرة عامة</h1>
-          <p className="text-sm text-ink-3">كل أرقام المنصة في مكان واحد.</p>
+          <h1 className="font-display text-3xl font-bold">نظرة عامة</h1>
+          <p className="text-ink-3">كل أرقام المنصة في مكان واحد.</p>
         </div>
         <PeriodChips href={(d) => `${base}?d=${d}`} active={days} />
       </div>
       <EInvoiceAlert rows={einvoice.error ? null : (einvoice.data as LateTruck[])} />
-      {error || !s ? <p className="rounded-2xl bg-bad-bg p-4 font-semibold text-bad">ما قدرناش نجيب الأرقام.</p> : <Body s={s} days={days} />}
+      {error || !s ? <Notice tone="bad" role="alert">ما قدرناش نجيب الأرقام.</Notice> : <Body s={s} days={days} />}
     </PlatformShell>
   );
 }
@@ -49,15 +51,26 @@ function Body({ s, days }: { s: Stats; days: number }) {
   const every = (n: number) => (n > 45 ? 10 : n > 20 ? 5 : n > 10 ? 2 : 1);
   return (
     <>
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="الدخل الشهري المتكرر" value={sar(N(s.mrr))} hint={`متوسط المشترك ${sar(arpu)}`} />
-        <Stat label={`دخل آخر ${days} يوم`} value={sar(N(s.income_period))} hint={`الإجمالي من البداية ${sar(N(s.income_total))}`} />
-        <Stat label="مشتركين" value={String(N(s.paying))} hint={`من ${N(s.tenants)} ترك مسجّل`} tone="good" />
+      <NightPanel label="الاشتراكات" className="sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-8">
+        <div>
+          <h2 className="text-night-ink-2">الدخل الشهري المتكرر</h2>
+          <p className="mt-1 flex items-baseline gap-2 font-display text-6xl font-bold leading-none tracking-tight">
+            <span className="num">{money(N(s.mrr))}</span> <span className="text-xl font-semibold text-night-ink-2">ريال</span>
+          </p>
+          <p className="mt-2 text-sm text-night-ink-2">متوسط المشترك {sar(arpu)}</p>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-3 border-t border-white/10 pt-4 sm:border-0 sm:pt-0">
+          <div><dt className="text-sm text-night-ink-2">مشتركين</dt><dd className="font-display text-3xl font-bold"><span className="num">{N(s.paying)}</span> <small className="text-sm font-semibold text-night-ink-2">من {N(s.tenants)} ترك</small></dd></div>
+          <div><dt className="text-sm text-night-ink-2">دخل آخر {days} يوم</dt><dd className="font-display text-3xl font-bold"><span className="num">{money(N(s.income_period))}</span> <small className="block text-sm font-semibold text-night-ink-2">من البداية {sar(N(s.income_total))}</small></dd></div>
+        </dl>
+      </NightPanel>
+
+      <section aria-label="أرقام الفترة" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="تحويل التجربة لاشتراك" value={pct(s.conversion)} hint="من اللي خلّصوا تجربتهم" />
         <Stat label="مبيعات كل التركات" value={sar(N(s.gmv))} hint={`آخر ${days} يوم`} />
         <Stat label="الطلبات" value={String(N(s.orders))} hint={`${N(s.active_tenants)} ترك باع في الفترة`} />
         <Stat label="تسجيلات جديدة" value={String(N(s.signups))} hint={`في التجربة دلوقتي ${N(s.trial)}`} />
-        <Stat label="عملاء التركات" value={String(N(s.customers))} hint={`${N(s.trucks)} عربة شغالة`} />
+        <Stat label="عملاء التركات" value={String(N(s.customers))} hint={`${N(s.trucks)} عربة شغالة`} wide />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -70,8 +83,8 @@ function Body({ s, days }: { s: Stats; days: number }) {
             bars={s.series.map((d) => ({ key: d.day, label: shortDay(d.day), value: N(d.orders), tip: `${N(d.orders)} طلب · ${N(d.active)} ترك` }))} />
         </Panel>
         <Panel title="دخل الاشتراكات (آخر 12 شهر)">
-          <BarChart title="دخل الاشتراكات الشهري"
-            bars={s.income_months.map((m) => ({ key: m.month, label: MONTHS[Number(m.month.slice(5)) - 1].slice(0, 3), value: N(m.income), tip: sar(N(m.income)) }))} />
+          <BarChart title="دخل الاشتراكات الشهري" labelEvery={2}
+            bars={s.income_months.map((m) => ({ key: m.month, label: MONTHS[Number(m.month.slice(5)) - 1].slice(0, 8), value: N(m.income), tip: sar(N(m.income)) }))} />
         </Panel>
         <Panel title="تسجيلات جديدة يومياً">
           <BarChart title="تسجيلات جديدة يومياً" labelEvery={every(s.series.length)}
@@ -98,7 +111,7 @@ function Body({ s, days }: { s: Stats; days: number }) {
 
 export default function PlatformPage(props: PageProps<"/platform">) {
   return (
-    <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}>
+    <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}>
       <Overview searchParams={props.searchParams} />
     </Suspense>
   );
