@@ -331,11 +331,89 @@ select tests.throws_like('update public.order_discounts set amount = 0', 'immuta
 select tests.throws_like('delete from public.order_removals', 'immutable', 'والمشطوب ما بيتمسحش');
 select tests.throws_like('update public.orders set total = total - 1, discount_amount = discount_amount + 1 where id = tests.sid(30)', 'immutable_field', 'إجمالي طلب مدفوع ما بيتغيرش حتى من جوه');
 
+-- ---------- المراجعة المستقلة ----------
+-- كل واحد بمندوب جديد عشان نسبته تبدأ من صفر
+select tests.as_user(984);
+set role authenticated;
+select tests.place(50, jsonb_build_array(tests.line(cheap, 1)), '{"discount": {"kind": "percent", "value": 10, "reason": "x"}}') from g;
+select tests.ok(tests.salert('many_discounts', '101.00') = 0, 'خصم ريال: من غير تنبيه');
+select public.edit_order(tests.sid(50), jsonb_build_array(tests.line(burger, 50, 'عادي') || jsonb_build_object('id', tests.sid(9010)))) from g;
+select tests.ok(tests.salert('many_discounts', '"amount": 1') = 1, 'كبّر الخصم بتعديل الطلب: المالك عرف');
+select tests.throws_like($$select public.pay_order(tests.sid(50), '[{"method": "cash"}]')$$, 'payment_mismatch', 'شاشة قديمة تدفع طلب اتعدّل من غير ما تقول المبلغ: مرفوض');
+select tests.throws_like($$select tests.place(90, jsonb_build_array(tests.line(burger, 1, 'عادي')), '{"offline": true, "discount": {"kind": "percent", "value": 11, "reason": "x"}}') from g$$, 'discount_needs_manager', 'بدون نت وفوق أي حد كان ساري: مرفوض');
+reset role;
+select tests.as_user(980);
+set role authenticated;
+select public.set_alert_rules(t, '{"discount_limit": 5}') from g;
+reset role;
+select tests.as_user(984);
+set role authenticated;
+select tests.place(51, jsonb_build_array(tests.line(burger, 1, 'عادي')), '{"offline": true, "discount": {"kind": "percent", "value": 10, "reason": "x"}}') from g;
+select tests.throws_like($$select tests.place(90, jsonb_build_array(tests.line(burger, 1, 'عادي')), '{"discount": {"kind": "percent", "value": 10, "reason": "x"}}') from g$$, 'discount_needs_manager', 'الحد نزل: البيع القديم بدون نت اتقبل، والجديد لأ');
+reset role;
+-- طلب وهمي كبير يخبّي نسبة الخصم
+delete from public.alerts where kind = 'many_discounts';
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000986', 's6@test');
+insert into public.memberships (tenant_id, user_id, display_name, role, truck_id) select t, '00000000-0000-0000-0000-000000000986', 'مندوب 3', 'runner', k from g;
+select tests.as_user(986);
+set role authenticated;
+select tests.place(52, jsonb_build_array(tests.line(burger, 99, 'عادي'))) from g;
+select tests.place(53, jsonb_build_array(tests.line(burger, 1, 'عادي')), :'cash') from g;
+select tests.place(54, jsonb_build_array(tests.line(burger, 20, 'عادي')), '{"discount": {"kind": "percent", "value": 5, "reason": "x"}}') from g;
+select tests.ok(tests.salert('many_discounts') = 0, 'خصم 5% بالظبط: من غير تنبيه');
+select public.edit_order(tests.sid(54), jsonb_build_array(tests.line(burger, 1, 'عادي') || jsonb_build_object('id', tests.sid(9011)))) from g;
+reset role;
+select tests.approve(55, 'percent', 50, 40, 986);
+select tests.as_user(986);
+set role authenticated;
+select tests.place(55, jsonb_build_array(tests.line(burger, 3, 'عادي')), '{"discount": {"kind": "percent", "value": 50, "reason": "x"}}') from g;
+select tests.ok(tests.salert('many_discounts') = 1, 'طلب كبير ما اندفعش ما يخبّيش نسبة الخصم');
+reset role;
+-- الموافقة بتموت: قديمة، أو المدير اتوقف
+select tests.approve(56, 'percent', 100, 100, 986);
+update public.discount_approvals set at = now() - interval '25 hours' where order_id = tests.sid(56);
+select tests.as_user(986);
+set role authenticated;
+select tests.throws_like($$select tests.place(56, jsonb_build_array(tests.line(burger, 1, 'عادي')), '{"discount": {"kind": "percent", "value": 100, "reason": "x"}}') from g$$, 'discount_needs_manager', 'موافقة امبارح ما تنفعش');
+reset role;
+select tests.approve(56, 'percent', 100, 100, 986);
+update public.memberships set active = false where user_id = '00000000-0000-0000-0000-000000000981';
+select tests.as_user(986);
+set role authenticated;
+select tests.throws_like($$select tests.place(56, jsonb_build_array(tests.line(burger, 1, 'عادي')), '{"discount": {"kind": "percent", "value": 100, "reason": "x"}}') from g$$, 'discount_needs_manager', 'موافقة مدير اتوقف ما تنفعش');
+reset role;
+update public.memberships set active = true where user_id = '00000000-0000-0000-0000-000000000981';
+-- خصم 99% وبعدين الباقي هللات
+insert into public.products (tenant_id, name, price) select t, 'كيس', 0.40 from g;
+select tests.approve(57, 'percent', 99, 40, 986);
+select tests.as_user(986);
+set role authenticated;
+select tests.place(57, jsonb_build_array(tests.line(burger, 1, 'عادي'), tests.line((select id from public.products where tenant_id = t and name = 'كيس'), 1)), '{"discount": {"kind": "percent", "value": 99, "reason": "x"}}') from g;
+select public.edit_order(tests.sid(57), jsonb_build_array(jsonb_build_object('item_id', tests.item(57, 'برجر'), 'qty', 0)));
+select tests.ok((tests.ord(57)).total = 0.01, 'طلب مش مجاني ما يوصلش صفر بالتقريب');
+reset role;
+-- ساعة جهاز قديمة تلف حوالين «خلص»
+select tests.as_user(983);
+set role authenticated;
+select public.set_sold_out(water, true) from g;
+reset role;
+select tests.as_user(982);
+set role authenticated;
+select tests.throws_like($$select tests.place(90, jsonb_build_array(tests.line(water, 1)), jsonb_build_object('device_created_at', now() - interval '23 hours 50 minutes')) from g$$, 'sold_out', 'وقت جهاز قديم والنت شغال: لسه مرفوض');
+reset role;
+select tests.as_user(983);
+set role authenticated;
+select public.set_sold_out(water, false) from g;
+reset role;
+select tests.ok((select sugar = 'extra' from public.order_items where order_id = tests.sid(200) and name = 'لاتيه'), 'شاشة مطبخ قديمة لسه بتشوف السكر');
+
 -- التقرير
 select tests.as_user(980);
 set role authenticated;
 select tests.ok((public.profit_report(t, current_date - 1, current_date + 1) ->> 'discounts')::numeric
   = (select sum(discount_amount) from public.orders where tenant_id = t and payment_status = 'paid'), 'الخصومات سطر لوحده في التقرير') from g;
+select tests.ok((select sum((x ->> 'revenue')::numeric) from g, jsonb_array_elements(public.profit_report(t, current_date - 1, current_date + 1) -> 'top_products') x)
+  = (select sum(total) from public.orders, g where tenant_id = t and payment_status = 'paid'), 'مبيعات الأصناف بعد الخصم = المبيعات');
 select public.close_shift((select id from public.shifts where closed_at is null and tenant_id = t), 40, null) from g;
 reset role;
 

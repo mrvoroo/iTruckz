@@ -415,8 +415,8 @@ begin
     v_sub := v_sub + v_qty * v_price;
     v_total_cost := v_total_cost + v_qty * v_cost;
     v_items := v_items || jsonb_build_object('id', gen_random_uuid(), 'product_id', p.id, 'name', p.name, 'qty', v_qty, 'base_price', v_base, 'unit_price', v_price, 'unit_cost', v_cost,
-      -- العمود القديم: لمنتج بالسكر لسه من غير مجموعة سكر
-      'sugar', case when p.has_sugar and not exists (select 1 from public.options o where o.group_id = any (v_groups) and o.sugar is not null) then coalesce(v_sugar, 'normal') end,
+      -- العمود القديم بيتملي من الاختيار كمان، عشان شاشة قديمة مفتوحة ما تخبّيش «بدون سكر» عن المطبخ
+      'sugar', case when p.has_sugar then coalesce((select o.sugar from public.options o where o.id = any (v_ids) and o.sugar is not null limit 1), v_sugar, 'normal') end,
       'note', nullif(it ->> 'note', ''), 'options', v_opts);
   end loop;
   return jsonb_build_object('items', v_items, 'subtotal', v_sub, 'cost', v_total_cost, 'old', v_old, 'flags', v_flags, 'sold_out', v_sold);
@@ -467,7 +467,7 @@ begin
 end $$;
 
 -- يحسب الخصم ويتأكد إن اللي بيعمله مسموح له
-create or replace function app.check_discount(p_tenant uuid, p_order uuid, p_subtotal numeric, p_discount jsonb) returns public.order_discounts
+create or replace function app.check_discount(p_tenant uuid, p_order uuid, p_subtotal numeric, p_discount jsonb, p_offline boolean) returns public.order_discounts
 language plpgsql stable security definer set search_path = '' as $$
 declare d public.order_discounts; v_limit numeric;
 begin
@@ -485,9 +485,14 @@ begin
   d.order_id := p_order; d.tenant_id := p_tenant; d.base := p_subtotal; d.given_by := auth.uid(); d.at := now();
   if app.is_manager(p_tenant) then d.approved_by := auth.uid(); return d; end if;
   v_limit := (app.alert_rules_of(p_tenant)).discount_limit;
+  if p_offline then -- البيع حصل، ويمكن المالك نزّل الحد بعده: أكبر حد كان ساري في آخر 24 ساعة
+    v_limit := greatest(v_limit, (select max((a.data -> 'old' ->> 'discount_limit')::numeric) from public.audit_log a
+      where a.tenant_id = p_tenant and a.entity = 'rules' and a.at > now() - interval '24 hours'));
+  end if;
   if d.amount <= round(p_subtotal * v_limit / 100, 2) and d.amount < p_subtotal then return d; end if;
   select a.approved_by into d.approved_by from public.discount_approvals a
-  where a.order_id = p_order and a.tenant_id = p_tenant and a.by = auth.uid() and a.kind = d.kind and a.value = d.value and d.amount <= a.max_amount;
+  where a.order_id = p_order and a.tenant_id = p_tenant and a.by = auth.uid() and a.kind = d.kind and a.value = d.value and d.amount <= a.max_amount and a.at > now() - interval '24 hours'
+    and exists (select 1 from public.memberships m where m.tenant_id = p_tenant and m.user_id = a.approved_by and m.active and m.role in ('owner', 'admin'));
   if not found then raise exception 'discount_needs_manager'; end if;
   return d;
 end $$;
@@ -504,13 +509,29 @@ begin
   if not app.is_manager(p_tenant) then
     v := least(v, greatest(d.amount, round(p_subtotal * (app.alert_rules_of(p_tenant)).discount_limit / 100, 2)));
   end if;
-  return least(v, p_subtotal);
+  -- 100% بس هي اللي تخلّي الطلب مجاني
+  return case when d.amount = d.base then least(v, p_subtotal) else greatest(least(v, p_subtotal - 0.01), 0) end;
+end $$;
+
+-- خصومات الموظف من مبيعاته النهارده. الطلب اللي ما اتدفعش ما يتحسبش بيع، وإلا طلب وهمي كبير يخبّي الخصم
+create or replace function app.watch_discounts(p_tenant uuid, p_truck uuid, p_by uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_day date := app.business_day(p_tenant, now()); v_start timestamptz := app.day_start(p_tenant, app.business_day(p_tenant, now())); v_given numeric; v_sales numeric; r public.alert_rules := app.alert_rules_of(p_tenant);
+begin
+  if exists (select 1 from public.memberships m where m.tenant_id = p_tenant and m.user_id = p_by and m.role = 'owner') then return; end if;
+  select coalesce(sum(x.discount_amount), 0) into v_given from public.order_discounts y join public.orders x on x.id = y.order_id
+  where y.tenant_id = p_tenant and y.given_by = p_by and y.at >= v_start and x.status <> 'cancelled';
+  select coalesce(sum(x.subtotal), 0) into v_sales from public.orders x
+  where x.tenant_id = p_tenant and x.created_by = p_by and x.created_at >= v_start and x.status <> 'cancelled' and (x.payment_status = 'paid' or x.discount_amount > 0);
+  -- المبلغ الصغير ما يستاهلش تنبيه: نفس حد العجز اللي المالك حدّده
+  if v_given * 100 > r.discount_pct * v_sales and v_given >= r.shortage_limit then
+    perform app.raise_alert(p_tenant, p_truck, 'many_discounts', 'bad', p_by, 'discounts:' || p_by || ':' || v_day, jsonb_build_object('amount', v_given, 'sales', v_sales));
+  end if;
 end $$;
 
 -- السجل والتنبيهات بعد أي خصم
 create or replace function app.after_discount(o public.orders, d public.order_discounts) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_day date := app.business_day(o.tenant_id, now()); v_start timestamptz := app.day_start(o.tenant_id, app.business_day(o.tenant_id, now())); v_given numeric; v_sales numeric; r public.alert_rules := app.alert_rules_of(o.tenant_id);
 begin
   perform app.log_order(o.tenant_id, o.id, 'discount', jsonb_build_object('kind', d.kind, 'value', d.value, 'amount', d.amount, 'subtotal', o.subtotal, 'total', o.total,
     'reason', d.reason, 'approved_by', d.approved_by, 'free', o.total = 0));
@@ -518,15 +539,7 @@ begin
     perform app.raise_alert(o.tenant_id, o.truck_id, 'free_order', 'bad', d.given_by, 'free:' || o.id,
       jsonb_build_object('order_id', o.id, 'number', o.number, 'amount', d.amount, 'reason', d.reason, 'approved_by', d.approved_by));
   end if;
-  if app.is_owner(o.tenant_id) then return; end if;
-  select coalesce(sum(x.discount_amount), 0) into v_given from public.order_discounts y join public.orders x on x.id = y.order_id
-  where y.tenant_id = o.tenant_id and y.given_by = d.given_by and y.at >= v_start and x.status <> 'cancelled';
-  select coalesce(sum(x.subtotal), 0) into v_sales from public.orders x
-  where x.tenant_id = o.tenant_id and x.created_by = d.given_by and x.created_at >= v_start and x.status <> 'cancelled';
-  -- المبلغ الصغير ما يستاهلش تنبيه: نفس حد العجز اللي المالك حدّده
-  if v_given * 100 > r.discount_pct * v_sales and v_given >= r.shortage_limit then
-    perform app.raise_alert(o.tenant_id, o.truck_id, 'many_discounts', 'bad', d.given_by, 'discounts:' || d.given_by || ':' || v_day, jsonb_build_object('amount', v_given, 'sales', v_sales));
-  end if;
+  perform app.watch_discounts(o.tenant_id, o.truck_id, d.given_by);
 end $$;
 
 -- خصم على طلب اتبعت ولسه ما اتدفعش
@@ -543,7 +556,7 @@ begin
   end if;
   if o.payment_status <> 'unpaid' then raise exception 'discount_after_payment'; end if;
   if o.status = 'cancelled' then raise exception 'order_closed'; end if;
-  d := app.check_discount(o.tenant_id, o.id, o.subtotal, p_discount);
+  d := app.check_discount(o.tenant_id, o.id, o.subtotal, p_discount, false);
   insert into public.order_discounts select d.*;
   select * into v_vat from app.vat_of(o.tenant_id, o.subtotal - d.amount);
   update public.orders x set discount_amount = d.amount, total = x.subtotal - d.amount, vat_rate = v_vat.rate, vat_amount = v_vat.amount,
@@ -630,6 +643,7 @@ begin
     'added', (select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'options', app.item_options(x.id), 'qty', x.qty, 'unit_price', x.unit_price)), '[]') from public.order_items x where x.order_id = p_order and x.added_at = v_now),
     'removed', v_removed, 'discount', v_off));
   if v_removed <> '[]' then perform app.watch_cancels(o); end if;
+  if v_off > 0 then perform app.watch_discounts(o.tenant_id, o.truck_id, (select d.given_by from public.order_discounts d where d.order_id = p_order)); end if;
   return app.mask_order(o);
 end $$;
 
@@ -818,6 +832,45 @@ begin
     'reason', v_reason, 'refunded', v_refund, 'credit_note', v_num));
 
   perform app.watch_cancels(o);
+  perform app.watch_discounts(o.tenant_id, o.truck_id, o.created_by); -- الإلغاء بينقّص المبيعات
+  return app.mask_order(o);
+end $$;
+
+-- جديد: طلب اتعدّل أو عليه خصم لازم الدفع ييجي بالمبلغ اللي الكاشير شافه
+create or replace function public.pay_order(p_order uuid, p_parts jsonb) returns public.orders
+language plpgsql security definer set search_path = '' as $$
+declare o public.orders; v_parts jsonb; v_vat record; v_shift uuid;
+begin
+  select * into o from public.orders x where x.id = p_order for update;
+  if not found or not app.can_run_shift(o.tenant_id, o.truck_id) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if o.payment_status <> 'unpaid' then
+    -- نفس الدفعة اتبعتت تاني (دوستين، أو الرد ضاع): نرجّع نفس النتيجة
+    if o.payment_status = 'paid' and o.total = 0 then return app.mask_order(o); end if; -- مفيش سطر نقارن بيه
+    if o.payment_status = 'paid' and jsonb_typeof(p_parts) = 'array' and jsonb_array_length(p_parts) > 0 and not exists (
+      select 1 from jsonb_array_elements(p_parts) x
+      where not exists (select 1 from public.payments p where p.order_id = o.id and p.kind = 'sale' and p.id::text = lower(x ->> 'id') and p.method::text = x ->> 'method'
+                        and (nullif(x ->> 'amount', '') is null or p.amount = (x ->> 'amount')::numeric))) then
+      return app.mask_order(o);
+    end if;
+    raise exception 'already_paid';
+  end if;
+  if o.status = 'cancelled' then raise exception 'order_closed'; end if;
+
+  if (o.edited_at is not null or o.discount_amount > 0) and jsonb_typeof(p_parts) = 'array' and exists (select 1 from jsonb_array_elements(p_parts) x where nullif(x ->> 'amount', '') is null) then
+    raise exception 'payment_mismatch';
+  end if;
+  v_parts := app.clean_parts(o.tenant_id, o.total, p_parts);
+  v_shift := case when exists (select 1 from jsonb_array_elements(v_parts) x where x ->> 'method' = 'cash' and (x ->> 'amount')::numeric > 0)
+    then app.cash_shift(o.tenant_id, o.truck_id) else app.shift_at(o.tenant_id, o.truck_id, now()) end;
+  perform app.write_sale(o, v_parts, now(), v_shift);
+  select * into v_vat from app.vat_of(o.tenant_id, o.total);
+  update public.orders set payment_status = 'paid', paid_at = now(), payment_method = (v_parts -> 0 ->> 'method')::app.payment_method,
+    bank_account_id = (v_parts -> 0 ->> 'bank_account_id')::uuid, vat_rate = v_vat.rate, vat_amount = v_vat.amount
+  where id = p_order returning * into o;
+  update public.customers c set total_paid = c.total_paid + o.total where c.id = o.customer_id;
+  perform app.log_order(o.tenant_id, o.id, 'payment', jsonb_build_object(
+    'from', jsonb_build_object('status', o.status, 'payment', 'unpaid'),
+    'to', jsonb_build_object('status', o.status, 'payment', 'paid', 'method', o.payment_method), 'parts', v_parts));
   return app.mask_order(o);
 end $$;
 
@@ -882,11 +935,11 @@ begin
 
   -- الأسعار والتكلفة من السيرفر (مو من الجهاز): اللي كان ساري وقت ما الجهاز نزّل المنيو
   if v_menu is not null and v_menu not between now() - interval '24 hours' and now() then v_menu := null; end if;
-  v_priced := app.price_items(p_tenant, p_order -> 'items', v_menu, v_offline, v_day);
+  v_priced := app.price_items(p_tenant, p_order -> 'items', v_menu, v_offline, case when v_offline then v_day else app.business_day(p_tenant, now()) end);
   v_sub := (v_priced ->> 'subtotal')::numeric;
   v_cost := (v_priced ->> 'cost')::numeric;
   v_old := v_priced -> 'old';
-  if jsonb_typeof(p_order -> 'discount') = 'object' then v_disc := app.check_discount(p_tenant, v_id, v_sub, p_order -> 'discount'); end if;
+  if jsonb_typeof(p_order -> 'discount') = 'object' then v_disc := app.check_discount(p_tenant, v_id, v_sub, p_order -> 'discount', v_offline); end if;
   v_total := v_sub - coalesce(v_disc.amount, 0);
   v_free := v_total = 0 and v_disc.order_id is not null; -- مجاني: مدفوع من غير أي سطر في الدفتر
 
@@ -1040,7 +1093,8 @@ begin
       left join public.bank_accounts b on b.id = x.bank_account_id where x.s <> 0),
     'top_products', (
       select coalesce(jsonb_agg(to_jsonb(t) order by t.revenue desc), '[]'::jsonb) from (
-        select i.name, sum(i.qty) qty, sum(i.qty * i.unit_price) revenue, sum(i.qty * (i.unit_price - i.unit_cost)) profit
+        select i.name, sum(i.qty) qty, round(sum(i.qty * i.unit_price * s.total / nullif(s.subtotal, 0)), 2) revenue,
+          round(sum(i.qty * (coalesce(i.unit_price * s.total / nullif(s.subtotal, 0), 0) - i.unit_cost)), 2) profit
         from public.order_items i join sale s on s.id = i.order_id
         where i.tenant_id = p_tenant and s.status <> 'cancelled' and s.payment_status = 'paid' group by i.name order by 3 desc limit 8) t),
     'hours', (
@@ -1128,8 +1182,8 @@ end $$;
 
 -- ---------- 8) صلاحيات الدوال ----------
 revoke execute on function app.rows_immutable(), app.log_option_price(), app.seed_sugar(uuid), app.sync_has_sugar(uuid, uuid[]), app.price_items(uuid, jsonb, timestamptz, boolean, date),
-  app.insert_items(uuid, uuid, jsonb, timestamptz), app.item_options(uuid), app.check_discount(uuid, uuid, numeric, jsonb), app.rediscount(uuid, uuid, numeric),
-  app.after_discount(public.orders, public.order_discounts), app.watch_cancels(public.orders)
+  app.insert_items(uuid, uuid, jsonb, timestamptz), app.item_options(uuid), app.check_discount(uuid, uuid, numeric, jsonb, boolean), app.rediscount(uuid, uuid, numeric),
+  app.after_discount(public.orders, public.order_discounts), app.watch_cancels(public.orders), app.watch_discounts(uuid, uuid, uuid)
   from public, anon, authenticated;
 revoke execute on function public.approve_discount(uuid, uuid, text, numeric, numeric, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.approve_discount(uuid, uuid, text, numeric, numeric, uuid, uuid) to service_role;
