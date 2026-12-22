@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."
 DUMP="${1:?حط مسار ملف الـ dump}"; MANIFEST="${DUMP%.dump}.manifest"
 [ -f "$DUMP" ] && [ -f "$MANIFEST" ] || { echo "ناقص $DUMP أو $MANIFEST" >&2; exit 2; }
 PSQL=(psql "$RESTORE_DB_URL" -X -q -At -v ON_ERROR_STOP=1)
-# pg_restore أحدث من السيرفر بيكتب إعدادات السيرفر ما يعرفهاش ويقف في النص
+# pg_restore 17 وأحدث بيكتب إعداد (transaction_timeout) سيرفر أقدم من 17 ما يعرفوش. أي فرق تاني بيوقف الاسترجاع أو المقارنة
 CLIENT="$(pg_restore --version | grep -oE '[0-9]+' | head -1)"; TARGET="$("${PSQL[@]}" -c "show server_version_num")"
-[ "$((TARGET / 10000))" -ge "$CLIENT" ] || { echo "سيرفر الاسترجاع PostgreSQL $((TARGET / 10000)) أقدم من pg_restore اللي على الجهاز ($CLIENT). استخدم سيرفر $CLIENT أو أحدث." >&2; exit 2; }
+[ "$CLIENT" -lt 17 ] || [ "$((TARGET / 10000))" -ge 17 ] || { echo "سيرفر الاسترجاع PostgreSQL $((TARGET / 10000)) أقدم من pg_restore اللي على الجهاز ($CLIENT). استخدم سيرفر 17 أو أحدث." >&2; exit 2; }
 [ "$("${PSQL[@]}" -c "select (select count(*) from public.tenants) + (select count(*) from auth.users)")" = 0 ] || { echo "الداتابيز دي فيها بيانات. الاسترجاع على مشروع جديد وفاضي بس." >&2; exit 1; }
 TMP="$(mktemp -d)"; chmod 700 "$TMP"; trap 'rm -rf "$TMP"' EXIT
 

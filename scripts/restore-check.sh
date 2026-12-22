@@ -20,9 +20,9 @@ if [ -z "${RESTORE_SERVER_URL:-}" ]; then
   RESTORE_SERVER_URL="postgresql://postgres@/postgres?host=$TMP/pg&port=54339"
 fi
 SERVER=(psql "$RESTORE_SERVER_URL" -X -q -At -v ON_ERROR_STOP=1)
-# pg_restore أحدث من السيرفر بيكتب إعدادات السيرفر ما يعرفهاش ويقف في النص
+# pg_restore 17 وأحدث بيكتب إعداد (transaction_timeout) سيرفر أقدم من 17 ما يعرفوش. أي فرق تاني بيوقف الاسترجاع أو المقارنة
 CLIENT="$(pg_restore --version | grep -oE '[0-9]+' | head -1)"; TARGET="$("${SERVER[@]}" -c "show server_version_num")"
-[ "$((TARGET / 10000))" -ge "$CLIENT" ] || { echo "سيرفر الاسترجاع PostgreSQL $((TARGET / 10000)) أقدم من pg_restore اللي على الجهاز ($CLIENT). استخدم سيرفر $CLIENT أو أحدث." >&2; exit 2; }
+[ "$CLIENT" -lt 17 ] || [ "$((TARGET / 10000))" -ge 17 ] || { echo "سيرفر الاسترجاع PostgreSQL $((TARGET / 10000)) أقدم من pg_restore اللي على الجهاز ($CLIENT). استخدم سيرفر 17 أو أحدث." >&2; exit 2; }
 DB="restore_check_$$_$RANDOM"
 "${SERVER[@]}" -c "create database $DB"
 DROP='"${SERVER[@]}" -c "drop database if exists $DB with (force)"'
