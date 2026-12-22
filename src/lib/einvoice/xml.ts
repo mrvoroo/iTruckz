@@ -35,7 +35,7 @@ export type InvoiceParts = {
 };
 
 export function buildInvoice(p: EInvoicePayload, chain: ChainPosition, uuid: string): InvoiceParts {
-  const credit = p.kind === "credit_note";
+  const credit = p.kind !== "invoice"; // دائن أو مدين: نفس الشروط
   if (credit && (!p.originalNumber || !p.reason)) throw new Error("einvoice_credit_reference"); // BR-KSA-56 وBR-KSA-17
   if (!p.lines.length) throw new Error("einvoice_no_lines");
 
@@ -45,7 +45,7 @@ export function buildInvoice(p: EInvoicePayload, chain: ChainPosition, uuid: str
     cbc("UUID", uuid),
     cbc("IssueDate", p.issueDate),
     cbc("IssueTime", p.issueTime), // BR-KSA-70: من غير Z = توقيت السعودية
-    cbc("InvoiceTypeCode", credit ? "381" : "388", ' name="0200000"'), // BR-KSA-06: مبسّطة
+    cbc("InvoiceTypeCode", { invoice: "388", credit_note: "381", debit_note: "383" }[p.kind], ' name="0200000"'), // BR-KSA-06: مبسّطة
     cbc("DocumentCurrencyCode", "SAR"),
     cbc("TaxCurrencyCode", "SAR"),
     credit ? cac("BillingReference", cac("InvoiceDocumentReference", cbc("ID", p.originalNumber!))) : "",
