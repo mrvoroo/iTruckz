@@ -21,3 +21,5 @@ for f in supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f"; done
 for f in supabase/tests/[1-9]*.sql; do
   "${PSQL[@]}" -f "$f" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
 done
+# التزامن بجلسات حقيقية متوازية
+DATABASE_URL="$DATABASE_URL" ./supabase/tests/race.sh
