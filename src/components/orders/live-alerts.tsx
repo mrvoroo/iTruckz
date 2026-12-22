@@ -14,7 +14,7 @@ const KIND: Record<Toast["kind"], { text: string; icon: typeof BellRing; tone: s
   new: { text: "طلب جديد", icon: PlusCircle, tone: "bg-sky-700 text-white" },
   ready: { text: "جاهز للتسليم", icon: BellRing, tone: "bg-good text-white" },
   paid: { text: "اندفع", icon: CircleDollarSign, tone: "bg-card text-ink ring-1 ring-line" },
-  delivered: { text: "انسلّم", icon: PackageCheck, tone: "bg-card text-ink ring-1 ring-line" },
+  delivered: { text: "تم التسليم", icon: PackageCheck, tone: "bg-card text-ink ring-1 ring-line" },
   cancelled: { text: "انلغى", icon: Ban, tone: "bg-bad text-white" },
 };
 

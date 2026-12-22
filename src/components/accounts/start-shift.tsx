@@ -11,7 +11,7 @@ import { normalizeNumber } from "@/lib/validation";
 import { ErrorNote } from "@/components/error-note";
 import { safely } from "@/lib/safely";
 
-/** بداية الوردية: عدّ الفكّة إجباري (صفر مقبول، بس يكتبه بنفسه) */
+/** بداية الوردية: عدّ كاش البداية إجباري (صفر مقبول، بس يكتبه بنفسه) */
 export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ الوردية", autoFocus }: {
   slug: string; truckId?: string; onOpened?: () => void; title?: string; autoFocus?: boolean;
 }) {
@@ -34,11 +34,11 @@ export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ ال
         <IconTile icon={Lock} className="size-12" />
         <div>
           <h2 className="font-display text-2xl font-bold leading-tight">{title}</h2>
-          <p className="mt-0.5 text-sm text-ink-3">عدّ الفكّة اللي في الدرج واكتبها. ما فيه كاش من غير وردية.</p>
+          <p className="mt-0.5 text-sm text-ink-3">عدّ الكاش اللي في الدرج واكتبه. ما فيه كاش من غير وردية.</p>
         </div>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="opening" className="text-base">كم الفكّة في الدرج الحين؟</Label>
+        <Label htmlFor="opening" className="text-base">كم كاش البداية في الدرج؟</Label>
         <Input id="opening" inputMode="decimal" dir="ltr" value={opening} autoFocus={autoFocus} onChange={(e) => setOpening(normalizeNumber(e.target.value))}
           placeholder="0" className="num h-18 text-center font-display text-4xl font-bold" />
       </div>

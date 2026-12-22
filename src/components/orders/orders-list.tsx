@@ -35,7 +35,7 @@ export type OrderCard = {
 const NEXT: Record<string, { to: "preparing" | "ready" | "delivered"; label: string } | undefined> = {
   new: { to: "preparing", label: "يتجهز" },
   preparing: { to: "ready", label: "جاهز" },
-  ready: { to: "delivered", label: "انسلّم" },
+  ready: { to: "delivered", label: "تم التسليم" },
 };
 const TONE = { new: "info", preparing: "warn", ready: "good", delivered: "muted", cancelled: "bad" } as const;
 type Shared = { slug: string; base: string; banks: BankAccount[]; canUnpay: boolean; menu: { categories: MenuCategory[]; products: MenuProduct[] }; rules: DiscountRules };

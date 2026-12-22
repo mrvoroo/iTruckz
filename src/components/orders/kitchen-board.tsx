@@ -209,7 +209,7 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
           ))}
         </ul>
         {o.note ? <Notice icon={MessageSquareText} className="text-lg">{o.note}</Notice> : null}
-        {o.offline ? <Notice tone="warn" icon={CloudOff}>انطلب والنت مقطوع. تأكد من المندوب، يمكن انسلّم من قبل.</Notice> : null}
+        {o.offline ? <Notice tone="warn" icon={CloudOff}>انطلب والنت مقطوع. تأكد من المندوب، يمكن العميل استلمه من قبل.</Notice> : null}
         <Button size="xl" disabled={pending} className={cn("h-16 text-xl font-bold", next.to === "ready" && "bg-[#6fe08a] text-[#05210f] hover:bg-[#8ceaa2]")}
           onClick={() => start(async () => { setError(null); const r = await safely(advanceOrder(slug, o.id, next.to)); if (r.error) setError(r.error); })}>
           {pending ? <LoaderCircle className="animate-spin" /> : next.to === "ready" ? <Check strokeWidth={3} /> : <Flame />} {next.label}
