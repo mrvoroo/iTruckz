@@ -51,12 +51,12 @@ try {
   await owner.getByRole("button", { name: "ابدأ بأول صنف" }).click();
   await owner.getByLabel("وش اسمه؟").fill("خبز برجر"); await owner.getByLabel("الباكيت فيه كم حبة؟").fill("10");
   await owner.getByRole("button", { name: "برجر لحم: زوّد" }).click(); await owner.getByRole("button", { name: "احفظ" }).click();
-  await owner.getByRole("button", { name: "عدّ البضاعة" }).click(); await owner.getByLabel("خبز برجر: كم باكيت مقفول").fill("3");
+  await owner.getByRole("button", { name: "عدّ البضاعة" }).click(); await owner.getByRole("button", { name: "خبز برجر: عدّ بالـباكيت" }).click(); await owner.getByLabel("خبز برجر: كم باكيت").fill("3");
   await owner.getByRole("button", { name: "التالي" }).click(); await owner.getByRole("button", { name: "العدّ نهائي، احفظ" }).click();
   await expect(owner.getByText("انحفظ العدّ")).toBeVisible(); step("1. البضاعة");
 
   at = "2"; const seller = await person("seller"); await enter(seller, "seller"); await pin(seller, "سالم");
-  await seller.goto(`${T}/shift`); await seller.getByLabel(/كم الفكّة/).fill("200"); await seller.getByRole("button", { name: "ابدأ الوردية" }).click();
+  await seller.goto(`${T}/shift`); await seller.getByLabel(/كاش البداية/).fill("200"); await seller.getByRole("button", { name: "ابدأ الوردية" }).click();
   await expect(seller.getByText("الوردية شغّالة")).toBeVisible(); await expect(seller.locator("main")).not.toContainText("المفروض في الدرج"); await expect(seller.locator("main")).not.toContainText("المفروض 0"); step("2. الوردية");
 
   at = "3"; const kitchen = await person("kitchen"); await enter(kitchen, "kitchen"); await pin(kitchen, "ماجد");
@@ -83,7 +83,7 @@ try {
 
   at = "5"; const k1 = kitchen.getByRole("article").filter({ has: kitchen.getByText("#1", { exact: true }) }).first();
   await k1.getByRole("button", { name: "ابدأ التجهيز" }).click(); await k1.getByRole("button", { name: "جاهز" }).click();
-  await card(seller, 1).getByRole("button", { name: /سلّم/ }).click(); await expect(card(seller, 1)).toHaveCount(0); step("5. التجهيز والتسليم");
+  await card(seller, 1).getByRole("button", { name: /التسليم/ }).click(); await expect(card(seller, 1)).toHaveCount(0); step("5. التجهيز والتسليم");
 
   at = "6"; await seller.goto(`${T}/order`); await seller.evaluate(() => navigator.serviceWorker.ready.then(() => null)); await seller.reload(); await seller.waitForTimeout(2000);
   await seller.context().setOffline(true); await expect(seller.getByRole("status").filter({ hasText: "النت مقطوع" })).toBeVisible();
@@ -98,7 +98,10 @@ try {
   await expect(card(manager, 1)).toContainText("سبب المرتجع: تجربة"); step("7. مصروف وتالف ومرتجع");
 
   at = "8"; await seller.goto(`${T}/shift`); await seller.getByRole("button", { name: "عدّ وقفّل الوردية" }).click(); await seller.getByLabel("كم طلع؟").fill("205"); await seller.getByRole("button", { name: "التالي" }).click();
-  await expect(seller.locator("main")).not.toContainText("225"); await seller.getByRole("button", { name: "العدّ نهائي، قفّل" }).click(); await expect(seller.getByText(/عجز\s*20/).first()).toBeVisible(); step("8. عجز 20 (يعني الدرج 225)");
+  await expect(seller.locator("main")).not.toContainText("225"); await seller.getByRole("button", { name: "العدّ نهائي، قفّل" }).click(); await expect(seller.getByText(/عجز\s*20/).first()).toBeVisible();
+  await seller.getByRole("button", { name: "باقي عدّ البضاعة" }).click(); await seller.getByRole("button", { name: "خبز برجر: عدّ بالـباكيت" }).click();
+  await seller.getByLabel("خبز برجر: كم باكيت").fill("2"); await seller.getByRole("button", { name: "خبز برجر: عدّ بالـحبة" }).click(); await seller.getByLabel("خبز برجر: كم حبة").fill("2"); await expect(seller.locator("main")).not.toContainText(/المسجّل|ناقص/);
+  await seller.getByRole("button", { name: "التالي" }).click(); await seller.getByRole("button", { name: "العدّ نهائي، احفظ" }).click(); await expect(seller.getByText("انحفظ عدّ البضاعة")).toBeVisible(); step("8. عجز 20 (يعني الدرج 225)");
 
   at = "9"; await owner.goto(`${T}/alerts`); await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible(); await owner.goto(`${T}/reports`);
   const today = owner.getByRole("link", { name: "اليوم", exact: true }).or(owner.getByRole("button", { name: "اليوم", exact: true })).or(owner.getByRole("tab", { name: "اليوم", exact: true })); if (await today.count()) await today.first().click();
