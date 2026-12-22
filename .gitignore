@@ -45,3 +45,6 @@ next-env.d.ts
 /backups/
 *.dump
 *.manifest
+
+# npm run demo
+/.demo/
