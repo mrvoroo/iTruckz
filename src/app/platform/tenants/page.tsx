@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { Notice, PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { TenantsTable } from "@/components/platform/tenants-table";
@@ -21,15 +22,15 @@ async function Tenants() {
   return (
     <PlatformShell base={base} active="tenants">
       <div>
-        <h1 className="font-display text-2xl font-bold">التركات</h1>
-        <p className="text-sm text-ink-3">كل ترك مسجّل، ودوس على أي واحد تشوف كل بياناته.</p>
+        <h1 className="font-display text-3xl font-bold">التركات</h1>
+        <p className="text-ink-3">كل ترك مسجّل، ودوس على أي واحد تشوف كل بياناته.</p>
       </div>
-      {error ? <p className="rounded-2xl bg-bad-bg p-4 font-semibold text-bad">ما قدرناش نجيب التركات.</p>
+      {error ? <Notice tone="bad" role="alert">ما قدرناش نجيب التركات.</Notice>
         : <TenantsTable rows={(data ?? []) as TenantRow[]} base={base} now={requestTime()} />}
     </PlatformShell>
   );
 }
 
 export default function TenantsPage() {
-  return <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}><Tenants /></Suspense>;
+  return <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}><Tenants /></Suspense>;
 }

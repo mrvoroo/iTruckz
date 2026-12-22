@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, KeyRound, LoaderCircle, ShieldCheck, Smartphone } from "lucide-react";
+import { Copy, KeyRound, LoaderCircle, Smartphone } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { startTotp, verifyTotp } from "@/app/platform/auth-actions";
@@ -9,16 +10,9 @@ import { startTotp, verifyTotp } from "@/app/platform/auth-actions";
 // الخطوة التانية لدخول المطوّر (بعد صفحة الدخول العادية): كود تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator)
 export function PlatformLogin({ enrolled }: { enrolled: boolean }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-gradient-to-b from-slate-950 to-sky-950 p-5">
-      <section className="grid w-full max-w-sm gap-5 rounded-3xl bg-card p-6 shadow-2xl">
-        <div className="grid justify-items-center gap-2 text-center">
-          <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky-500 to-sky-800 text-white"><ShieldCheck className="size-7" /></span>
-          <h1 className="font-display text-xl font-bold">دخول آمن</h1>
-          <p className="text-sm text-ink-3">الخطوة 2 من 2: تطبيق المصادقة</p>
-        </div>
-        {enrolled ? <CodeStep /> : <EnrollStep />}
-      </section>
-    </main>
+    <AuthShell title="دخول آمن" subtitle="الخطوة 2 من 2: تطبيق المصادقة">
+      {enrolled ? <CodeStep /> : <EnrollStep />}
+    </AuthShell>
   );
 }
 
@@ -57,7 +51,7 @@ function EnrollStep() {
   if (!setup) {
     return (
       <div className="grid gap-3 text-center">
-        <p className="text-sm leading-relaxed text-ink-2">
+        <p className="text-start leading-relaxed text-ink-2">
           أول مرة: هتربط تطبيق مصادقة على جوالك (Google Authenticator أو Microsoft Authenticator).
           بعد كده كل دخول محتاج الكود اللي فيه، حتى لو حد وصل لإيميلك.
         </p>
@@ -78,7 +72,7 @@ function EnrollStep() {
       <p className="text-sm text-ink-2">صوّر الكود من التطبيق، وبعدين اكتب الـ 6 أرقام.</p>
       {/* eslint-disable-next-line @next/next/no-img-element -- QR جاي من Supabase كـ data URL */}
       <img src={setup.qr} alt="رمز ربط تطبيق المصادقة" className="size-48 rounded-xl bg-white p-2 shadow-sm" />
-      <button type="button" onClick={() => navigator.clipboard?.writeText(setup.secret)} className="flex items-center gap-1.5 text-xs text-ink-3" dir="ltr">
+      <button type="button" onClick={() => navigator.clipboard?.writeText(setup.secret)} className="flex min-h-12 items-center gap-1.5 text-sm text-ink-3" dir="ltr">
         <Copy className="size-3.5" /> <span className="num break-all">{setup.secret}</span>
       </button>
       <CodeField pending={pending} error={error}

@@ -40,30 +40,30 @@ export function subState(t: Pick<TenantRow, "status" | "trial_ends_at" | "paid_u
   if (t.status === "suspended") return { key: "stopped", label: "موقوف", tone: "bg-bad-bg text-bad", days: null };
   if (t.status === "trial") {
     const d = Math.ceil((Date.parse(t.trial_ends_at) - now) / DAY);
-    return d > 0 ? { key: d <= 3 ? "soon" : "trial", label: `تجربة · باقي ${d} يوم`, tone: d <= 3 ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-800", days: d }
+    return d > 0 ? { key: d <= 3 ? "soon" : "trial", label: `تجربة · باقي ${d} يوم`, tone: d <= 3 ? "bg-warn-bg text-warn" : "bg-sky-100 text-sky-800", days: d }
                  : { key: "stopped", label: "التجربة خلصت", tone: "bg-bad-bg text-bad", days: d };
   }
   if (!t.paid_until) return { key: "active", label: PLAN[t.plan], tone: "bg-good-bg text-good", days: null };
   const d = Math.ceil((Date.parse(t.paid_until) - now) / DAY);
   if (!t.active) return { key: "stopped", label: "الاشتراك خلص", tone: "bg-bad-bg text-bad", days: d };
-  if (d <= 0) return { key: "soon", label: "في أيام السماح", tone: "bg-amber-100 text-amber-900", days: d };
-  return { key: d <= 5 ? "soon" : "active", label: `${PLAN[t.plan]} · باقي ${d} يوم`, tone: d <= 5 ? "bg-amber-100 text-amber-900" : "bg-good-bg text-good", days: d };
+  if (d <= 0) return { key: "soon", label: "في أيام السماح", tone: "bg-warn-bg text-warn", days: d };
+  return { key: d <= 5 ? "soon" : "active", label: `${PLAN[t.plan]} · باقي ${d} يوم`, tone: d <= 5 ? "bg-warn-bg text-warn" : "bg-good-bg text-good", days: d };
 }
 
 // ---------- مكونات العرض ----------
-export function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "good" | "bad" | "warn" }) {
+export function Stat({ label, value, hint, tone, wide }: { label: string; value: string; hint?: string; tone?: "good" | "bad" | "warn"; wide?: boolean }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-line bg-card p-4 shadow-[var(--shadow-card)]">
-      <p className="text-xs text-ink-3">{label}</p>
-      <p className={cn("num mt-0.5 font-display text-2xl font-bold", tone === "bad" && "text-bad", tone === "good" && "text-good", tone === "warn" && "text-amber-700")}>{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-ink-3">{hint}</p> : null}
+    <div className={cn("grid content-start gap-1 rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70", wide && "col-span-2 lg:col-span-1")}>
+      <p className="text-sm leading-snug text-ink-2">{label}</p>
+      <p className={cn("font-display text-2xl font-bold leading-tight sm:text-3xl", tone === "bad" && "text-bad", tone === "good" && "text-good", tone === "warn" && "text-warn")}>{value}</p>
+      {hint ? <p className="text-xs leading-snug text-ink-3">{hint}</p> : null}
     </div>
   );
 }
 
 export function Panel({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("grid content-start gap-3 rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-card)]", className)}>
+    <section className={cn("grid min-w-0 grid-cols-1 content-start gap-3 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-card)] ring-1 ring-line/70", className)}>
       <div className="flex items-center gap-2"><h2 className="flex-1 font-display text-lg font-bold">{title}</h2>{action}</div>
       {children}
     </section>
@@ -81,11 +81,11 @@ export function Ranked({ rows, format = (v) => money(Math.round(v * 100) / 100),
       {rows.map((r, i) => (
         <li key={`${r.name}-${i}`} className="grid gap-1">
           <div className="flex items-baseline gap-2">
-            {r.href ? <Link href={r.href} className="min-w-0 flex-1 truncate font-semibold text-sky-800 hover:underline">{r.name}</Link>
+            {r.href ? <Link href={r.href} className="relative min-w-0 flex-1 truncate py-0.5 font-semibold text-sky-800 after:absolute after:-inset-3 after:content-[''] hover:underline">{r.name}</Link>
                     : <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>}
-            <span className="num shrink-0 font-display font-bold">{format(r.value)}</span>
+            <span className="shrink-0 font-display font-bold">{format(r.value)}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-sky-600" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} /></div>
+          <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-sky-600" style={{ width: r.value ? `${Math.max(2, (r.value / max) * 100)}%` : 0 }} /></div>
           {r.sub ? <span className="text-xs text-ink-3">{r.sub}</span> : null}
         </li>
       ))}
@@ -94,5 +94,5 @@ export function Ranked({ rows, format = (v) => money(Math.round(v * 100) / 100),
 }
 
 export function Pill({ tone, children }: { tone: string; children: React.ReactNode }) {
-  return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold", tone)}>{children}</span>;
+  return <span className={cn("inline-flex shrink-0 items-center rounded-full whitespace-nowrap px-3 py-1 text-xs font-bold", tone)}>{children}</span>;
 }

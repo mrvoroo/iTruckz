@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { LoaderCircle, Lock, Unlock } from "lucide-react";
+import { CircleAlert, LoaderCircle, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { IconTile, Notice } from "@/components/kit";
 import { openShift } from "@/app/t/[slug]/accounts-actions";
 import { normalizeNumber } from "@/lib/validation";
 
@@ -28,19 +29,19 @@ export function StartShiftForm({ slug, truckId, onOpened, title = "ابدأ ال
         });
       }}>
       <div className="flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky-50 text-sky-700"><Lock className="size-6" /></span>
+        <IconTile icon={Lock} className="size-12" />
         <div>
-          <h2 className="font-display text-xl font-bold">{title}</h2>
-          <p className="text-sm text-ink-3">عدّ الفكّة اللي في الدرج واكتبها. ما فيه كاش من غير وردية.</p>
+          <h2 className="font-display text-2xl font-bold leading-tight">{title}</h2>
+          <p className="mt-0.5 text-sm text-ink-3">عدّ الفكّة اللي في الدرج واكتبها. ما فيه كاش من غير وردية.</p>
         </div>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="opening" className="text-base">كم الفكّة في الدرج الحين؟</Label>
         <Input id="opening" inputMode="decimal" dir="ltr" value={opening} autoFocus={autoFocus} onChange={(e) => setOpening(normalizeNumber(e.target.value))}
-          placeholder="0" className="num h-14 text-center font-display text-2xl font-bold" />
+          placeholder="0" className="num h-18 text-center font-display text-4xl font-bold" />
       </div>
       <Button type="submit" size="xl" disabled={pending || opening === ""}>{pending ? <LoaderCircle className="animate-spin" /> : <Unlock />} ابدأ الوردية</Button>
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
     </form>
   );
 }
