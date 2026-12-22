@@ -165,5 +165,6 @@ select tests.ok((public.profit_report(t2, d - 21, d, k) ->> 'revenue')::numeric 
   and (public.report_orders(t2, d - 21, d, k) ->> 'count')::int = 0, 'عربة عميل تاني في الفلتر: صفر') from g;
 select tests.ok((public.report_orders(t2, d - 21, d, null, jsonb_build_object('staff', '00000000-0000-0000-0000-000000000602')) ->> 'count')::int = 0, 'وموظف عميل تاني: صفر') from g;
 select set_config('request.jwt.claims', '{}', false);
+select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة بعد تلات أسابيع شغل' || coalesce(': ' || (select left(string_agg(rule || ' ' || detail, ' | '), 500) from tests.check_invariants()), ''));
 \o
 \echo ALL REPORTS TESTS PASSED

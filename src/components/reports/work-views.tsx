@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { DOW, hourShort, nCustomers, nDays, nOrders, waNumber } from "@/lib/reports";
 import type { ReportCtx } from "@/lib/report-data";
 import type { Customers, Heat, Kitchen, Menu, MenuClass, StaffRow } from "./types";
-import { Failed, Ranked, sar, Section, Tile } from "./parts";
+import { Failed, HALF, Ranked, sar, Section, Tile } from "./parts";
 
 const FLAG: Record<StaffRow["flags"][number], string> = { shortage: "عجز يتكرر", cancels: "إلغاء كثير", discounts: "خصومات كثيرة" };
 
@@ -31,7 +31,7 @@ export async function StaffView({ ctx }: { ctx: ReportCtx }) {
           { label: "شال أصناف بعد الإرسال", value: s.removed },
         ];
         return (
-          <Card key={s.uid ?? "none"} className="grid gap-3">
+          <Card key={s.uid ?? "none"} className={cn("grid gap-3", HALF)}>
             <div className="flex items-center gap-3">
               <Avatar name={s.name} />
               <div className="min-w-0 flex-1">
@@ -90,7 +90,7 @@ export async function MenuView({ ctx }: { ctx: ReportCtx }) {
         const rows = r.products.filter((p) => p.class === k), c = MENU_CLASS[k];
         if (!rows.length) return null;
         return (
-          <section key={k} className="grid gap-2.5">
+          <section key={k} className={cn("grid gap-2.5", HALF)}>
             <div className="flex items-start gap-2.5 px-1 pt-1">
               <Badge tone={c.tone} className="mt-0.5 size-9 shrink-0 justify-center px-0"><c.icon aria-hidden className="size-4.5" /></Badge>
               <div><h2 className="font-display text-lg font-bold">{c.title}</h2><p className="text-sm text-ink-3">{c.todo}</p></div>
@@ -169,7 +169,7 @@ export async function TimesView({ ctx }: { ctx: ReportCtx }) {
       </Section>
       {r.cells.length ? (
         <>
-          <Card className="grid gap-4 px-3 sm:px-5"><div className="px-2 sm:px-0"><h2 className="font-display text-lg font-bold">أقوى الأوقات</h2><p className="mt-0.5 text-sm text-ink-3">اضغط أي خانة وشوف طلباتها</p></div>
+          <Card className={cn("grid gap-4 px-3 sm:px-5 lg:row-span-2", HALF)}><div className="px-2 sm:px-0"><h2 className="font-display text-lg font-bold">أقوى الأوقات</h2><p className="mt-0.5 text-sm text-ink-3">اضغط أي خانة وشوف طلباتها</p></div>
             <Heatmap cells={r.cells} link={(dow, hour) => ctx.orders("revenue", { dow, hour })} /></Card>
           <Section title="متوسط كل يوم" hint="مبيعات اليوم مقسومة على كم مرة جا في الفترة">
             <Ranked unit="ر.س" rows={r.dows.map((d) => ({ key: String(d.dow), name: DOW[d.dow], value: d.avg, href: d.revenue ? ctx.orders("revenue", { dow: d.dow }) : undefined, sub: `${nOrders(d.orders)} في ${nDays(d.days)}` }))} />
@@ -194,11 +194,11 @@ export async function CustomersView({ ctx }: { ctx: ReportCtx }) {
         ) : <EmptyState icon={UserRound} title="ما فيه طلبات في هذي الفترة" />}
       </Section>
       {r.top.length ? (
-        <Section title="أحسن عملائك">
+        <Section title="أحسن عملائك" className="lg:row-span-2">
           <Ranked unit="ر.س" rows={r.top.map((c) => ({ key: c.id, name: [c.plate, c.car].filter(Boolean).join(" · ") || "عميل", value: c.revenue, href: ctx.orders("revenue", { customer: c.id }), sub: <>{nOrders(c.orders)}{c.phone_hint ? <> · جواله آخره <span className="num">{c.phone_hint}</span></> : null}</> }))} />
         </Section>
       ) : null}
-      <section className="grid gap-2.5">
+      <section className={cn("grid gap-2.5", HALF)}>
         <div className="px-1"><h2 className="font-display text-lg font-bold">اللي بطّلوا يجون</h2>
           <p className="text-sm text-ink-3">{r.lost_count ? <>{nCustomers(r.lost_count)}، جو أكثر من مرة وغابوا 30 يوم. كان دخلك منهم <span className="num">{sar(r.lost_spent)}</span> ر.س</> : "عملاء جو أكثر من مرة وغابوا 30 يوم"}</p></div>
         {r.lost.length ? (

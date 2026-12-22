@@ -17,6 +17,9 @@ export function sar(v: number | null | undefined): string {
 /** ريالات من غير هللات للأماكن الضيقة. الرقم الكامل في الطلبات وراه */
 export const round = (v: number) => sar(Math.round(v));
 
+/** نص عرض الشاشة على الكمبيوتر، وكامل على الجوال */
+export const HALF = "lg:col-span-1!";
+
 export function ReportShell({ ctx, title, subtitle, view = "", keep = {}, filters = true, trucks = true, children }: {
   ctx: ReportCtx; title: string; subtitle?: string; view?: string; keep?: Record<string, string>; filters?: boolean; trucks?: boolean; children: React.ReactNode;
 }) {
@@ -26,7 +29,7 @@ export function ReportShell({ ctx, title, subtitle, view = "", keep = {}, filter
   return (
     <>
       <TruckHeader name={ctx.m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-3xl grid-cols-1 gap-4 p-4 pb-12 sm:p-5">
+      <main className="mx-auto grid max-w-3xl grid-cols-1 items-start gap-4 p-4 pb-12 sm:p-5 lg:max-w-5xl lg:grid-cols-2 lg:gap-5 lg:*:col-span-2">
         <div>
           <Link href={back.href} className="-mt-2 inline-flex min-h-12 items-center gap-1 rounded-lg pe-3 text-sm font-semibold text-sky-700"><ChevronRight className="size-4" /> {back.label}</Link>
           <h1 className="font-display text-3xl font-bold">{title}</h1>
@@ -66,7 +69,7 @@ export function Chips({ label, items, small, children }: { label: string; items:
 
 export function Section({ title, hint, children, className }: { title: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn("grid grid-cols-1 gap-4", className)}>
+    <Card className={cn("grid grid-cols-1 gap-4", HALF, className)}>
       <div>
         <h2 className="font-display text-lg font-bold">{title}</h2>
         {hint ? <p className="mt-0.5 text-sm text-ink-3">{hint}</p> : null}

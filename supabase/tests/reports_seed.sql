@@ -8,7 +8,7 @@ begin
   set local session_replication_role = replica;
 
   create temp table hs on commit drop as -- وردية لكل عربة كل يوم: 4 العصر لحد 2 بالليل
-  select gen_random_uuid() id, k.id truck, d as day, (d + time '16:00') at time zone 'Asia/Riyadh' a, (d + 1 + time '02:00') at time zone 'Asia/Riyadh' b,
+  select gen_random_uuid() id, gen_random_uuid() exp, k.id truck, d as day, (d + time '16:00') at time zone 'Asia/Riyadh' a, (d + 1 + time '02:00') at time zone 'Asia/Riyadh' b,
     (array(select m.user_id from public.memberships m where m.tenant_id = p_tenant and m.role = 'runner' and m.truck_id = k.id order by m.display_name))[1] runner, row_number() over (partition by k.id order by d) n
   from (select (v_today - g)::date d from generate_series(1, p_days) g) x, public.trucks k where k.tenant_id = p_tenant;
   create temp table hp on commit drop as select p.*, row_number() over (order by p.name) n, count(*) over () total from public.products p where p.tenant_id = p_tenant;
@@ -49,15 +49,19 @@ begin
   select p.tenant_id, p.truck_id, p.order_id, (select s.id from hs s where s.truck = p.truck_id and h.back_at between s.a and s.b), 'refund', p.method, -p.amount, p.bank_account_id, h.back_at, p.by, 'مرتجع'
   from public.payments p join hx h on h.id = p.order_id where h.kind in ('refund', 'cancel_refund');
   -- الدرج: مصروف وتسليم، والعدّ أحياناً ناقص
-  insert into public.expenses (tenant_id, truck_id, category, amount, spent_on, created_by, created_at) select p_tenant, truck, 'supplies', 30, day, runner, a + interval '1 hour' from hs;
-  insert into public.cash_movements (tenant_id, truck_id, shift_id, kind, amount, category, by, at) select p_tenant, truck, id, 'expense', 30, 'supplies', runner, a + interval '1 hour' from hs;
+  insert into public.expenses (id, tenant_id, truck_id, category, amount, spent_on, created_by, created_at) select exp, p_tenant, truck, 'supplies', 30, day, runner, a + interval '1 hour' from hs;
+  insert into public.cash_movements (tenant_id, truck_id, shift_id, kind, amount, category, expense_id, by, at) select p_tenant, truck, id, 'expense', 30, 'supplies', exp, runner, a + interval '1 hour' from hs;
   insert into public.expenses (tenant_id, truck_id, category, amount, spent_on, created_by, created_at)
   select distinct on (date_trunc('month', day), c.cat) p_tenant, null::uuid, c.cat::app.expense_category, c.amount, day, runner, a from hs, (values ('location', 3000), ('salaries', 5000.01)) c(cat, amount) order by date_trunc('month', day), c.cat, day;
-  update public.shifts s set expected_cash = x.e, counted_cash = x.e - case when h.n % 9 = 0 then 25 else 0 end, summary = '{}'
-  from hs h, lateral (select 200 - 30 + coalesce(sum(p.amount), 0) e from public.payments p where p.shift_id = h.id and p.method = 'cash') x where s.id = h.id;
+  update public.shifts s set expected_cash = x.e, counted_cash = x.e - case when h.n % 9 = 0 then 25 else 0 end,
+    summary = jsonb_build_object('cash', x.sales, 'cash_refunds', x.back, 'cash_expenses', 30, 'handovers', 0, 'difference', case when h.n % 9 = 0 then -25 else 0 end)
+  from hs h, lateral (select 200 - 30 + coalesce(sum(p.amount), 0) e, coalesce(sum(p.amount) filter (where p.amount > 0), 0) sales, coalesce(-sum(p.amount) filter (where p.amount < 0), 0) back from public.payments p where p.shift_id = h.id and p.method = 'cash') x where s.id = h.id;
   insert into public.cash_movements (tenant_id, truck_id, shift_id, kind, amount, by, received_by, after_close, at)
   select p_tenant, h.truck, h.id, 'handover', s.counted_cash - 200, h.runner, h.runner, true, h.b + interval '1 minute' from hs h join public.shifts s on s.id = h.id where s.counted_cash > 200;
   update public.shifts s set opening_gap = 0 from hs h where s.id = h.id and h.n > 1;
+
+  update public.customers c set total_paid = x.paid, orders_count = x.n from (select customer_id, coalesce(sum(total) filter (where payment_status = 'paid'), 0) paid, count(*) filter (where status <> 'cancelled') n
+    from public.orders where tenant_id = p_tenant and customer_id is not null group by 1) x where c.id = x.customer_id;
 
   drop table hs, hp, hc, ho, hi, hx;
   set local session_replication_role = origin;

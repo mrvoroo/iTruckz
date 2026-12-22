@@ -6,7 +6,7 @@ import { EXPENSE_LABEL, PAYMENT_LABEL, riyadhTime } from "@/components/orders/la
 import { dowOf, longDay, monthName, nOrders, plural, quarters, reportQuery, shortDay, versus } from "@/lib/reports";
 import type { ReportCtx } from "@/lib/report-data";
 import type { Cash, Profit, Trucks, Vat } from "./types";
-import { Chips, Delta, Failed, Ranked, sar, Section, Statement, Tile } from "./parts";
+import { Chips, Delta, Failed, HALF, Ranked, sar, Section, Statement, Tile } from "./parts";
 
 /** أعمدة الأيام. فترة طويلة: التواريخ تحت كل كذا يوم بس */
 export function DaysChart({ days, field = "revenue" }: { days: Profit["days"]; field?: "revenue" | "net" }) {
@@ -106,7 +106,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
         ) : <EmptyState icon={Landmark} title="ما فيه تحويلات" text="أي تحويل يتسجّل يطلع هنا تحت حسابه." />}
       </Section>
       {c.received.length ? <Section title="مين استلم الكاش"><Ranked unit="ر.س" rows={c.received.map((r) => ({ key: r.name, name: r.name, value: r.total, sub: plural(r.count, "تسليمة وحدة", "تسليمتين", "تسليمات", "تسليمة") }))} /></Section> : null}
-      <section className="grid gap-3">
+      <section className={`grid gap-3 ${HALF}`}>
         <h2 className="px-1 font-display text-lg font-bold">الورديات اللي تقفّلت</h2>
         {c.shifts.length ? (
           <ul className={listCard}>
@@ -141,7 +141,7 @@ export async function TrucksView({ ctx }: { ctx: ReportCtx }) {
       {rows.length === 1 ? <Notice tone="info" icon={Info}>عندك عربة وحدة. لما تضيف الثانية تقدر تقارن بينهم هنا.</Notice> : null}
       {r.general_expenses > 0 ? <p className="px-1 text-sm text-ink-3">المصاريف العامة <span className="num">{sar(r.general_expenses)}</span> ر.س موزّعة على العربات بحسب مبيعاتها.</p> : null}
       {rows.map((t, i) => (
-        <Card key={t.id} className="grid gap-3">
+        <Card key={t.id} className={`grid gap-3 ${HALF}`}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-xl font-bold">{t.name}</h2>
             {i === 0 && rows.length > 1 && t.net > 0 ? <Badge tone="good">الأربح</Badge> : null}

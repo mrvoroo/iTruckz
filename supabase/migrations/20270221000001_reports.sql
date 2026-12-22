@@ -223,7 +223,7 @@ begin
   ),
   n as (
     select coalesce((select sum(cash) from app.drawers(p_tenant, v_a, p_truck)), 0) opening,
-      coalesce((select sum(cash) from app.drawers(p_tenant, least(v_b, now()), p_truck)), 0) closing,
+      coalesce((select sum(cash) from app.drawers(p_tenant, v_b, p_truck)), 0) closing,
       coalesce((select sum(amount) from pay where method = 'cash' and kind = 'sale' and shift_id is not null), 0) sales,
       coalesce((select sum(amount) from pay where method = 'cash' and kind = 'refund' and shift_id is not null), 0) refunds,
       coalesce((select sum(amount) from pay where method = 'cash' and kind = 'correction' and shift_id is not null), 0) corrections,
@@ -249,7 +249,7 @@ begin
       left join public.memberships m on m.tenant_id = p_tenant and m.user_id = x.received_by where x.s <> 0),
     'drawers', (
       select coalesce(jsonb_agg(jsonb_build_object('truck', t.name, 'cash', d.cash, 'open', d.is_open, 'staff', m.display_name) order by t.created_at), '[]'::jsonb)
-      from app.drawers(p_tenant, least(v_b, now()), p_truck) d join public.trucks t on t.tenant_id = p_tenant and t.id = d.truck_id
+      from app.drawers(p_tenant, v_b, p_truck) d join public.trucks t on t.tenant_id = p_tenant and t.id = d.truck_id
       left join public.memberships m on m.tenant_id = p_tenant and m.user_id = d.staff),
     'shifts', (
       select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'truck', t.name, 'staff', coalesce(m.display_name, 'غير محدد'), 'closed_by', coalesce(c.display_name, 'غير محدد'),
@@ -622,7 +622,7 @@ begin
     from (select null::int dow union all select generate_series(0, 6)) d, generate_series(0, 21) p(pos)
   ),
   best as (select distinct on (dow) dow, pos, s from win order by dow, s desc, pos),
-  dr as (select * from app.drawers(p_tenant, now(), p_truck)),
+  dr as (select * from app.drawers(p_tenant, 'infinity', p_truck)),
   al as (select count(*) filter (where a.severity = 'bad') bad, count(*) total from public.alerts a
          where a.tenant_id = p_tenant and a.seen_at is null and a.resolved_at is null and (p_truck is null or a.truck_id is null or a.truck_id = p_truck)),
   tm as (select count(distinct day) n, coalesce(sum(amount), 0) s from g where dow = v_dow),
@@ -662,10 +662,10 @@ begin
   return n || jsonb_build_object('day', v_day, 'closed_at', v_last.closed_at,
     'previous_net', v_before, 'change', (n ->> 'net')::numeric - v_before,
     -- الورديات اللي بدأت اليوم ده، حتى لو اتقفلت بعد بداية اليوم الجديد
-    'difference', (select coalesce(sum(s.difference), 0) from app.closed_shifts(p_tenant, v_a, now(), null) s where s.opened_at >= v_a and s.opened_at < v_b),
+    'difference', (select coalesce(sum(s.difference), 0) from app.closed_shifts(p_tenant, v_a, 'infinity', null) s where s.opened_at >= v_a and s.opened_at < v_b),
     'handed', (select coalesce(sum(m.amount), 0) from public.cash_movements m join public.shifts s on s.tenant_id = p_tenant and s.id = m.shift_id
                where m.tenant_id = p_tenant and m.kind = 'handover' and s.opened_at >= v_a and s.opened_at < v_b),
-    'drawer', (select coalesce(sum(d.cash), 0) from app.drawers(p_tenant, now(), null) d),
+    'drawer', (select coalesce(sum(d.cash), 0) from app.drawers(p_tenant, 'infinity', null) d),
     'top', (select jsonb_build_object('name', x.name, 'qty', x.q) from (select i.name, sum(i.qty) q from app.report_items(p_tenant, v_a, v_b, null) i group by 1 having sum(i.qty) > 0 order by 2 desc, 1 limit 1) x));
 end $$;
 

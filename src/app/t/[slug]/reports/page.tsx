@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BellRing, ChartColumn, ChefHat, ChevronLeft, CircleCheck, Clock, Download, FileText, Lightbulb, Printer, Receipt, Truck as TruckIcon, UserSearch, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { Card, EmptyState, listCard, NightPanel, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { Delta, Failed, Question, ReportShell, sar, Section, Tile } from "@/components/reports/parts";
+import { Delta, Failed, HALF, Question, ReportShell, sar, Section, Tile } from "@/components/reports/parts";
 import { DaysChart } from "@/components/reports/money-views";
 import { insightText, tomorrowText } from "@/components/reports/insight";
 import type { Brief, Customers, Kitchen, Menu, Profit, StaffRow } from "@/components/reports/types";
@@ -27,7 +27,7 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
     <ReportShell ctx={ctx} title="التقارير">
       {!p || !b ? <Failed /> : (
         <>
-          <NightPanel label="الصافي">
+          <div className={HALF}><NightPanel label="الصافي">
             <div>
               <p className="text-night-ink-2">الصافي لك بعد كل شي</p>
               <p className="mt-1 flex items-baseline gap-2 font-display text-6xl font-bold leading-none tracking-tight sm:text-7xl"><span className="num">{sar(p.net)}</span> <span className="text-xl font-semibold text-night-ink-2">ر.س</span></p>
@@ -41,8 +41,9 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
                 </div>
               ))}
             </dl>
-          </NightPanel>
+          </NightPanel></div>
 
+          <div className={`grid gap-4 ${HALF}`}>
           <div className="grid grid-cols-2 gap-2.5">
             <Tile href={ctx.link("cash")} label="الكاش اللي المفروض معك" value={sar(b.cash)} hint={b.open_shifts ? "في الدرج الحين" : b.has_shifts ? "ما فيه وردية مفتوحة" : "ابدأ وردية عشان نحسبه"} />
             <Link href={`${ctx.base}/alerts`} className="grid min-h-20 content-center gap-1 rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-line/70 transition-transform duration-150 active:scale-[0.98]">
@@ -60,8 +61,9 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
               <div className="grid gap-1.5 leading-relaxed">{tips.map((t, i) => <p key={t} className={i === 0 ? "font-bold" : ""}>{t}.</p>)}</div>
             </Card>
           ) : null}
+          </div>
 
-          {p.revenue === 0 && p.orders === 0 ? <EmptyState icon={ChartColumn} title="ما فيه بيع في هذي الفترة" text="أول طلب يندفع يطلع هنا على طول." />
+          {p.revenue === 0 && p.orders === 0 ? <div className={HALF}><EmptyState icon={ChartColumn} title="ما فيه بيع في هذي الفترة" text="أول طلب يندفع يطلع هنا على طول." /></div>
             : p.days.length > 1 ? <Section title="المبيعات كل يوم"><DaysChart days={p.days} /></Section>
             : p.hours.length > 1 ? (
               <Section title="الطلبات كل ساعة">
@@ -69,10 +71,10 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
               </Section>
             ) : null}
 
-          <section aria-labelledby="ask" className="grid gap-3">
+          <section aria-labelledby="ask" className={`grid gap-3 lg:row-span-2 ${HALF}`}>
             <h2 id="ask" className="px-1 font-display text-xl font-bold">وش تبي تعرف؟</h2>
             <ul className={listCard}>
-              <Question href={ctx.link("profit")} icon={ChartColumn} title="كم كسبت فعلاً؟" answer={p.margin_pct === null ? "من المبيعات لين الصافي، سطر سطر" : p.margin_pct < 0 ? `تخسر ${sar(Math.abs(p.margin_pct))} في كل 100 ريال` : `يبقى لك ${sar(p.margin_pct)} من كل 100 ريال`} />
+              <Question href={ctx.link("profit")} icon={ChartColumn} title="كم كسبت فعلاً؟" answer={p.margin_pct === null || Math.abs(p.margin_pct) > 100 ? "من المبيعات لين الصافي، سطر سطر" : p.margin_pct < 0 ? `تخسر ${sar(Math.abs(p.margin_pct))} في كل 100 ريال` : `يبقى لك ${sar(p.margin_pct)} من كل 100 ريال`} />
               <Question href={ctx.link("cash")} icon={Wallet} title="فلوسي وين؟" answer="حركة الكاش، وكل حساب بنكي وتحويلاته" />
               <Question href={ctx.link("staff")} icon={UserSearch} title="مين يغلط؟" answer={answer("عجز، إلغاء، خصم، مرتجع لكل موظف", async () => staffAnswer(await ctx.rpc("staff_report")))} />
               <Question href={ctx.link("menu")} icon={UtensilsCrossed} title="وش أبيع أكثر؟" answer={answer("ربح كل صنف، ووش تشيل", async () => menuAnswer(await ctx.rpc("menu_report")))} />
@@ -84,7 +86,7 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
             </ul>
           </section>
 
-          <section aria-labelledby="out" className="grid gap-3">
+          <section aria-labelledby="out" className={`grid gap-3 ${HALF}`}>
             <h2 id="out" className="px-1 font-display text-lg font-bold">خذها معك</h2>
             <div className="grid grid-cols-2 gap-2.5">
               <Button asChild variant="outline" size="xl"><a href={`${ctx.base}/reports/export?${q}`} download><Download aria-hidden /> ملف إكسل</a></Button>
