@@ -5,13 +5,13 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-/** ورقة من تحت: <dialog> أصلي، فالتركيز محبوس جواها وزرار الرجوع وEsc يقفلوها. footer ثابت تحت */
+/** ورقة من تحت (وفي نص الشاشة من التابلت وفوق): <dialog> أصلي، فالتركيز محبوس جواها وزرار الرجوع وEsc يقفلوها. footer ثابت تحت */
 export function Sheet({ title, onClose, children, footer, className }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
-      className={cn("sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[88dvh] w-full max-w-xl overflow-hidden rounded-t-3xl bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50", className)}>
+      className={cn("sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[88dvh] w-full max-w-xl overflow-hidden rounded-t-3xl md:inset-0 md:m-auto md:h-fit md:rounded-3xl bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50", className)}>
       <div className="flex max-h-[88dvh] flex-col">
         <header className="flex items-center gap-2 ps-5 pe-2 pt-3 pb-1">
           <h2 className="min-w-0 flex-1 font-display text-xl font-bold">{title}</h2>

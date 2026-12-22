@@ -169,13 +169,16 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
       <div aria-hidden className="h-1.5 bg-black/30">
         <div className={cn("h-full origin-right transition-transform duration-1000", late ? "bg-[#ff5a50]" : warn ? "bg-saffron-300" : "bg-[#38bdf8]")} style={{ transform: `scaleX(${Math.min(1, mins / LATE_MIN)})` }} />
       </div>
+      {o.removed.length || o.items.some((i) => i.added) ? (
+        <p className="flex items-center gap-2 bg-saffron-300 px-4 py-2 text-lg font-bold text-saffron-900"><PencilLine aria-hidden className="size-5" /> الطلب تعدّل، انتبه للفرق</p>
+      ) : null}
       <div className="grid gap-4 p-4">
         <ul className="grid gap-3">
           {o.items.map((i) => (
             <li key={i.id} className={cn("flex items-start gap-3", i.added && "-mx-2 rounded-2xl bg-good-bg p-2 ring-2 ring-good")}>
               <span className={cn("num grid h-11 min-w-11 shrink-0 place-items-center rounded-xl px-2 font-display text-2xl font-bold", i.qty > 1 ? "bg-ink text-background" : "bg-[#1d4358] text-ink")}>{i.qty}</span>
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="text-[1.625rem] font-bold leading-snug">{i.name} {i.added ? <span className="text-lg text-good">+ جديد</span> : null}</p>
+                <p className="text-[1.625rem] font-bold leading-snug">{i.name} {i.added ? <span className="ms-1 inline-block rounded-lg bg-good px-2 text-lg text-[#05210f]">+ جديد</span> : null}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
                   {i.options.map((x) => <span key={x} className="rounded-lg bg-saffron-300 px-2.5 py-1 text-lg font-bold leading-tight text-saffron-900">{x}</span>)}
                   {i.note ? <span className="rounded-lg bg-sky-100 px-2.5 py-1 text-lg font-semibold leading-tight text-sky-800">{i.note}</span> : null}
@@ -184,9 +187,10 @@ function Ticket({ slug, o, now, next }: { slug: string; o: KitchenOrder; now: nu
             </li>
           ))}
           {o.removed.map((r, k) => (
-            <li key={`r${k}`} className="flex items-center gap-3 text-bad">
-              <span className="num grid h-11 min-w-11 shrink-0 place-items-center rounded-xl bg-bad-bg px-2 font-display text-2xl font-bold">{r.qty}</span>
-              <p className="min-w-0 flex-1 text-xl font-bold leading-snug"><s>{r.name}{r.options ? ` · ${r.options}` : ""}</s> <span className="text-base">انشال</span></p>
+            <li key={`r${k}`} className="-mx-2 flex items-center gap-3 rounded-2xl bg-bad-bg p-2 text-bad ring-2 ring-bad">
+              <span className="num grid h-11 min-w-11 shrink-0 place-items-center rounded-xl bg-black/30 px-2 font-display text-2xl font-bold line-through">{r.qty}</span>
+              <p className="min-w-0 flex-1 text-xl font-bold leading-snug"><s>{r.name}{r.options ? ` · ${r.options}` : ""}</s></p>
+              <span className="shrink-0 rounded-lg bg-bad px-2 text-lg font-bold text-[#2a0505]">انشال</span>
             </li>
           ))}
         </ul>

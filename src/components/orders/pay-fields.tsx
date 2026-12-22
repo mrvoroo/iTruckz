@@ -1,6 +1,7 @@
 "use client";
 
 import { Banknote, CreditCard, Landmark, Split, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,8 +38,8 @@ export const toParts = (pay: Pay, total: number, idOf: (key: string) => string):
     return { id: idOf(`${p.method}:${bankAccountId ?? ""}:${amount}:${pay.methods.length}`), method: p.method, amount, bankAccountId };
   }) ?? null;
 
-/** طريقة الدفع، والتقسيم، والباقي للعميل. later = فيه «بعدين» (شاشة الطلب) */
-export function PayFields({ total, pay, onChange, banks, later }: { total: number; pay: Pay; onChange: (p: Pay) => void; banks: BankAccount[]; later?: boolean }) {
+/** طريقة الدفع، والتقسيم، والباقي للعميل. later = فيه «بعدين» (شاشة الطلب). extra = زر جنب «قسّم الدفع» */
+export function PayFields({ total, pay, onChange, banks, later, extra }: { total: number; pay: Pay; onChange: (p: Pay) => void; banks: BankAccount[]; later?: boolean; extra?: ReactNode }) {
   const parts = payParts(pay, total);
   const last = pay.methods[pay.methods.length - 1];
   const cashDue = parts?.find((p) => p.method === "cash")?.amount ?? 0;
@@ -99,11 +100,14 @@ export function PayFields({ total, pay, onChange, banks, later }: { total: numbe
         </div>
       ) : null}
 
-      {total > 0 ? (
-        <Button type="button" variant="ghost" className="justify-self-start px-2 text-sm text-sky-700" aria-pressed={pay.split}
+      {total > 0 || extra ? (
+        <div className="-mx-1 -my-1 flex flex-wrap items-center justify-between">
+        {total > 0 ? <Button type="button" variant="ghost" className="px-3 text-sm text-sky-700" aria-pressed={pay.split}
           onClick={() => onChange({ ...pay, split: !pay.split, methods: pay.split ? pay.methods.slice(0, 1) : pay.methods, amounts: {}, given: "" })}>
           <Split /> {pay.split ? "طريقة وحدة" : "قسّم الدفع"}
-        </Button>
+        </Button> : null}
+        {extra}
+        </div>
       ) : null}
     </div>
   );

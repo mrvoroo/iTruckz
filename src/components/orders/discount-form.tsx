@@ -69,8 +69,8 @@ export function DiscountSheet({ slug, orderId, subtotal, rules, submitLabel, onA
         </div>
         <p className="flex items-baseline justify-between rounded-2xl bg-muted px-4 py-3 font-semibold" role="status">
           {tooBig ? <span className="text-bad">الخصم أكبر من الطلب</span> : (
-            <><span><span className="num">{sar(subtotal)}</span> − <span className="num">{sar(off)}</span></span>
-              <span className="font-display text-xl font-bold">{off === subtotal && off > 0 ? "مجاني" : <><span className="num">{sar(subtotal - off)}</span> ر.س</>}</span></>
+            <><span className="text-ink-2">{off > 0 ? <>بعد الخصم · <s className="num text-ink-3">{sar(subtotal)}</s></> : "الطلب"}</span>
+              <span className="font-display text-2xl font-bold">{off === subtotal && off > 0 ? "مجاني" : <><span className="num">{sar(subtotal - off)}</span> ر.س</>}</span></>
           )}
         </p>
         <div className="grid gap-2">

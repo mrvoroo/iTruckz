@@ -38,7 +38,7 @@ async function Menu({ params }: { params: Promise<{ slug: string }> }) {
   }));
 
   return (
-    <ManageShell tenantName={me.member.tenant.name} base={base} title="المنيو" subtitle="اضغط على المنتج وتعدّله. الزر اللي جنبه يوقفه عن البيع.">
+    <ManageShell wide tenantName={me.member.tenant.name} base={base} title="المنيو" subtitle="اضغط على المنتج وتعدّله. الزر اللي جنبه يوقفه عن البيع.">
       <MenuManager slug={slug} categories={cats ?? []} products={products} groups={groups} />
     </ManageShell>
   );
