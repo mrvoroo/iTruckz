@@ -49,9 +49,12 @@ export function DiscountSheet({ slug, orderId, subtotal, rules, submitLabel, onA
 
   return (
     <Sheet title="خصم" onClose={onClose} footer={
+      <div className="grid gap-2">
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
       <Button type="submit" form="discount" size="xl" className="w-full" disabled={pending || off <= 0 || tooBig || !reason.trim() || blocked || (needsPin && (!approver || pin.length !== 4))}>
         {pending ? <LoaderCircle className="animate-spin" /> : null} {submitLabel}
       </Button>
+      </div>
     }>
       <form id="discount" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="نوع الخصم">
@@ -59,9 +62,9 @@ export function DiscountSheet({ slug, orderId, subtotal, rules, submitLabel, onA
           <Choice on={kind === "amount"} className="rounded-2xl" onClick={() => { setKind("amount"); setValue(""); }}>مبلغ ر.س</Choice>
         </div>
         <div className="flex gap-2">
-          <Input dir="ltr" inputMode="decimal" value={value} onChange={(e) => setValue(normalizeNumber(e.target.value))} placeholder="0" aria-label={kind === "percent" ? "نسبة الخصم" : "مبلغ الخصم"} className="num h-14 w-24 text-center font-display text-2xl font-bold" />
-          <div className="flex flex-1 flex-wrap gap-2">
-            {quick.map((q) => <Choice key={q} on={value === q} className="min-w-14 flex-1 px-2" onClick={() => setValue(q)}>{q === "100" ? "مجاني" : <span className="num">{q}{kind === "percent" ? "%" : ""}</span>}</Choice>)}
+          <Input dir="ltr" inputMode="decimal" value={value} onChange={(e) => setValue(normalizeNumber(e.target.value))} placeholder="0" aria-label={kind === "percent" ? "نسبة الخصم" : "مبلغ الخصم"} className="num h-14 w-22 text-center font-display text-2xl font-bold" />
+          <div className="grid flex-1 grid-cols-4 gap-1.5">
+            {quick.map((q) => <Choice key={q} on={value === q} className="min-h-14 rounded-2xl px-1" onClick={() => setValue(q)}>{q === "100" ? "مجاني" : <span className="num">{q}{kind === "percent" ? "%" : ""}</span>}</Choice>)}
           </div>
         </div>
         <p className="flex items-baseline justify-between rounded-2xl bg-muted px-4 py-3 font-semibold" role="status">
@@ -90,7 +93,6 @@ export function DiscountSheet({ slug, orderId, subtotal, rules, submitLabel, onA
             </div>
           )
         ) : null}
-        {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
       </form>
     </Sheet>
   );

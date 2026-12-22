@@ -48,7 +48,7 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
   const orders: OrderCard[] = (rows ?? []).map((o) => ({
     id: o.id, truckId: o.truck_id, refundReason: o.refund_reason, phone: ((phones ?? {}) as Record<string, string>)[o.id] ?? null, number: o.number ?? 0, status: o.status, paymentStatus: o.payment_status, paymentMethod: o.payment_method, total: Number(o.total),
     createdAt: o.created_at, carType: o.car_type, carColor: o.car_color, plate: o.plate, cancelReason: o.cancel_reason,
-    subtotal: Number(o.subtotal), discount: Number(o.discount_amount), discountReason: (o.order_discounts as unknown as { reason: string } | null)?.reason ?? null,
+    subtotal: Number(o.subtotal), discount: Number(o.discount_amount), discountReason: [o.order_discounts].flat()[0]?.reason ?? null,
     prepared: Boolean(o.preparing_at || o.ready_at) || ["preparing", "ready"].includes(o.status),
     split: methodsOf(o.payments ?? []) > 1,
     items: (o.order_items ?? []).map(toItem).sort((a, b) => Number(a.added) - Number(b.added)),
@@ -58,7 +58,8 @@ async function Orders({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-xl gap-4 p-5">
+      <main className="mx-auto grid max-w-xl grid-cols-1 gap-4 p-5">
+        <h1 className="sr-only">الطلبات</h1>
         <OrdersNav base={base} active="orders" role={m.role} />
         <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={orders.map((o) => ({ id: o.id, status: o.status, paymentStatus: o.paymentStatus }))} />

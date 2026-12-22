@@ -24,7 +24,7 @@ export function ProductGrid({ slug, categories, products, count, onPick }: {
 
   if (products.length === 0) return <EmptyState icon={UtensilsCrossed} title="المنيو فاضي" text="صاحب العربة يضيف المنتجات من «المنيو»." />;
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-0.5 [scrollbar-width:none]" role="tablist" aria-label="التصنيفات">
           {tabs.length > 1 ? tabs.map((c) => <Choice key={c.id} role="tab" on={tab === c.id} onClick={() => setTab(c.id)}>{c.name}</Choice>) : null}

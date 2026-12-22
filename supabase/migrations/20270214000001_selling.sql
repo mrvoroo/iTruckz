@@ -240,9 +240,9 @@ begin
       values (p_tenant, trim(p_group ->> 'name'), v_min, v_max, coalesce((p_group ->> 'ask')::boolean, true),
               coalesce((select max(g.sort) from public.option_groups g where g.tenant_id = p_tenant), 0) + 1) returning id into v_id;
     else
+      if not exists (select 1 from public.option_groups g where g.id = v_id and g.tenant_id = p_tenant and g.active) then raise exception 'forbidden' using errcode = '42501'; end if;
       update public.option_groups g set name = trim(p_group ->> 'name'), min_pick = v_min, max_pick = v_max, ask = coalesce((p_group ->> 'ask')::boolean, true)
-      where g.id = v_id and g.tenant_id = p_tenant and g.active;
-      if not found then raise exception 'forbidden' using errcode = '42501'; end if;
+      where g.id = v_id and (g.name, g.min_pick, g.max_pick, g.ask) is distinct from (trim(p_group ->> 'name'), v_min, v_max, coalesce((p_group ->> 'ask')::boolean, true));
     end if;
     for x in select e.v, e.n from jsonb_array_elements(p_group -> 'options') with ordinality e(v, n) loop
       v_opt := nullif(x.v ->> 'id', '')::uuid;
@@ -251,9 +251,10 @@ begin
         insert into public.options (tenant_id, group_id, name, price, cost, sort)
         values (p_tenant, v_id, trim(x.v ->> 'name'), coalesce((x.v ->> 'price')::numeric, 0), coalesce((x.v ->> 'cost')::numeric, 0), x.n) returning id into v_opt;
       else
+        if not exists (select 1 from public.options o where o.id = v_opt and o.group_id = v_id and o.tenant_id = p_tenant) then raise exception 'unknown_option'; end if;
+        -- اللي ما اتغيرش ما يتلمسش، عشان سجل العمليات ما يتمليش
         update public.options o set name = trim(x.v ->> 'name'), price = coalesce((x.v ->> 'price')::numeric, 0), cost = coalesce((x.v ->> 'cost')::numeric, 0), sort = x.n, active = true
-        where o.id = v_opt and o.group_id = v_id and o.tenant_id = p_tenant;
-        if not found then raise exception 'unknown_option'; end if;
+        where o.id = v_opt and (o.name, o.price, o.cost, o.sort, o.active) is distinct from (trim(x.v ->> 'name'), coalesce((x.v ->> 'price')::numeric, 0), coalesce((x.v ->> 'cost')::numeric, 0), x.n::int, true);
       end if;
       v_ids := v_ids || v_opt;
     end loop;

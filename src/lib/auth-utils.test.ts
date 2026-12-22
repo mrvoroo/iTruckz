@@ -117,12 +117,12 @@ test("المنيو: السعر والأرقام العربية", async () => {
   assert.equal(normalizeNumber("7,25"), "7.25");
   assert.equal(normalizeNumber("1.2.3"), "1.23", "فاصلة عشرية وحدة");
   assert.equal(normalizeNumber("5."), "5.", "يسيب الفاصلة وهو بيكتب");
-  const ok = productSchema.safeParse({ id: null, name: "كرك", price: "3.456", cost: "1", categoryId: null, hasSugar: true, active: true });
+  const ok = productSchema.safeParse({ id: null, name: "كرك", price: "3.456", cost: "1", categoryId: null, active: true });
   assert.ok(ok.success);
   assert.equal(ok.success && ok.data.price, 3.46, "السعر يتقرّب لهللتين");
-  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "-1", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "سعر بالسالب مرفوض");
-  assert.ok(!productSchema.safeParse({ id: null, name: "", price: "3", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "منتج بدون اسم مرفوض");
-  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "abc", cost: "0", categoryId: null, hasSugar: false, active: true }).success, "سعر مش رقم مرفوض");
+  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "-1", cost: "0", categoryId: null, active: true }).success, "سعر بالسالب مرفوض");
+  assert.ok(!productSchema.safeParse({ id: null, name: "", price: "3", cost: "0", categoryId: null, active: true }).success, "منتج بدون اسم مرفوض");
+  assert.ok(!productSchema.safeParse({ id: null, name: "كرك", price: "abc", cost: "0", categoryId: null, active: true }).success, "سعر مش رقم مرفوض");
 });
 
 test("الطلب: التحقق قبل الإرسال", async () => {
@@ -167,4 +167,23 @@ test("حركة الدرج: المصروف لازم له نوع، والمبلغ 
   assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "in", amount: "0", category: null }).success);
   assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "in", amount: "-5", category: null }).success);
   assert.ok(!cashMovementSchema.safeParse({ shiftId, kind: "handover", amount: "5", category: null }).success, "التسليم له طريق برمز");
+});
+
+test("الاختيارات والخصم والدفع المقسوم: التحقق قبل الإرسال", async () => {
+  const { optionGroupSchema, discountSchema, paymentPartsSchema, editOrderSchema, rejectedSchema } = await import("./validation.ts");
+  const base = { id: U1, truckId: U2, paymentMethod: "cash", bankAccountId: null, items: [{ productId: U1, qty: 1, options: [U1, U2] }] };
+  const off = { kind: "percent", value: "10.00", reason: "عميل دائم" };
+  const parts = [{ id: U1, method: "cash", amount: "10.50", bankAccountId: null }, { id: U2, method: "transfer", amount: "19.20", bankAccountId: U1 }];
+  assert.ok(orderSchema.safeParse({ ...base, discount: off, parts }).success);
+  assert.ok(!discountSchema.safeParse({ ...off, reason: " " }).success, "الخصم لازم سبب");
+  assert.ok(!discountSchema.safeParse({ ...off, value: "-5" }).success);
+  assert.ok(!paymentPartsSchema.safeParse([{ ...parts[1], bankAccountId: null }]).success, "التحويل لازم حساب");
+  assert.ok(!paymentPartsSchema.safeParse([{ ...parts[0], amount: "10.555" }]).success, "هللتين بس");
+  assert.ok(!paymentPartsSchema.safeParse([]).success);
+  assert.ok(editOrderSchema.safeParse({ changes: [{ itemId: U1, qty: 0 }, { id: U2, productId: U1, qty: 1, options: [], note: "" }], reason: "" }).success);
+  assert.ok(rejectedSchema.safeParse({ ...base, discount: { kind: "x" }, clientTotal: 5 }).success, "الطلب المرفوض يوصل للمدير حتى لو خصمه مكسور");
+  const group = { id: null, name: "الحجم", min: 1, max: 1, ask: true, options: [{ id: null, name: "كبير", price: "3", cost: "1" }], productIds: [U1] };
+  assert.ok(optionGroupSchema.safeParse(group).success);
+  assert.ok(!optionGroupSchema.safeParse({ ...group, min: 2 }).success, "المطلوب أكتر من الموجود");
+  assert.ok(!optionGroupSchema.safeParse({ ...group, ask: false }).success, "اللي بيتحدد لوحده لازم مجاني");
 });

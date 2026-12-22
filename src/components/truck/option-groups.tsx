@@ -29,13 +29,13 @@ export function OptionGroups({ slug, groups, products }: { slug: string; groups:
   const [editing, setEditing] = useState<Group | null>(null);
   const [adding, setAdding] = useState(false);
   return (
-    <section className="grid gap-3" aria-label="الأحجام والإضافات">
+    <section className="grid grid-cols-1 gap-3" aria-label="الأحجام والإضافات">
       <div className="flex items-center gap-2 px-1">
         <h2 className="flex-1 font-display text-lg font-bold">الأحجام والإضافات</h2>
         {groups.length && !adding ? <Button variant="ghost" className="text-sky-700" onClick={() => setAdding(true)}><Plus /> مجموعة</Button> : null}
       </div>
       {groups.length ? (
-        <ul className="grid gap-2">
+        <ul className="grid grid-cols-1 gap-2">
           {groups.map((g) => (
             <li key={g.id}>
               <button type="button" onClick={() => setEditing(g)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-3 ps-4 text-start transition-colors hover:border-sky-200">
@@ -119,16 +119,17 @@ function GroupSheet({ slug, initial, products, onClose }: { slug: string; initia
 
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-base font-semibold">الاختيارات</legend>
-          <div className="flex gap-2 pe-26 text-xs text-ink-3" aria-hidden><span className="flex-1">الاسم</span><span className="w-17 text-center">يزيد السعر</span><span className="w-17 text-center">تكلفته</span></div>
           {options.map((o, k) => (
-            <div key={o.key} className="flex items-center gap-2">
-              <Input value={o.name} onChange={(e) => set(o.key, { name: e.target.value })} maxLength={40} placeholder="الاسم" aria-label={`اسم الاختيار ${k + 1}`} className="min-w-0 flex-1" />
-              <Input dir="ltr" inputMode="decimal" value={o.price} onChange={(e) => set(o.key, { price: normalizeNumber(e.target.value) })} placeholder="0" aria-label={`زيادة سعر ${o.name || k + 1}`} className="num w-17 px-1 text-center font-bold" />
-              <Input dir="ltr" inputMode="decimal" value={o.cost} onChange={(e) => set(o.key, { cost: normalizeNumber(e.target.value) })} placeholder="0" aria-label={`تكلفة ${o.name || k + 1}`} className="num w-17 px-1 text-center" />
+            <div key={o.key} className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-2">
+              <div className="col-span-2 flex items-center gap-1">
+              <Input value={o.name} onChange={(e) => set(o.key, { name: e.target.value })} maxLength={40} placeholder="الاسم" aria-label={`اسم الاختيار ${k + 1}`} className="min-w-0 flex-1 bg-card font-semibold" />
               <span className="flex shrink-0">
                 <Button type="button" size="icon" variant="ghost" aria-label={`ارفع ${o.name || k + 1}`} disabled={k === 0} onClick={() => setOptions((os) => { const n = [...os]; [n[k - 1], n[k]] = [n[k], n[k - 1]]; return n; })}><ArrowUp /></Button>
                 <Button type="button" size="icon" variant="ghost" aria-label={`شيل ${o.name || k + 1}`} disabled={options.length === 1} onClick={() => setOptions((os) => os.filter((x) => x.key !== o.key))}><Trash2 className="text-bad" /></Button>
               </span>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-ink-2"><span className="flex-1 ps-2">يزيد السعر</span><Input dir="ltr" inputMode="decimal" value={o.price} onChange={(e) => set(o.key, { price: normalizeNumber(e.target.value) })} placeholder="0" aria-label={`زيادة سعر ${o.name || k + 1}`} className="num w-20 bg-card px-1 text-center font-bold" /></label>
+              <label className="flex items-center gap-2 text-sm text-ink-2"><span className="flex-1 ps-2">يكلّفك</span><Input dir="ltr" inputMode="decimal" value={o.cost} onChange={(e) => set(o.key, { cost: normalizeNumber(e.target.value) })} placeholder="0" aria-label={`تكلفة ${o.name || k + 1}`} className="num w-20 bg-card px-1 text-center" /></label>
             </div>
           ))}
           {options.length < 30 ? <Button type="button" variant="ghost" className="justify-self-start text-sky-700" onClick={() => setOptions((os) => [...os, { ...row(), key: crypto.randomUUID() }])}><Plus /> اختيار</Button> : null}

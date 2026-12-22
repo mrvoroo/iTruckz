@@ -149,7 +149,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   };
 
   return (
-    <div className="grid gap-4 pb-32">
+    <div className="grid grid-cols-1 gap-4 pb-32">
       {needShift ? <StartShiftSheet slug={slug} truckId={truckId} onClose={() => setNeedShift(false)} onOpened={() => { setNeedShift(false); submit(); }} /> : null}
       {choosing ? (
         <OptionsSheet key={choosing.lineId ?? choosing.product.id} product={choosing.product} onClose={() => setChoosing(null)}
@@ -247,8 +247,10 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
             <button type="button" disabled={!count} onClick={() => setCartOpen((v) => !v)} aria-expanded={cartOpen}
               className="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-[14px] border border-line bg-card px-3 text-start disabled:opacity-60">
               <span className="num grid size-8 shrink-0 place-items-center rounded-full bg-sky-100 font-bold text-sky-800">{count}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{count ? "السلة والدفع" : "اضغط على منتج"}</span>
-              <span className="num font-display text-lg font-bold">{sar(Math.max(0, total))}</span>
+              {count ? (
+                <span className="min-w-0 flex-1 leading-tight"><span className="block text-xs text-ink-3">السلة والدفع</span>
+                  <span className="font-display text-lg font-bold"><span className="num">{sar(Math.max(0, total))}</span> <small className="text-xs font-normal text-ink-3">ر.س</small></span></span>
+              ) : <span className="min-w-0 flex-1 truncate font-semibold">اضغط على منتج</span>}
               <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-ink-3 transition-transform", !cartOpen && "rotate-180")} />
             </button>
             <Button size="xl" variant="sun" className="px-5" disabled={!count || pending || Boolean(blocked) || (paying && !parts)} onClick={submit}>
@@ -282,7 +284,7 @@ function CartRow({ l, onUpdate, onEdit }: { l: CartLine & { p: MenuProduct }; on
             <span className="num w-9 text-center font-display text-lg font-bold">{l.qty}</span>
             <Button size="icon" variant="outline" aria-label="أكثر" onClick={() => onUpdate({ qty: Math.min(99, l.qty + 1) })}><Plus /></Button>
           </div>
-          <span className="num pt-1 text-sm text-ink-3">{sar(unitHalalas(l.p, l.options) * l.qty)} ر.س</span>
+          <span className="pt-1 text-sm text-ink-3"><span className="num">{sar(unitHalalas(l.p, l.options) * l.qty)}</span> ر.س</span>
         </div>
       </div>
       {l.p.groups.filter((g) => !g.ask && g.options.length > 1).map((g) => <GroupChoices key={g.id} group={g} value={l.options} label={false} onChange={(options) => onUpdate({ options })} />)}

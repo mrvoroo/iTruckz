@@ -52,6 +52,12 @@ set role authenticated;
 select public.save_option_group(t, '{"name": "الحجم", "min_pick": 1, "max_pick": 1, "options": [{"name": "عادي", "price": 0}, {"name": "كبير", "price": 3, "cost": 1}]}'::jsonb || jsonb_build_object('products', jsonb_build_array(burger))) from g;
 select public.save_option_group(t, '{"name": "الإضافات", "min_pick": 0, "max_pick": 2, "options": [{"name": "من غير بصل"}, {"name": "جبن زيادة", "price": 2, "cost": 0.7}, {"name": "بيض", "price": 1.5}]}'::jsonb || jsonb_build_object('products', jsonb_build_array(burger))) from g;
 select tests.ok((select count(*) from public.options_with_cost((select t from g))) = 5, 'المدير يشوف الاختيارات بتكلفتها');
+-- حفظ من غير تغيير ما يكتبش في السجل
+select count(*) as n from public.audit_log where entity = 'options' \gset same_
+select public.save_option_group(g.t, jsonb_build_object('id', o.id, 'name', o.name, 'min_pick', o.min_pick, 'max_pick', o.max_pick, 'ask', o.ask, 'options',
+  (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'price', x.price, 'cost', x.cost) order by p.sort) from public.options_with_cost(g.t) x join public.options p on p.id = x.id where x.group_id = o.id)))
+from g, public.option_groups o where o.tenant_id = g.t and o.name = 'الإضافات';
+select tests.ok(count(*) = :same_n, 'حفظ من غير تغيير ما يكتبش في سجل العمليات') from public.audit_log where entity = 'options';
 select tests.throws_like($$select public.save_option_group(t, '{"name": "x", "options": []}') from g$$, 'invalid_group', 'مجموعة فاضية مرفوضة');
 select tests.throws_like($$select public.save_option_group(t, '{"name": "x", "min_pick": 2, "max_pick": 2, "options": [{"name": "a"}]}') from g$$, 'invalid_group', 'إجباري أكتر من الموجود مرفوض');
 select tests.throws_like($$select public.save_option_group(t, '{"name": "x", "options": [{"name": "a", "price": -1}]}') from g$$, 'invalid_group', 'سعر بالسالب مرفوض');

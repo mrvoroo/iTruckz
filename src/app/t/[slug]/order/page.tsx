@@ -38,7 +38,8 @@ async function NewOrder({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <>
       <TruckHeader name={m.tenant.name} home={base || "/"} />
-      <main className="mx-auto grid max-w-xl gap-4 p-5">
+      <main className="mx-auto grid max-w-xl grid-cols-1 gap-4 p-5">
+        <h1 className="sr-only">طلب جديد</h1>
         <OrdersNav base={base} active="order" role={m.role} truckName={truck?.name} />
         <OfflineBar slug={slug} />
         <LiveAlerts tenantId={m.tenant.id} role={m.role} initial={(today ?? []).map((o) => ({ id: o.id, status: o.status, paymentStatus: o.payment_status }))} />

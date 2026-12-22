@@ -28,17 +28,17 @@ export function MenuManager({ slug, categories, products, groups }: { slug: stri
   ];
 
   return (
-    <div className="grid gap-6 pb-28">
+    <div className="grid grid-cols-1 gap-6 pb-28">
       {sections.map(({ cat, first, last }) => {
         const items = products.filter((p) => p.categoryId === (cat?.id ?? null));
         return (
-          <section key={cat?.id ?? "none"} className="grid gap-2">
+          <section key={cat?.id ?? "none"} className="grid grid-cols-1 gap-2">
             {cat ? (
               <CategoryHeader slug={slug} cat={cat} first={first} last={last} empty={items.length === 0} />
             ) : (
               <h2 className="px-1 font-display text-lg font-bold text-ink-3">بدون تصنيف</h2>
             )}
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-1 gap-2">
               {items.map((p) => (
                 <li key={p.id}>
                   <ProductRow slug={slug} p={p} groups={groups} open={editing === p.id} onToggle={() => setEditing(editing === p.id ? null : p.id)} />
@@ -88,7 +88,7 @@ function ProductRow({ slug, p, groups, open, onToggle }: { slug: string; p: Prod
   const [pending, start] = useTransition();
   return (
     <div className={cn("flex items-center gap-3 rounded-2xl border bg-card p-3 ps-4 transition-colors", open ? "border-sky-300" : "border-line", !active && "bg-muted")}>
-      <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
+      <button type="button" onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-start" aria-expanded={open}>
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate font-semibold", !active && "text-ink-3 line-through")}>{p.name}</span>
           <span className="block truncate text-xs text-ink-3">{p.soldOut ? <b className="text-bad">خلص اليوم · </b> : null}{groups.filter((g) => p.groupIds.includes(g.id!)).map((g) => `${g.name} · `).join("")}ربح <span className="num">{fmt(Math.max(0, p.price - p.cost))}</span></span>
@@ -169,7 +169,7 @@ function ProductForm({ slug, categories, groups, initial, onDone }: { slug: stri
           <div className="flex flex-wrap gap-2" role="radiogroup">
             {categories.map((c) => (
               <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} onClick={() => setCategoryId(c.id)}
-                className={cn("rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
+                className={cn("min-h-12 rounded-full border-2 px-4 py-2 text-sm font-semibold", categoryId === c.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
                 {c.name}
               </button>
             ))}
