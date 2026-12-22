@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { Boxes, ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet, type LucideIcon } from "lucide-react";
+import {  Boxes, ChartColumn, ChefHat, ChevronLeft, CircleAlert, CirclePlus, ClipboardList, Clock, FileText, History, Landmark, Receipt, Truck as TruckIcon, UtensilsCrossed, Users, Wallet,  CarFront, type LucideIcon } from "lucide-react";
 import { Avatar, Awning, Badge, Card, IconTile, Notice, PageSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { TruckLogin } from "@/components/truck/truck-login";
@@ -133,6 +133,7 @@ async function OwnerHome({ m, base }: { m: Membership; base: string }) {
             {m.role === "owner" ? <Row href={`${base}/trucks`} icon={TruckIcon} title="العربات" text={trucks?.length === 1 ? "عربة وحدة" : trucks?.length === 2 ? "عربتين" : `${trucks?.length ?? 0} عربات`} /> : null}
             <Row href={`${base}/bank`} icon={Landmark} title="الحسابات البنكية" text="للدفع بالتحويل" />
             <Row href={`${base}/activity`} icon={History} title="السجل" text="كل تعديل، ومين سوّاه" />
+            {m.role === "owner" ? <Row href={`${base}/customers`} icon={CarFront} title="العملاء" text="ابحث عن عميل أو امسح بياناته" /> : null}
             {m.role === "owner" ? <Row href={`${base}/settings`} icon={FileText} title="بيانات الفاتورة" text="الاسم والرقم الضريبي" /> : null}
           </ul>
           <Card>

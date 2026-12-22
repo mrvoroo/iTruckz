@@ -8,6 +8,7 @@ import { Card, PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { TenantActions } from "@/components/platform/tenant-actions";
+import { EInvoiceLinkPanel, type EInvoiceLink } from "@/components/platform/einvoice-links";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, METHOD, N, PLAN, Panel, Pill, Ranked, Stat, fmtDay, pct, sar, subState, type Plan } from "@/components/platform/shared";
 import { EXPENSE_LABEL } from "@/components/orders/labels";
@@ -36,9 +37,9 @@ type Detail = {
 
 const ROLE: Record<string, string> = { owner: "مالك", admin: "أدمن", runner: "مندوب", kitchen: "مطبخ" };
 const ENTITY: Record<string, string> = { order: "طلب", shift: "وردية", expenses: "مصروف", products: "منتج", memberships: "موظف", categories: "تصنيف",
-  trucks: "عربة", bank_accounts: "حساب بنكي", tenant: "الحساب", subscription: "اشتراك" };
+  trucks: "عربة", bank_accounts: "حساب بنكي", tenant: "الحساب", subscription: "اشتراك", customer: "بيانات عميل", einvoice: "الفاتورة الإلكترونية" };
 const ACTION: Record<string, string> = { insert: "إضافة", update: "تعديل", delete: "حذف", cancel: "إلغاء", payment: "دفع", payment_method: "تغيير دفع", late_upload: "رفع متأخر", late_cash: "كاش متأخر", outside_shift: "كاش برّا الوردية", old_price: "سعر قديم", price_mismatch: "فرق سعر", open: "فتح", close: "تقفيل",
-  create: "تسجيل", activate: "تفعيل", suspend: "إيقاف", resume: "رجوع", extend_trial: "مدّ التجربة" };
+  create: "تسجيل", activate: "تفعيل", suspend: "إيقاف", resume: "رجوع", extend_trial: "مدّ التجربة", erase: "مسح", state: "إيقاف أو تشغيل", linked: "ربط", save_keys: "حفظ الشهادة" };
 const shortDay = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const hourLabel = (h: number) => (h === 0 ? "12ص" : h < 12 ? `${h}ص` : h === 12 ? "12م" : `${h - 12}م`);
 
@@ -50,7 +51,7 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await supabaseServer();
-  const { data } = await supabase.rpc("platform_tenant", { p_id: id });
+  const [{ data }, links] = await Promise.all([supabase.rpc("platform_tenant", { p_id: id }), supabase.rpc("platform_einvoice_links", { p_tenant: id })]);
   const d = data as Detail | null;
   if (!d) notFound();
 
@@ -87,6 +88,8 @@ async function TenantDetail({ params }: { params: Promise<{ id: string }> }) {
         </dl>
         <TenantActions t={{ id: t.id, name: t.name, status: t.status, plan: t.plan, extra_trucks: t.extra_trucks }} />
       </Card>
+
+      {((links.data ?? []) as EInvoiceLink[]).map((l) => <EInvoiceLinkPanel key={l.id} link={l} />)}
 
       <h2 className="px-1 font-display text-xl font-bold">آخر 30 يوم</h2>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">

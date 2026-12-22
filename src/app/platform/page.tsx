@@ -5,6 +5,8 @@ import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { PeriodChips, parsePeriod } from "@/components/platform/period-chips";
 import { EInvoiceAlert, type LateTruck } from "@/components/platform/einvoice-alert";
+import { AppErrors, type AppError } from "@/components/platform/app-errors";
+import { CertAlert, type EInvoiceLink } from "@/components/platform/einvoice-links";
 import { BarChart } from "@/components/accounts/bar-chart";
 import { BUSINESS, N, PLAN, Panel, Ranked, Stat, pct, sar, type Plan, type Stats } from "@/components/platform/shared";
 import { NightPanel, Notice, PageSkeleton } from "@/components/kit";
@@ -24,7 +26,9 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const base = PLATFORM_BASE;
   const days = parsePeriod((await searchParams).d);
   const supabase = await supabaseServer();
-  const [{ data, error }, einvoice] = await Promise.all([supabase.rpc("platform_stats", { p_days: days }), supabase.rpc("platform_einvoice")]);
+  const [{ data, error }, einvoice, links, errors] = await Promise.all([
+    supabase.rpc("platform_stats", { p_days: days }), supabase.rpc("platform_einvoice"), supabase.rpc("platform_einvoice_links"), supabase.rpc("platform_errors"),
+  ]);
   const s = data as Stats | null;
 
   return (
@@ -37,6 +41,8 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         <PeriodChips href={(d) => `${base}?d=${d}`} active={days} />
       </div>
       <EInvoiceAlert rows={einvoice.error ? null : (einvoice.data as LateTruck[])} />
+      <CertAlert rows={links.error ? null : (links.data as EInvoiceLink[])} />
+      <AppErrors rows={errors.error ? null : (errors.data as AppError[])} />
       {error || !s ? <Notice tone="bad" role="alert">ما قدرنا نجيب الأرقام.</Notice> : <Body s={s} days={days} />}
     </PlatformShell>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, Boxes, BadgePercent, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, PencilLine, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import {  BadgeCheck, Boxes, BadgePercent, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, PencilLine, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, FileText, UserX, type LucideIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/kit";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { ActivityFeed, type ActivityGroup } from "@/components/accounts/activity-feed";
@@ -144,6 +144,11 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       return { icon: Truck, text: "سجّل العربة على iTruckz" };
     case "subscription":
       return { icon: BadgeCheck, text: `تفعّل الاشتراك (${PLAN_LABEL[String(d.plan)] ?? ""}) إلى ${String(d.until ?? "")}` };
+    case "customer":
+      return { icon: UserX, tone: "warn", text: `مسح بيانات عميل بطلبه · ${Number(d.orders ?? 0)} طلب باقي من غير اسمه` };
+    case "einvoice":
+      if (e.action === "state") return { icon: FileText, tone: d.to === "paused" ? "bad" : undefined, text: `${d.to === "paused" ? "وقّف" : "شغّل"} الربط مع هيئة الزكاة${d.reason ? ` · «${String(d.reason)}»` : ""}` };
+      return { icon: FileText, text: e.action === "linked" ? "ربط العربة مع هيئة الزكاة" : "حدّث الربط مع هيئة الزكاة" };
     default:
       return { icon: Receipt, text: `${e.action} ${e.entity}` };
   }

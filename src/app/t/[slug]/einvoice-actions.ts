@@ -1,5 +1,6 @@
 "use server";
 
+import { X509Certificate } from "node:crypto";
 import { refresh } from "next/cache";
 import { currentMember } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -47,6 +48,7 @@ export async function linkEInvoice(slug: string, input: unknown): Promise<LinkRe
     const secrets = await onboard({ environment: unit.environment, baseUrl: config.baseUrl, otp: v.otp, unitId: unit.unitId, businessType: unit.businessType, seller: unit.seller });
     const finish = await db.rpc("einvoice_finish", {
       p_tenant: tenant, p_actor: me.userId, p_unit: unit.unitId, p_vat: unit.seller.vatNumber, p_sealed: encryptSecrets(secrets, tenant, unit.unitId, config.keySecret),
+      p_expires: new Date(new X509Certificate(Buffer.from(secrets.certificate, "base64")).validTo).toISOString(),
     });
     if (finish.error) return failed(finish.error.message);
   } catch (e) {

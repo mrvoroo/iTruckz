@@ -23,3 +23,4 @@ for f in supabase/tests/[1-9]*.sql; do
 done
 # التزامن بجلسات حقيقية متوازية
 DATABASE_URL="$DATABASE_URL" ./supabase/tests/race.sh
+DATABASE_URL="$DATABASE_URL" ./supabase/tests/backup.sh
