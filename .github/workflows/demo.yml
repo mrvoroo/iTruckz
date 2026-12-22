@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329 # زي ci.yml: اتصال عابر ممكن ياخد بورت منهم
       - run: node scripts/demo/demo.mjs check
       - name: تشغيل تاني على نفس البيانات بعد القفل
         run: npm run demo:stop && node scripts/demo/demo.mjs check

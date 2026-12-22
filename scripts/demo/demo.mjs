@@ -2,7 +2,7 @@
 //   npm run demo          يشغّل ويفتح صفحة البداية      npm run demo:stop   يقفل ويحتفظ بالبيانات
 //   npm run demo:reset    يمسح بيانات التجربة ويبدأ من جديد
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,10 +110,11 @@ async function up(checkOnly) {
   run("build", [NEXT, "build"], env);
 
   say("4 من 4: التشغيل");
-  const site = spawn(process.execPath, [NEXT, "start", "-p", "3100"], { cwd: ROOT, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
+  const log = openSync(join(DIR, "site.log"), "w");
+  const site = spawn(process.execPath, [NEXT, "start", "-p", "3100"], { cwd: ROOT, env: { ...process.env, ...env }, stdio: ["ignore", log, log], windowsHide: true });
   const start = await serveStart(keys, world);
   const close = (code) => { site.kill(); start.close(); process.exit(code); };
-  site.once("exit", () => { console.error("الموقع وقف"); process.exit(1); });
+  site.once("exit", () => { console.error("الموقع وقف. السبب في .demo/site.log"); process.exit(1); });
   process.once("SIGINT", () => close(0)).once("SIGTERM", () => close(0));
   for (let i = 0; !(await taken(3100)); i++) { if (i > 60) throw new Stop("الموقع ما فتحش خلال دقيقة"); await new Promise((r) => setTimeout(r, 1000)); }
 

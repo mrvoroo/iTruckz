@@ -6,7 +6,21 @@
 **التقنية:** Next.js 16 + TypeScript + Tailwind · Supabase (Postgres + Auth + Realtime + RLS) · Railway (Docker).
 الخطة الكاملة وملف المتابعة في ريبو `iTruckz-Study` (مجلد `plan/`).
 
-## التشغيل محلياً
+## جرّبه كله على جهازك ببيانات وهمية
+
+محتاج Git وNode 22 أو أحدث وDocker Desktop شغال.
+
+```bash
+git clone -b next https://github.com/mrvoroo/iTruckz.git
+cd iTruckz
+npm install
+npm run demo          # بيفتح http://localhost:3101 وفيها زرار دخول لكل نوع مستخدم
+```
+
+`npm run demo:stop` يقفل ويحتفظ بالبيانات · `npm run demo:reset` يبدأ من جديد. عشان تاخد آخر شغل: `git pull` وبعدها `npm install` و`npm run demo`.
+ما بيلمسش الموقع التجريبي ولا بياناته.
+
+## التشغيل محلياً (للتطوير)
 
 ```bash
 cp .env.example .env.local   # عبّي مفاتيح Supabase (مشروع dev)
