@@ -4,6 +4,7 @@ export const ALERT_KINDS = [
   "method_change", "price_mismatch", "refund", "ready_unpaid", "shift_open_long", "late_cash", "outside_shift", "late_upload", "old_price",
   "new_device", "off_hours", "rules_changed", "unpaid_at_close", "big_expense", "admin_handover", "movement_void",
   "free_order", "many_discounts", "item_removed", "old_menu",
+  "stock_short", "stock_low", "stock_waste", "stock_uncounted", "stock_changed",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -12,6 +13,7 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
   const order = d.number ? `طلب #${d.number}` : "طلب";
   const who = (id: unknown) => names.get(String(id)) ?? "الموظف";
   const reason = d.reason ? ` · «${d.reason}»` : "";
+  const item = d.name ? `«${d.name}»` : "البضاعة";
   switch (kind) {
     case "shortage": return `عجز ${sum(d.difference)} ر.س في الدرج. المفروض ${sum(d.expected_cash)} وانعدّ ${sum(d.counted_cash)}${d.note ? ` · «${d.note}»` : ""}`;
     case "overage": return `زيادة ${sum(d.difference)} ر.س في الدرج. ممكن فيه بيع ما تسجّل`;
@@ -45,6 +47,12 @@ export function alertText(kind: string, d: Record<string, unknown>, names: Map<s
       return `${order} انشال منه${gone ? ` ${gone}` : " صنف"} بعد ما بدأ تجهيزه${reason}`;
     }
     case "old_menu": return `${order} انباع بمنيو قديم، وفيه صنف اختياراته تغيّرت`;
+    case "stock_short": return `ناقص ${sum(d.short)} من ${item}${d.week ? " في آخر أسبوع" : ""}${Number(d.value ?? 0) ? `، حوالي ${sum(d.value)} ر.س` : ""}. انباع منه ${sum(d.used)} في نفس المدة`;
+    case "stock_low": return Number(d.left ?? 0) > 0 ? `باقي ${sum(d.left)} بس من ${item}` : `${item} المفروض خلص. اشترِ، أو عدّها لو باقي عندك`;
+    case "stock_waste": return `سجّل تلف ${sum(d.qty)} من ${item} في أسبوع، وانباع منه ${sum(d.used)}${reason}`;
+    case "stock_uncounted": return "الوردية تقفّلت والبضاعة ما انعدّت";
+    case "stock_changed": return d.what === "purchase_undo" ? `انمسح شراء ${sum(d.qty)} من ${item} بـ ${sum(d.amount)} ر.س`
+      : d.what === "pause" ? `وقّف عدّ ${item}` : d.what === "resume" ? `رجّع عدّ ${item} من جديد` : `غيّر المنتجات اللي تنقص من ${item}`;
     default: return "تنبيه يحتاج مراجعة";
   }
 }

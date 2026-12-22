@@ -36,3 +36,14 @@ test("بيانات ناقصة ما تكسر الجملة", () => {
     assert.ok(t.length > 5 && !/undefined|NaN|null/.test(t), `${k}: ${t}`);
   }
 });
+
+test("البضاعة: الناقص بالعدد وقيمته «حوالي»، ومن غير كلمة سرقة", () => {
+  const n = new Map<string, string>();
+  const t = alertText("stock_short", { name: "أكواب", unit: "حبة", short: 5, used: 60, value: 25 }, n);
+  assert.match(t, /ناقص 5 من «أكواب»، حوالي 25 ر\.س\. انباع منه 60/);
+  assert.match(alertText("stock_short", { name: "أكواب", short: 5, used: 60, value: 25, week: true }, n), /في آخر أسبوع/);
+  assert.doesNotMatch(alertText("stock_short", { name: "أكواب", short: 5, used: 60, value: 0 }, n), /حوالي/);
+  assert.match(alertText("stock_low", { name: "خبز", left: 12 }, n), /باقي 12 بس من «خبز»/);
+  assert.match(alertText("stock_low", { name: "خبز", left: -2 }, n), /خلص/);
+  for (const k of ALERT_KINDS.filter((x) => x.startsWith("stock"))) assert.doesNotMatch(alertText(k, { name: "أكواب" }, n), /سرق|حرامي/);
+});

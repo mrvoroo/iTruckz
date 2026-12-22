@@ -31,4 +31,9 @@ export const ALERT_GUIDE: Record<AlertKind, { title: string; todo: string; amoun
   many_discounts: { title: "خصومات كثيرة", todo: "شوف أسباب الخصم في السجل", amount: "amount" },
   item_removed: { title: "صنف انشال بعد التجهيز", todo: "اسأله وين راح الصنف" },
   old_menu: { title: "بيع بمنيو قديم", todo: "حدّث الصفحة على جهاز العربة" },
+  stock_short: { title: "بضاعة ناقصة", todo: "اسأله: بيع ما تسجّل، ولا شي تلف؟", amount: "value" },
+  stock_low: { title: "قربت تخلص", todo: "اشترِ قبل الزحمة" },
+  stock_waste: { title: "تلف كثير", todo: "شوف التالف بعينك، واسأله عن السبب" },
+  stock_uncounted: { title: "البضاعة ما انعدّت", todo: "خلّه يعدّها من شاشة الوردية" },
+  stock_changed: { title: "تغيير في البضاعة", todo: "تأكد إنه باتفاق معك" },
 };

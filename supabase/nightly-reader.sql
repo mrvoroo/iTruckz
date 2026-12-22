@@ -13,7 +13,7 @@ begin
   for c in
     select table_name t, string_agg(quote_ident(column_name), ', ') cols from information_schema.columns
     where table_schema = 'public'
-      and table_name in ('orders', 'order_items', 'customers', 'shifts', 'cash_movements', 'expenses', 'payments', 'audit_log', 'memberships', 'invoices', 'credit_notes', 'trucks', 'order_item_options', 'options', 'product_prices', 'order_discounts')
+      and table_name in ('orders', 'order_items', 'customers', 'shifts', 'cash_movements', 'expenses', 'payments', 'audit_log', 'memberships', 'invoices', 'credit_notes', 'trucks', 'order_item_options', 'options', 'product_prices', 'order_discounts', 'stock_items', 'stock_counts', 'stock_count_lines', 'stock_moves')
       and column_name not in ('plate', 'phone', 'display_name', 'note', 'reason', 'cancel_reason', 'refund_reason', 'data', 'before', 'after', 'old', 'new', 'details')
     group by 1
   loop

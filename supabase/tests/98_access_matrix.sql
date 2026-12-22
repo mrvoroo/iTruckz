@@ -88,6 +88,14 @@ begin
   end loop;
   perform public.approve_discount(v_t, tests.mid(2), 'percent', 50, 10, (select uid from who where role = 'runner'), (select z.id from public.memberships z where z.tenant_id = v_t and z.role = 'owner'));
 
+  -- مخزون: صنف وعدّ وشراء وهدر في العربتين
+  x := public.save_stock_item(v_t, jsonb_build_object('name', 'كوب', 'pack_size', 50, 'pack_price', 10, 'usage', jsonb_build_array(jsonb_build_object('product_id', v_p, 'qty', 1))));
+  insert into mv values ('stock', x);
+  for n in 50..51 loop
+    perform public.count_stock(tests.mid(n), case n when 50 then v_k else v_k2 end, jsonb_build_array(jsonb_build_object('item_id', x, 'packs', 1, 'units', 20)));
+    perform public.buy_stock(tests.mid(n + 10), case n when 50 then v_k else v_k2 end, x, 1, 10, false);
+  end loop;
+
   insert into public.einvoice_links (tenant_id, environment, seller_id, street, building_no, district, city, postal_code)
   values (v_t, 'sandbox', '1010010000', 'شارع', '1234', 'حي', 'الرياض', '12345') returning unit_id into x;
   insert into public.einvoice_keys (tenant_id, unit_id, sealed) values (v_t, x, 'v1.a.b.c');
@@ -140,6 +148,11 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('rejected_orders',  'R',    'R',    '-',  '-'),
   ('reserved_slugs',   'R',    'R',    'R',  'R'),
   ('shifts',           'R',    'R',    'r',  '-'),
+  ('stock_count_lines', 'R',   'R',    '-',  '-'),
+  ('stock_counts',     'R',    'R',    'r',  '-'),
+  ('stock_items',      'R',    'R',    'R',  '-'),
+  ('stock_moves',      'R',    'R',    '-',  '-'),
+  ('stock_usage',      'R',    'R',    '-',  '-'),
   ('subscriptions',    'R',    '-',    '-',  '-'),
   ('tenants',          'RU',   'R',    'R',  'R'),
   ('trucks',           'RIU',  'R',    'R',  'R')
@@ -310,6 +323,14 @@ create or replace function tests.expected_functions() returns table (sig text, a
   ('discount_limit(uuid)', 'YYYYY---', $q$select public.discount_limit({t})$q$),
   ('discount_order(uuid,jsonb)', 'YYY-----', $q$select public.discount_order(tests.mid(2), '{"kind": "percent", "value": 1, "reason": "x"}')$q$),
   ('edit_order(uuid,jsonb,text)', 'YYY-----', $q$select public.edit_order(tests.mid(2), jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'product_id', {product}, 'qty', 1)), 'x')$q$),
+  ('save_stock_item(uuid,jsonb)', 'YY------', $q$select public.save_stock_item({t}, jsonb_build_object('name', 'x', 'usage', jsonb_build_array(jsonb_build_object('product_id', {product}, 'qty', 1))))$q$),
+  ('set_stock_active(uuid,boolean)', 'YY------', $q$select public.set_stock_active({stock}, false)$q$),
+  ('buy_stock(uuid,uuid,uuid,integer,numeric,boolean,text)', 'YYY-----', $q$select public.buy_stock(gen_random_uuid(), {k}, {stock}, 1, 5, true, 'x')$q$),
+  ('buy_stock(uuid,uuid,uuid,integer,numeric,boolean,text)', 'YY------', $q$select public.buy_stock(gen_random_uuid(), {k}, {stock}, 1, 5, false)$q$), -- من غير الدرج
+  ('waste_stock(uuid,uuid,uuid,integer,text)', 'YYY-----', $q$select public.waste_stock(gen_random_uuid(), {k}, {stock}, 1, 'x')$q$),
+  ('count_stock(uuid,uuid,jsonb)', 'YYY-----', $q$select public.count_stock(gen_random_uuid(), {k}, jsonb_build_array(jsonb_build_object('item_id', {stock}, 'units', 5)))$q$),
+  ('stock_overview(uuid,uuid)', 'YY------', $q$select public.stock_overview({t}, {k})$q$),
+  ('stock_report(uuid,date,date,uuid)', 'YY------', $q$select public.stock_report({t}, current_date - 1, current_date)$q$),
   ('einvoice_status(uuid)', 'Y-------', $q$select public.einvoice_status({t})$q$),
   ('activate_subscription(uuid,app.plan_code,integer,numeric,text,text,integer)', '-------Y', $q$select public.activate_subscription({t}, 'pro', 1, 199, 'cash')$q$),
   ('extend_trial(uuid,integer)', '-------Y', $q$select public.extend_trial({t}, 7)$q$),

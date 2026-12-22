@@ -27,7 +27,7 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await page.goto(`${t.base}/shift`);
   await expect(page.getByText("الوردية شغّالة")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/المفروض|120/);
-  for (const p of ["reports", "menu", "staff", "alerts", "settings", "activity", "expenses", "bank", "trucks"]) {
+  for (const p of ["reports", "menu", "staff", "alerts", "settings", "activity", "expenses", "bank", "trucks", "stock"]) {
     await page.goto(`${t.base}/${p}`);
     await expect(page, p).toHaveURL(new RegExp(`${t.base}/order$`));
   }
@@ -165,7 +165,7 @@ test("المالك يوقف الموظف: جلسته تقف في نفس اللح
 });
 
 test("الغريب: من غير دخول، ومالك عربة تانية، وجهاز ملغي", async ({ t, page, browser, contextOptions }) => {
-  const pages = ["", "/order", "/orders", "/kitchen", "/shift", "/reports", "/menu", "/staff", "/alerts", "/settings", "/activity", "/expenses", "/bank", "/trucks"];
+  const pages = ["", "/order", "/orders", "/kitchen", "/shift", "/reports", "/menu", "/staff", "/alerts", "/settings", "/activity", "/expenses", "/bank", "/trucks", "/stock"];
   const blocked = async (p) => {
     for (const x of pages) {
       await p.goto(t.base + x);

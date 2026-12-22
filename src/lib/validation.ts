@@ -194,6 +194,24 @@ export const handoverSchema = z.object({
   note: optText(200),
 });
 
+// ---------- البضاعة. id من الجهاز: دوستين = حركة وحدة ----------
+const whole = (msg: string, min: number, max: number) => z.coerce.number({ message: msg }).int(msg).min(min, msg).max(max, msg);
+/** instead = الصنف اللي ما ينزل من المنتج لما ينختار هذا الاختيار (كوب كبير بدل الصغير) */
+export const stockItemSchema = z.object({
+  id: z.guid().nullable(),
+  name: z.string().trim().min(1, "اكتب اسم الصنف").max(40, "الاسم طويل"),
+  packSize: whole("عدد الباكيت رقم صحيح من 1", 1, 10_000),
+  lowAt: whole("حد التنبيه رقم صحيح", 0, 100_000),
+  packPrice: z.number().nullable(),
+  usage: z.array(z.object({ productId: z.guid().nullable(), optionId: z.guid().nullable(), qty: whole("الكمية من 1 إلى 99", 1, 99), instead: z.guid().nullable() })).min(1, "اختر منتج واحد على الأقل").max(500),
+});
+export const stockBuySchema = z.object({ id: z.guid(), truckId: z.guid(), itemId: z.guid(), packs: whole("اكتب كم باكيت", 1, 10_000), amount: amount("اكتب كم دفعت", 0.01), drawer: z.boolean() });
+export const stockWasteSchema = z.object({ id: z.guid(), truckId: z.guid(), itemId: z.guid(), qty: whole("اكتب كم تلف", 1, 100_000), reason: z.string().trim().min(1, "اكتب السبب بكلمتين").max(200) });
+export const stockCountSchema = z.object({
+  id: z.guid(), truckId: z.guid(),
+  lines: z.array(z.object({ itemId: z.guid(), packs: whole("العدد رقم صحيح", 0, 10_000), units: whole("العدد رقم صحيح", 0, 1_000_000) })).min(1).max(10),
+});
+
 export const alertRulesSchema = z.object({
   blind_count: z.boolean(),
   shortage_limit: z.coerce.number().min(0).max(10_000),
@@ -203,6 +221,9 @@ export const alertRulesSchema = z.object({
   discount_limit: z.coerce.number().min(0).max(100),
   discount_pct: z.coerce.number().min(0).max(100),
   unpaid_minutes: z.coerce.number().int().min(5).max(1440),
+  stock_pct: z.coerce.number().min(0).max(100),
+  stock_units: z.coerce.number().int().min(0).max(10_000),
+  stock_required: z.boolean(),
   open_hours: z.coerce.number().int().min(1).max(168),
 }).partial();
 
