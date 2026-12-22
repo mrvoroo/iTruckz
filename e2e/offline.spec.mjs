@@ -1,6 +1,5 @@
-import { test, expect, sell, sent, dismiss, openShift, rows, offlineBar, uploadBar } from "./world.mjs";
+import { test, expect, sell, sent, saved, dismiss, openShift, rows, offlineBar, uploadBar } from "./world.mjs";
 
-const saved = (page) => page.getByRole("status").filter({ hasText: "اتحفظ على الجهاز" });
 const orders = (t) => rows(`orders?tenant_id=eq.${t.tenant}&select=id,total,number,payment_status&order=number`);
 
 test("بدون نت: 6 طلبات، تحديث، قفل التبويب وفتحه، والنت يرجع ← العدد والفلوس بالظبط", async ({ t, as }) => {

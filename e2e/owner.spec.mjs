@@ -1,4 +1,4 @@
-import { test, expect, sent, pinLogin, rows } from "./world.mjs";
+import { test, expect, send, sent, pinLogin, rows } from "./world.mjs";
 import { randomBytes } from "node:crypto";
 
 // أول يوم للمالك: من الإيميل لأول بيعة، من غير أي بيانات جاهزة
@@ -54,9 +54,7 @@ test("المالك: يسجّل بالإيميل، يعدّل المنيو، يض
   await pinLogin(page, { base: `/t/${slug}`, staff: { runner: { name: "سالم" } } }, "runner", "7391");
   await page.waitForURL("**/order");
   await page.getByRole("button", { name: new RegExp(`^${product.name}.*17.5`) }).click();
-  await page.getByRole("button", { name: /السلة/ }).click();
-  await page.getByRole("radiogroup", { name: "الدفع" }).getByRole("radio", { name: "شبكة", exact: true }).click();
-  await page.getByRole("button", { name: /^أرسل/ }).click();
+  await send(page, "شبكة");
   await expect(sent(page)).toContainText("17.5");
 
   const home = await owner.newPage();

@@ -39,6 +39,7 @@ export async function newTruck() {
   const [{ id: tenant }] = await rows(`tenants?slug=eq.${slug}&select=id`, token);
   const [{ id: truck }] = await rows(`trucks?tenant_id=eq.${tenant}&select=id`, token);
   await call("/rest/v1/products", { token, prefer: "return=minimal", body: { tenant_id: tenant, name: ITEM, price: 10, cost: 4 } });
+  const [{ id: product }] = await rows(`products?tenant_id=eq.${tenant}&name=eq.${encodeURIComponent(ITEM)}&select=id`, token);
   const staff = {};
   for (const [role, name] of [["admin", "ريم"], ["runner", "سالم"], ["kitchen", "ماجد"]]) {
     const u = await newUser();
@@ -49,7 +50,7 @@ export async function newTruck() {
   }
   const deviceToken = randomBytes(32).toString("base64url");
   const [device] = await insert("devices?select=id", { tenant_id: tenant, truck_id: truck, name: "جوال العربة", token_hash: createHash("sha256").update(deviceToken).digest("hex") }, token);
-  return { slug, base: `/t/${slug}`, tenant, truck, owner, token, staff, deviceToken, device: device.id };
+  return { slug, base: `/t/${slug}`, tenant, truck, product, owner, token, staff, deviceToken, device: device.id };
 }
 
 // ---------- خطوات الشاشات ----------
@@ -64,13 +65,16 @@ export async function pinLogin(page, t, role, pin = PIN) {
 export async function sell(page, method, { items = 1, plate } = {}) {
   if (plate) await page.getByLabel("اللوحة").fill(plate);
   for (let i = 0; i < items; i++) await page.getByRole("button", { name: new RegExp(`^${ITEM}`) }).click();
-  if (method !== "بعدين") {
-    await page.getByRole("button", { name: /السلة/ }).click();
-    await page.getByRole("radiogroup", { name: "الدفع" }).getByRole("radio", { name: method, exact: true }).click();
-  }
+  await send(page, method);
+}
+export const openCart = (page) => page.getByRole("button", { name: /السلة والدفع/ }).click();
+export const payWith = (page, method) => page.getByRole("radiogroup", { name: "طريقة الدفع" }).getByRole("radio", { name: method, exact: true }).click();
+export async function send(page, method) {
+  if (method !== "بعدين") { await openCart(page); await payWith(page, method); }
   await page.getByRole("button", { name: /^أرسل/ }).click();
 }
-export const sent = (page) => page.getByRole("status").filter({ hasText: "اتبعت للمطبخ" });
+export const sent = (page) => page.getByRole("status").filter({ hasText: "وصل المطبخ" });
+export const saved = (page) => page.getByRole("status").filter({ hasText: "انحفظ على الجهاز" });
 export const offlineBar = (page) => page.getByRole("status").filter({ hasText: "النت مقطوع" });
 export const uploadBar = (page) => page.getByRole("status").filter({ hasText: /النت رجع|سجّل دخولك/ });
 export async function countDrawer(page, amount) {

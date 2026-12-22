@@ -1,4 +1,4 @@
-import { test, expect, countDrawer, sell, sent, dismiss, openShift, pinLogin, linkDevice, rows, newTruck, signInBrowser, PIN, ITEM } from "./world.mjs";
+import { test, expect, countDrawer, openCart, payWith, rpc, sell, sent, dismiss, openShift, pinLogin, linkDevice, rows, newTruck, signInBrowser, PIN, ITEM } from "./world.mjs";
 
 test("المندوب: رمز غلط، وردية إجبارية، بيع بكل الطرق، عدّ أعمى، والعجز يوصل المالك", async ({ t, as, page, context }) => {
   await linkDevice(context, t);
@@ -18,9 +18,10 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await expect(sent(page)).toContainText("#3");
 
   await page.goto(`${t.base}/orders`);
-  await page.getByRole("button", { name: "اتدفع" }).click();
-  await page.getByRole("button", { name: "كاش", exact: true }).click();
-  await expect(page.getByRole("button", { name: "اتدفع" })).toHaveCount(0);
+  await page.getByRole("button", { name: "ادفع" }).click();
+  await payWith(page, "كاش");
+  await page.getByRole("button", { name: /^اندفع/ }).click();
+  await expect(page.getByRole("button", { name: "ادفع" })).toHaveCount(0);
 
   // الدرج 120: المندوب ما يشوفش الرقم قبل العدّ، ولا يوصل للتقارير
   await page.goto(`${t.base}/shift`);
@@ -41,6 +42,44 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await expect(owner.getByText(/عجز\s*20/).first()).toBeVisible();
   const [s] = await rows(`shifts?tenant_id=eq.${t.tenant}&select=expected_cash,counted_cash`);
   expect(s).toEqual({ expected_cash: 120, counted_cash: 100 });
+});
+
+test("المندوب: إضافة بسعر، وخصم كبير برمز المدير بس، ودفع مقسوم", async ({ t, as }) => {
+  await rpc("save_option_group", { p_tenant: t.tenant, p_group: { name: "إضافات", min_pick: 0, max_pick: 2, ask: true, products: [t.product], options: [{ name: "جبن", price: 2, cost: 1 }] } }, t.token);
+  const page = await as("runner");
+  await page.getByRole("button", { name: new RegExp(`^${ITEM}`) }).click();
+  await page.getByRole("checkbox", { name: /جبن/ }).click();
+  await page.getByRole("button", { name: /^أضف/ }).click();
+  await openCart(page);
+  await page.getByRole("button", { name: "أضف خصم" }).click();
+  await page.getByLabel("نسبة الخصم").fill("50");
+  await page.getByLabel("سبب الخصم").fill("عميل دايم");
+  const apply = page.getByRole("button", { name: "طبّق الخصم" });
+  await expect(apply).toBeDisabled(); // أكبر من حدّه: لازم المدير
+  await page.getByLabel(/^رمز/).fill("0000");
+  await apply.click();
+  await expect(page.getByRole("alert").filter({ hasText: /رمز/ })).toBeVisible();
+  await page.getByLabel(/^رمز/).fill(PIN);
+  await apply.click();
+  await expect(apply).toHaveCount(0);
+  await page.getByRole("button", { name: /^أرسل/ }).click();
+  await expect(sent(page)).toContainText(/ 6(\.00)? /);
+
+  await page.goto(`${t.base}/orders`);
+  await page.getByRole("button", { name: "ادفع" }).click();
+  await page.getByRole("button", { name: "قسّم الدفع" }).click();
+  await page.getByRole("checkbox", { name: "كاش" }).click();
+  await page.getByRole("checkbox", { name: "شبكة" }).click();
+  await page.getByLabel("مبلغ كاش").fill("2");
+  await page.getByRole("button", { name: /^اندفع/ }).click();
+  await openShift(page.getByRole("dialog").filter({ has: page.getByLabel(/كم الفكّة/) }), 0);
+  await expect(page.getByRole("button", { name: "ادفع" })).toHaveCount(0);
+
+  const [o] = await rows(`orders?tenant_id=eq.${t.tenant}&select=subtotal,discount_amount,total,payment_status`);
+  expect(o).toEqual({ subtotal: 12, discount_amount: 6, total: 6, payment_status: "paid" });
+  expect(await rows(`payments?tenant_id=eq.${t.tenant}&select=method,amount&order=amount`)).toEqual([{ method: "cash", amount: 2 }, { method: "card", amount: 4 }]);
+  const [d] = await rows(`order_discounts?tenant_id=eq.${t.tenant}&select=given_by,approved_by`);
+  expect(d).toEqual({ given_by: t.staff.runner.id, approved_by: t.staff.admin.id });
 });
 
 test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما يقدرش يقبض ولا يلغي", async ({ t, as }) => {
@@ -65,7 +104,7 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
 
   // من غير دفع مفيش تسليم
   await runner.goto(`${t.base}/orders`);
-  await expect(runner.getByRole("button", { name: "اتسلّم" })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: /سلّم/ })).toBeDisabled();
 });
 
 test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ as }) => {
@@ -96,7 +135,7 @@ test("الأدمن: يلغي طلب مدفوع ويرجّع الفلوس، وم�
 
   const admin = await as("admin", { path: "/orders" });
   await admin.getByRole("button", { name: "إلغاء الطلب" }).click();
-  await admin.getByRole("radio", { name: "أيوه، رجّعتها" }).click();
+  await admin.getByRole("radio", { name: "إيه، رجّعتها" }).click();
   await admin.getByLabel("سبب الإلغاء").fill("العميل مشي");
   await admin.locator("form").getByRole("button", { name: /إلغاء|الغ|ألغ/ }).click();
   await expect(admin.getByRole("tab", { name: "شغّالة (0)" })).toBeVisible();
