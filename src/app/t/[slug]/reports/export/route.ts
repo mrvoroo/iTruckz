@@ -30,7 +30,7 @@ export async function GET(req: Request, { params }: RouteContext<"/t/[slug]/repo
       ...Object.entries(p.expenses_by).map(([x, v]): Cell[] => [`مصاريف: ${EXPENSE_LABEL[x] ?? x}`, v])] },
     { name: "كل يوم", rows: [["التاريخ", "اليوم", "الطلبات", "المبيعات", "الصافي"], ...p.days.map((d): Cell[] => [d.day, dowOf(d.day), d.orders, d.revenue, d.net])] },
     { name: "الكاش", rows: [["الحركة", "ر.س"], ["أول الفترة", c.opening], ["فكّة أول وردية", c.first_float], ["بيع كاش", c.sales], ["رجع للعملاء", c.refunds], ["تصحيح طريقة الدفع", c.corrections], ["انضاف للدرج", c.added],
-      ["مصاريف من الدرج", c.expenses], ["انسلّم لكم", c.handovers], ["فرق فكّة البداية", c.opening_gaps], ["فروقات التقفيل", c.differences], ["حركة ما لها تفسير", c.unexplained], ["آخر الفترة", c.closing], [],
+      ["مصاريف من الدرج", c.expenses], ["انسلّم لكم", c.handovers], ["بيع بين ورديتين", c.carried], ["فرق فكّة البداية", c.opening_gaps], ["فروقات التقفيل", c.differences], ["حركة ما لها تفسير", c.unexplained], ["آخر الفترة", c.closing], [],
       ["كاش من غير وردية", c.outside], [], ...c.banks.map((x): Cell[] => [`تحويل: ${x.label}${x.account ? ` (${x.account})` : ""}`, x.total])] },
     { name: "الورديات", widths: [22, 22], rows: [["بدت", "تقفّلت", "العربة", "الموظف", "قفّلها", "المفروض", "المعدود", "الفرق"], ...c.shifts.map((x): Cell[] => [riyadhTime(x.opened_at), riyadhTime(x.closed_at), x.truck, x.staff, x.closed_by, x.expected, x.counted, x.difference])] },
     { name: "الموظفين", rows: [["الاسم", "المبيعات", "الطلبات", "متوسط الطلب", "الورديات", "ورديات فيها عجز", "العجز", "الزيادة", "إلغاء", "قيمة الإلغاء", "مرتجع", "قيمة المرتجع", "الخصم", "غيّر طريقة الدفع", "شال أصناف"],

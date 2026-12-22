@@ -41,6 +41,7 @@ MUT=(
 "idempotency|select mut.swap('public.place_order', 'where o.id = v_id', 'where o.id = v_id and false')|99_thief_simulation.sql"
 "grant_update|grant update (payment_method) on public.orders to authenticated; grant select on public.orders to authenticated; create policy oops on public.orders for update using (app.can_see_truck(tenant_id, truck_id))|99_thief_simulation.sql"
 "report_vat|select mut.swap('public.vat_report', 'e.src = ''void''', 'false')|98_reports.sql"
+"report_vat_day|select mut.swap('public.vat_report', 'v_b := app.calendar_start(p_to + 1)', 'v_b := app.day_start(p_tenant, p_to + 1)')|98_reports.sql"
 "none||98_access_matrix.sql 98_food_truck_scenarios.sql 99_thief_simulation.sql race.sh"
 )
 check() { # يطبع أول سطر فشل، أو PASS

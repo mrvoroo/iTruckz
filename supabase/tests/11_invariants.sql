@@ -89,8 +89,11 @@ begin
       ('العربات: مبيعات', r -> 'revenue', tests.jsum(k -> 'trucks', 'revenue')),
       ('العربات: صافي', r -> 'net', tests.jsum(k -> 'trucks', 'net')),
       ('العربات: مصاريف', r -> 'expenses', tests.jsum(k -> 'trucks', 'expenses') + tests.jsum(k -> 'trucks', 'shared')),
-      ('الإقرار: ضريبة', r -> 'vat', (v ->> 'vat')::numeric),
-      ('الإقرار: المبيعات', r -> 'revenue', (v ->> 'net_taxable')::numeric + (v ->> 'vat')::numeric + (v ->> 'untaxed')::numeric),
+      -- الإقرار بتاريخ التقويم مش يوم العربة، فبيتقارن بالسطور والطلبات في نفس الشباك بالظبط
+      ('الإقرار: ضريبة', (select to_jsonb(coalesce(sum(e.vat), 0)) from app.report_events(p_t, p_from::timestamp at time zone 'Asia/Riyadh', (p_to + 1)::timestamp at time zone 'Asia/Riyadh', null) e), (v ->> 'vat')::numeric),
+      ('الإقرار: المبيعات', (select to_jsonb(coalesce(sum(e.amount), 0)) from app.report_events(p_t, p_from::timestamp at time zone 'Asia/Riyadh', (p_to + 1)::timestamp at time zone 'Asia/Riyadh', null) e), (v ->> 'net_taxable')::numeric + (v ->> 'vat')::numeric + (v ->> 'untaxed')::numeric),
+      ('الإقرار: الطلبات ورا الضريبة', v -> 'vat', tests.behind(p_t, p_from, p_to, null, '{"metric": "vat", "calendar": "1"}')),
+      ('الإقرار: من غير فاتورة', v -> 'no_invoice', (public.report_orders(p_t, p_from, p_to, null, '{"metric": "no_invoice"}', 1) ->> 'count')::numeric),
       ('الإقرار: الشهور', v -> 'vat', tests.jsum(v -> 'months', 'vat'))
     ) z(what, want, got) loop
       if x.want::text::numeric is distinct from x.got then return next format('%s: %s والتقسيم %s', x.what, x.want, x.got); end if;

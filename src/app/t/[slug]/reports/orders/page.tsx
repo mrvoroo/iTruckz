@@ -9,7 +9,7 @@ import type { Behind } from "@/components/reports/types";
 import { PAYMENT_LABEL, STATUS_LABEL, riyadhTime } from "@/components/orders/labels";
 import { supabaseServer } from "@/lib/supabase/server";
 import { reportCtx } from "@/lib/report-data";
-import { DOW, hourShort, METRIC_TITLE, parseFilter } from "@/lib/reports";
+import { DOW, hourShort, METRIC_TITLE, isCalendar, parseFilter } from "@/lib/reports";
 import type { PaymentMethod } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "الطلبات ورا الرقم" };
@@ -19,7 +19,7 @@ const COUNT_ONLY = ["orders", "slow", "cancelled", "no_invoice"];
 // الطلبات اللي عملت رقم في التقارير. مجموعها = الرقم اللي اتداس عليه
 async function Behinds({ params, searchParams }: PageProps<"/t/[slug]/reports/orders">) {
   const { slug } = await params, sp = await searchParams;
-  const ctx = await reportCtx(slug, sp), filter = parseFilter(sp), metric = filter.metric ?? "revenue";
+  const filter = parseFilter(sp), ctx = await reportCtx(slug, sp, isCalendar(filter)), metric = filter.metric ?? "revenue";
   const page = Math.min(2000, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const [r, tags] = await Promise.all([
     ctx.rpc<Behind>("report_orders", { p_from: ctx.range.from, p_to: ctx.range.to, p_truck: ctx.truck, p_filter: filter, p_limit: PAGE, p_offset: (page - 1) * PAGE }),
@@ -84,7 +84,7 @@ async function names(f: Record<string, string>): Promise<string[]> {
   return [
     f.method && PAYMENT_LABEL[f.method as PaymentMethod], f.bank && (bank?.label ?? "من غير حساب"), f.staff && (staff?.display_name ?? "موظف"), f.product && (product?.name ?? "صنف"),
     f.customer && ([customer?.plate, customer?.car_type].filter(Boolean).join(" · ") || "عميل"), f.dow && DOW[+f.dow], f.hour && `الساعة ${hourShort(+f.hour)}`,
-    f.seg && { new: "أول مرة يجون", returning: "عملاء راجعين", unknown: "من غير لوحة" }[f.seg],
+    f.seg && { new: "أول مرة يجون", returning: "عملاء راجعين", unknown: "من غير لوحة" }[f.seg], f.metric === "vat" && f.calendar && "بتاريخ التقويم زي الإقرار",
   ].filter((x): x is string => Boolean(x));
 }
 

@@ -73,6 +73,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
     { label: "بيع كاش", value: c.sales, keep: true },
     { label: "كاش رجع للعملاء", value: c.refunds },
     { label: "تصحيح طريقة الدفع", value: c.corrections },
+    { label: c.carried < 0 ? "بيع دخل درج وردية بعدها" : "بيع قبلها دخل درجها", value: c.carried, note: "انباع بدون نت والوردية مقفولة" },
     { label: "كاش انضاف للدرج", value: c.added },
     { label: "مصاريف من الدرج", value: c.expenses, keep: true },
     { label: "انسلّم لكم", value: c.handovers, keep: true },
@@ -181,9 +182,10 @@ export async function VatView({ ctx }: { ctx: ReportCtx }) {
               { label: "صافي المبيعات الخاضعة", value: v.net_taxable, total: true },
               { label: "ضريبة المبيعات", value: v.sales_vat },
               { label: "ضريبة المرتجعات", value: -v.refunds_vat },
-              { label: "الضريبة على مبيعاتك", value: v.vat, total: true, href: ctx.orders("vat") },
+              { label: "الضريبة على مبيعاتك", value: v.vat, total: true, href: ctx.orders("vat", { calendar: 1 }) },
               ...(v.untaxed !== 0 ? [{ label: "مبيعات من غير ضريبة", value: v.untaxed }] : []),
             ]} />
+            <p className="px-1 text-sm text-ink-3">محسوبة بتاريخ التقويم زي الإقرار (اليوم يبدأ 12 بالليل)، فممكن تفرق شوي عن تقرير الأرباح اللي يمشي على يوم شغلك.</p>
             <Notice tone="info" icon={Info}>ضريبة مشترياتك (المدخلات) مو محسوبة هنا. خلّها مع محاسبك قبل ما تقدّم الإقرار.</Notice>
           </Section>
           {v.months.length ? <Section title="كل شهر"><Ranked unit="ر.س ضريبة" rows={v.months.map((m) => ({ key: m.month, name: monthName(m.month), value: m.vat, sub: <>على <span className="num">{sar(m.taxable)}</span> ر.س مبيعات</> }))} /></Section> : null}

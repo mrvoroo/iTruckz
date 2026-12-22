@@ -76,7 +76,7 @@ async function Reports({ params, searchParams }: PageProps<"/t/[slug]/reports">)
             <ul className={listCard}>
               <Question href={ctx.link("profit")} icon={ChartColumn} title="كم كسبت فعلاً؟" answer={p.margin_pct === null || Math.abs(p.margin_pct) > 100 ? "من المبيعات لين الصافي، سطر سطر" : p.margin_pct < 0 ? `تخسر ${sar(Math.abs(p.margin_pct))} في كل 100 ريال` : `يبقى لك ${sar(p.margin_pct)} من كل 100 ريال`} />
               <Question href={ctx.link("cash")} icon={Wallet} title="فلوسي وين؟" answer="حركة الكاش، وكل حساب بنكي وتحويلاته" />
-              <Question href={ctx.link("staff")} icon={UserSearch} title="مين يغلط؟" answer={answer("عجز، إلغاء، خصم، مرتجع لكل موظف", async () => staffAnswer(await ctx.rpc("staff_report")))} />
+              <Question href={ctx.link("staff")} icon={UserSearch} title="كيف شغل الموظفين؟" answer={answer("عجز، إلغاء، خصم، مرتجع لكل موظف", async () => staffAnswer(await ctx.rpc("staff_report")))} />
               <Question href={ctx.link("menu")} icon={UtensilsCrossed} title="وش أبيع أكثر؟" answer={answer("ربح كل صنف، ووش تشيل", async () => menuAnswer(await ctx.rpc("menu_report")))} />
               <Question href={ctx.link("times")} icon={Clock} title="متى أشتغل؟" answer="أقوى يوم وساعة، وكم لازم تبيع في اليوم" />
               {ctx.trucks.length > 1 ? <Question href={ctx.link("trucks")} icon={TruckIcon} title="أي عربة أحسن؟" answer="صافي كل عربة بعد نصيبها من المصاريف" /> : null}

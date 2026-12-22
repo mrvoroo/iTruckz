@@ -3,7 +3,7 @@
 -- كل التقارير بتجمع من مصدر واحد: app.report_events (إيه اللي حصل، إمتى، وأثره كام).
 -- فأي تقسيم (موظف، ساعة، عربة، طريقة) مجموعه = profit_report من غير حساب تاني.
 -- work_mem = 32MB للتقرير وهو شغال بس: من غيره الترتيب بينزل على الهارد (سنة كاملة أبطأ مرتين).
--- مدير بس، وبيوم العربة. الدوال security definer (التكلفة مقفولة على الأعمدة)، فكل جدول متفلتر بـ tenant_id.
+-- مدير بس، وبيوم العربة (إلا الضريبة: بتاريخ التقويم زي الإقرار). الدوال security definer (التكلفة مقفولة على الأعمدة)، فكل جدول متفلتر بـ tenant_id.
 -- =====================================================================
 
 create index if not exists shifts_closed_at_idx on public.shifts (tenant_id, closed_at) where closed_at is not null;
@@ -228,6 +228,10 @@ begin
       coalesce((select sum(amount) from pay where method = 'cash' and kind = 'refund' and shift_id is not null), 0) refunds,
       coalesce((select sum(amount) from pay where method = 'cash' and kind = 'correction' and shift_id is not null), 0) corrections,
       coalesce((select sum(amount) from pay where method = 'cash' and shift_id is null), 0) outside,
+      -- كاش اتباع بدون نت بين ورديتين ودخل درج اللي بعدها. لو الفترة خلصت بين البيعة وفتح الوردية: يطلع من هنا ويدخل هناك
+      coalesce((select sum(p.amount) from public.payments p join public.shifts s on s.tenant_id = p_tenant and s.id = p.shift_id
+        where p.tenant_id = p_tenant and p.method = 'cash' and p.at < v_a and s.opened_at >= v_a and s.opened_at < v_b and (p_truck is null or p.truck_id = p_truck)), 0)
+      - coalesce((select sum(p.amount) from pay p join public.shifts s on s.tenant_id = p_tenant and s.id = p.shift_id where p.method = 'cash' and s.opened_at >= v_b), 0) carried,
       coalesce((select sum(opening_cash) from op where before is null), 0) first_float,
       coalesce((select sum(opening_cash - before) from op where before is not null), 0) opening_gaps,
       coalesce((select sum(amount) from mv where kind = 'in'), 0) added,
@@ -236,7 +240,7 @@ begin
       coalesce((select sum(difference) from sh), 0) differences
   )
   select to_jsonb(n) || jsonb_build_object(
-    'unexplained', n.closing - n.opening - n.sales - n.refunds - n.corrections - n.first_float - n.opening_gaps - n.added - n.expenses - n.handovers - n.differences,
+    'unexplained', n.closing - n.opening - n.sales - n.refunds - n.corrections - n.carried - n.first_float - n.opening_gaps - n.added - n.expenses - n.handovers - n.differences,
     'card', coalesce((select sum(amount) from pay where method = 'card'), 0),
     'transfer', coalesce((select sum(amount) from pay where method = 'transfer'), 0),
     'banks', (
@@ -261,7 +265,7 @@ begin
   return r;
 end $$;
 
--- ---------- 4) مين بيغلط؟ ----------
+-- ---------- 4) شغل الموظفين ----------
 -- المبيعات لصاحب الطلب، والإلغاء والمرتجع والتصحيح للي عمله، والخصم للي أداه، والعجز للي فتح الوردية
 create or replace function public.staff_report(p_tenant uuid, p_from date, p_to date, p_truck uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = '' set work_mem = '32MB' as $$
@@ -509,16 +513,20 @@ begin
 end $$;
 
 -- ---------- 10) الضريبة؟ ----------
+-- بتاريخ التقويم (نص الليل في الرياض) مش يوم العربة: بيعة 1 الفجر أول يناير في الربع الجديد، زي تاريخ فاتورتها
+create or replace function app.calendar_start(d date) returns timestamptz language sql immutable set search_path = '' as $$ select d::timestamp at time zone 'Asia/Riyadh' $$;
+revoke execute on function app.calendar_start(date) from public, anon, authenticated;
+
 create or replace function public.vat_report(p_tenant uuid, p_from date, p_to date)
 returns jsonb language plpgsql stable security definer set search_path = '' set work_mem = '32MB' as $$
 declare r jsonb; v_a timestamptz; v_b timestamptz;
 begin
   perform app.report_guard(p_tenant, p_from, p_to);
-  v_a := app.day_start(p_tenant, p_from);
-  v_b := app.day_start(p_tenant, p_to + 1);
+  v_a := app.calendar_start(p_from);
+  v_b := app.calendar_start(p_to + 1);
   with ev as materialized (select * from app.report_events(p_tenant, v_a, v_b, null)),
   z as (
-    select date_trunc('month', e.day)::date as month, o.vat_amount > 0 taxed,
+    select date_trunc('month', e.at at time zone 'Asia/Riyadh')::date as month, o.vat_amount > 0 taxed,
       coalesce(sum(e.amount) filter (where e.src <> 'refund'), 0) sales, coalesce(sum(e.vat) filter (where e.src = 'sold'), 0) sales_vat,
       coalesce(-sum(e.amount) filter (where e.src = 'refund'), 0) refunds, coalesce(-sum(e.vat) filter (where e.src = 'void'), 0) refunds_vat
     from ev e join public.orders o on o.tenant_id = p_tenant and o.id = e.order_id group by 1, 2
@@ -540,6 +548,7 @@ end $$;
 
 -- ---------- 11) الطلبات اللي عملت الرقم ----------
 -- total = نفس الرقم اللي اتداس عليه بالظبط. الفلتر: metric (إيه الرقم) + أي تقسيم
+-- calendar: ضريبة الإقرار (تاريخ التقويم). من غيره: ضريبة تقرير الأرباح (يوم العربة). واللي من غير فاتورة دايماً بالتقويم
 create or replace function public.report_orders(p_tenant uuid, p_from date, p_to date, p_truck uuid default null, p_filter jsonb default '{}', p_limit int default 50, p_offset int default 0)
 returns jsonb language plpgsql stable security definer set search_path = '' set work_mem = '32MB' as $$
 declare r jsonb; v_a timestamptz; v_b timestamptz; v_metric text := coalesce(p_filter ->> 'metric', 'revenue'); v_method text := p_filter ->> 'method'; v_bank text := p_filter ->> 'bank';
@@ -549,8 +558,13 @@ begin
   perform app.report_guard(p_tenant, p_from, p_to);
   if v_metric not in ('revenue', 'refunds', 'corrections', 'vat', 'cost', 'waste', 'discounts', 'orders', 'cancelled', 'unpaid', 'product', 'slow', 'no_invoice') then raise exception 'invalid_metric'; end if;
   if v_seg is not null and v_seg not in ('new', 'returning', 'unknown') then raise exception 'invalid_metric'; end if;
-  v_a := app.day_start(p_tenant, p_from);
-  v_b := app.day_start(p_tenant, p_to + 1);
+  if v_metric = 'no_invoice' or (v_metric = 'vat' and p_filter ->> 'calendar' = '1') then
+    v_a := app.calendar_start(p_from);
+    v_b := app.calendar_start(p_to + 1);
+  else
+    v_a := app.day_start(p_tenant, p_from);
+    v_b := app.day_start(p_tenant, p_to + 1);
+  end if;
 
   with hit as (
     -- أرقام الفلوس: من نفس السطور

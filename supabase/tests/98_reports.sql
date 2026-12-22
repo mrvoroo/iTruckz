@@ -86,7 +86,7 @@ update public.order_items i set unit_cost = (select h.cost from public.product_p
 create temp table cf as select public.cash_flow_report(t, d - 21, d) f, public.staff_report(t, d - 21, d) s from g;
 select tests.ok((f ->> 'differences')::numeric = -100 and (f ->> 'first_float')::numeric = 400 and (f ->> 'closing')::numeric = 400, 'العجز (4 ورديات × 25)، وأول فكّة، والباقي في الدرج') from cf;
 select tests.ok((f ->> 'closing')::numeric = (f ->> 'opening')::numeric + (f ->> 'sales')::numeric + (f ->> 'refunds')::numeric + (f ->> 'corrections')::numeric + (f ->> 'first_float')::numeric
-  + (f ->> 'opening_gaps')::numeric + (f ->> 'added')::numeric + (f ->> 'expenses')::numeric + (f ->> 'handovers')::numeric + (f ->> 'differences')::numeric, 'أول المدة + الحركة = آخر المدة') from cf;
+  + (f ->> 'carried')::numeric + (f ->> 'opening_gaps')::numeric + (f ->> 'added')::numeric + (f ->> 'expenses')::numeric + (f ->> 'handovers')::numeric + (f ->> 'differences')::numeric, 'أول المدة + الحركة = آخر المدة') from cf;
 select tests.ok((x ->> 'shortage')::numeric = -50 and (x ->> 'short_shifts')::int = 2 and x -> 'flags' ? 'shortage', 'العجز على صاحب الوردية، وعليه علامة') from cf, jsonb_array_elements(s -> 'staff') x where x ->> 'name' = 'سالم';
 -- موظف مسحه من النظام يفضل باسم «غير محدد»
 begin;
@@ -104,7 +104,34 @@ set local session_replication_role = replica;
 update public.orders set created_at = created_at - interval '45 days', business_day = business_day - 45 where tenant_id = (select t from g) and customer_id = (select id from public.customers where tenant_id = (select t from g) and plate = 'تقر1');
 select tests.ok((x ->> 'lost_count')::int = 1 and x -> 'lost' -> 0 ->> 'plate' = 'تقر1' and (x -> 'lost' -> 0 ->> 'days')::int > 30, 'اللي بطّل ييجي من 30 يوم') from (select public.customers_report(t, d - 21, d - 1) x from g) y;
 rollback;
-select tests.ok((v ->> 'vat')::numeric = (r ->> 'vat')::numeric and (v ->> 'refunds_vat')::numeric > 0 and (v ->> 'registered')::boolean and (v ->> 'no_invoice')::int > 0, 'الإقرار: خاضع وضريبة ومرتجع، وطلبات من غير فاتورة') from rr, (select public.vat_report(t, d - 21, d - 1) v from g) y;
+-- الإقرار بتاريخ التقويم: من الطلبات مباشرة، من نص الليل لنص الليل
+select tests.ok((v ->> 'vat')::numeric = l.vat and l.vat > 0 and (v ->> 'refunds_vat')::numeric > 0 and (v ->> 'registered')::boolean and (v ->> 'no_invoice')::int > 0, 'الإقرار: خاضع وضريبة ومرتجع، وطلبات من غير فاتورة')
+from (select public.vat_report(t, d - 21, d - 1) v from g) y,
+  (select coalesce(sum(o.vat_amount) filter (where (o.paid_at at time zone 'Asia/Riyadh')::date between d - 21 and d - 1), 0)
+        - coalesce(sum(o.vat_amount) filter (where o.payment_status = 'refunded' and (coalesce(o.refunded_at, o.cancelled_at) at time zone 'Asia/Riyadh')::date between d - 21 and d - 1), 0) vat from public.orders o, g where o.tenant_id = g.t) l;
+-- حد الربع: بيعة 1 الفجر أول يوم في الربع الجديد، ومرتجع 1:30 لبيعة من الربع القديم. يوم العربة واحد، والربع اتنين
+begin;
+set local session_replication_role = replica;
+create temp table q on commit drop as
+select t, z.q, (z.q - interval '3 months')::date prev, a.id a, a.vat_amount av, a.total at, b.id b, b.vat_amount bv, b.total bt
+from g, lateral (select (date_trunc('quarter', d - 60) - interval '6 months')::date q) z,
+  lateral (select o.* from public.orders o where o.tenant_id = g.t and o.payment_status = 'paid' and o.vat_amount > 0 and o.refunded_at is null and o.status <> 'cancelled' order by o.id limit 1) a,
+  lateral (select o.* from public.orders o where o.tenant_id = g.t and o.payment_status = 'refunded' and o.vat_amount > 0 order by o.id limit 1) b;
+update public.orders o set paid_at = (q.q + time '01:00') at time zone 'Asia/Riyadh' from q where o.id = q.a;
+update public.payments p set shift_id = null, at = (q.q + time '01:00') at time zone 'Asia/Riyadh' from q where p.order_id = q.a;
+update public.orders o set paid_at = (q.q - 1 + time '23:00') at time zone 'Asia/Riyadh', refunded_at = case when o.refunded_at is not null then (q.q + time '01:30') at time zone 'Asia/Riyadh' end,
+  cancelled_at = case when o.cancelled_at is not null then (q.q + time '01:30') at time zone 'Asia/Riyadh' end from q where o.id = q.b;
+update public.payments p set shift_id = null, at = case when p.kind = 'refund' then (q.q + time '01:30') at time zone 'Asia/Riyadh' else (q.q - 1 + time '23:00') at time zone 'Asia/Riyadh' end from q where p.order_id = q.b;
+create temp table qv on commit drop as select public.vat_report(t, prev, q.q - 1) old, public.vat_report(t, q.q, q.q + 30) new, public.profit_report(t, prev, q.q - 1) profit from q;
+select tests.ok((old ->> 'vat')::numeric = bv and (old ->> 'refunds_vat')::numeric = 0 and (old ->> 'taxable')::numeric = bt - bv, 'الربع القديم: بيعته بس، من غير بيعة 1 الفجر ولا المرتجع') from q, qv;
+select tests.ok((new ->> 'sales_vat')::numeric = av and (new ->> 'refunds_vat')::numeric = bv and (new ->> 'vat')::numeric = av - bv and (new ->> 'taxable')::numeric = at - av
+  and jsonb_array_length(new -> 'months') = 1 and (new -> 'months' -> 0 ->> 'month')::date = q.q, 'الربع الجديد: بيعة 1 الفجر والمرتجع، والشهر شهر الربع الجديد') from q, qv;
+select tests.ok((profit ->> 'vat')::numeric = av and (profit ->> 'vat')::numeric <> (old ->> 'vat')::numeric, 'تقرير الأرباح بيوم العربة: الليلة كلها في آخر يوم، فبيفرق عن الإقرار') from q, qv;
+select tests.ok((x ->> 'total')::numeric = av - bv and (x ->> 'count')::int = 2 and (y ->> 'total')::numeric = bv and (y ->> 'count')::int = 1
+  and (select (public.report_orders(t, prev, q.q - 1, null, '{"metric": "vat"}') ->> 'total')::numeric = av from q), 'الطلبات ورا ضريبة الإقرار = رقمه في الربعين')
+from (select public.report_orders(t, q.q, q.q + 30, null, '{"metric": "vat", "calendar": "1"}') x, public.report_orders(t, prev, q.q - 1, null, '{"metric": "vat", "calendar": "1"}') y from q) z, q;
+select tests.ok(count(*) = 0, 'I-17 على الربعين' || coalesce(': ' || string_agg(c, ' | '), '')) from q, lateral (select * from tests.check_reports(t, prev, q.q - 1, null) union all select * from tests.check_reports(t, q.q, q.q + 30, null)) c(c);
+rollback;
 select tests.ok(b ->> 'status' = 'ok' and (b ->> 'work_days')::int = 21 and abs((b ->> 'fixed')::numeric - (select sum(amount) from public.expenses e, g where e.tenant_id = g.t and e.category in ('location', 'salaries'))) < 0.01
   and (b ->> 'sales_needed')::numeric * (b ->> 'margin_pct')::numeric / 100 between (b ->> 'fixed_per_day')::numeric * 0.99 and (b ->> 'fixed_per_day')::numeric * 1.01 + 1, 'نقطة التعادل: مبيعات اليوم × الهامش = الثابت في اليوم')
 from (select public.heatmap_report(t, d - 21, d - 1) -> 'break_even' b from g) y;
@@ -164,6 +191,56 @@ select tests.r_as(5);
 select tests.ok((public.profit_report(t2, d - 21, d, k) ->> 'revenue')::numeric = 0 and (public.cash_flow_report(t2, d - 21, d, k) ->> 'closing')::numeric = 0
   and (public.report_orders(t2, d - 21, d, k) ->> 'count')::int = 0, 'عربة عميل تاني في الفلتر: صفر') from g;
 select tests.ok((public.report_orders(t2, d - 21, d, null, jsonb_build_object('staff', '00000000-0000-0000-0000-000000000602')) ->> 'count')::int = 0, 'وموظف عميل تاني: صفر') from g;
+-- ---------- 9) أسبوع عادي بالدوال الحقيقية: ما فيه حركة ما لها تفسير ----------
+-- كل يوم: فكّة، مبيعات، مرتجع، مصروف، تسليم قبل وبعد التقفيل، وفرق في العد. والكاش اللي اتباع بدون نت بيوصل بعد التقفيل أو بعد فتح اللي بعدها (ومرة اتباع بعد التقفيل أصلاً)، والفكّة الجديدة غير اللي اتساب.
+-- commit بعد كل خطوة عشان الوقت يتحرك زي الحقيقة، وبعدين اليوم كله يترجع لورا
+create temp table wk as select t2 t, gen_random_uuid() k, d, (select id from public.products p where p.tenant_id = t2 limit 1) p, null::uuid s, null::jsonb late from (select t2, app.business_day(t2, now()) d from g) x;
+insert into public.trucks (id, tenant_id, name) select k, t, 'عربة الأسبوع' from wk;
+insert into public.products (tenant_id, name, price) select t, 'صنف الأسبوع', 10 from wk where p is null;
+update wk set p = (select id from public.products x where x.tenant_id = t limit 1) where p is null;
+select tests.r_as(5);
+do $$
+declare w wk; i int; v_id uuid; v_shift uuid; v_prev uuid; v_ord jsonb; v_late jsonb; v_at timestamptz; v_day date;
+begin
+  select * into w from wk;
+  for i in reverse 7..1 loop
+    select id into v_shift from public.open_shift(w.t, w.k, 100 + i * 7); commit;
+    if v_late is not null then -- كاش إمبارح وصل بعد ما وردية النهارده اتفتحت
+      perform public.place_order(w.t, v_late || jsonb_build_object('sent_at', now())); v_late := null; commit;
+    end if;
+    v_id := gen_random_uuid();
+    v_ord := jsonb_build_object('truck_id', w.k, 'paid', true, 'payment_method', 'cash', 'items', jsonb_build_array(jsonb_build_object('product_id', w.p, 'qty', 5)));
+    perform public.place_order(w.t, v_ord || jsonb_build_object('id', gen_random_uuid())); commit;
+    perform public.place_order(w.t, v_ord || jsonb_build_object('id', v_id)); commit;
+    perform public.cancel_order(v_id, 'غلط', true); commit;
+    perform public.add_cash_movement(v_shift, 'expense', 12, 'supplies', 'ثلج'); commit;
+    perform public.add_cash_movement(v_shift, 'in', 20, null, 'فكّة زيادة'); commit;
+    perform public.add_cash_movement(v_shift, 'handover', 30, null, null); commit;
+    v_at := clock_timestamp(); commit;
+    v_late := v_ord || jsonb_build_object('id', gen_random_uuid(), 'device_created_at', v_at);
+    perform public.close_shift(v_shift, 90 + i); commit;
+    if i % 2 = 0 then perform public.place_order(w.t, v_late || jsonb_build_object('sent_at', now())); v_late := null; commit; end if; -- وصل بعد التقفيل
+    perform public.add_cash_movement(v_shift, 'handover', 40, null, null); commit;
+    -- كله يوم لورا
+    perform set_config('session_replication_role', 'replica', false);
+    update public.shifts set opened_at = opened_at - interval '1 day', closed_at = closed_at - interval '1 day' where truck_id = w.k;
+    update public.cash_movements set at = at - interval '1 day' where truck_id = w.k;
+    update public.payments set at = at - interval '1 day' where truck_id = w.k;
+    update public.orders set created_at = created_at - interval '1 day', paid_at = paid_at - interval '1 day', cancelled_at = cancelled_at - interval '1 day', refunded_at = refunded_at - interval '1 day' where truck_id = w.k;
+    for v_day in select distinct business_day from public.orders where truck_id = w.k order by 1 loop update public.orders set business_day = v_day - 1 where truck_id = w.k and business_day = v_day; end loop;
+    update public.expenses set spent_on = spent_on - 1 where truck_id = w.k;
+    delete from public.order_counters where truck_id = w.k;
+    insert into public.order_counters (tenant_id, truck_id, business_day, last_number) select tenant_id, truck_id, business_day, max(number) from public.orders where truck_id = w.k group by 1, 2, 3;
+    perform set_config('session_replication_role', 'origin', false);
+    if v_late is not null then v_late := v_late || jsonb_build_object('device_created_at', v_at - interval '1 day' + case when i = 5 then interval '1 minute' else interval '0' end); end if;
+    commit;
+  end loop;
+end $$;
+select tests.ok((f ->> 'unexplained')::numeric = 0 and (f ->> 'first_float')::numeric > 0 and (f ->> 'opening_gaps')::numeric <> 0 and (f ->> 'refunds')::numeric < 0 and (f ->> 'added')::numeric = 140
+  and (f ->> 'expenses')::numeric = -84 and (f ->> 'handovers')::numeric = -490 and (f ->> 'differences')::numeric <> 0, 'أسبوع عادي: كل ريال له سطر، وما فيه حركة ما لها تفسير') from (select public.cash_flow_report(t, d - 7, d, k) f from wk) x;
+select tests.ok(count(*) = 8 and bool_and((public.cash_flow_report(t, d - n, d - n, k) ->> 'unexplained')::numeric = 0), 'وكل يوم لوحده كمان') from wk, generate_series(0, 7) n;
+select tests.ok(min(c) = -25 and max(c) = 25 and sum(c) = 0 and count(*) filter (where c <> 0) = 2, 'كاش اتباع والوردية مقفولة: يطلع من يومه ويدخل درج اليوم اللي بعده') from (select (public.cash_flow_report(t, d - n, d - n, k) ->> 'carried')::numeric c from wk, generate_series(0, 7) n) x;
+
 select set_config('request.jwt.claims', '{}', false);
 select tests.ok((select count(*) from tests.check_invariants()) = 0, 'الثوابت سليمة بعد تلات أسابيع شغل' || coalesce(': ' || (select left(string_agg(rule || ' ' || detail, ' | '), 500) from tests.check_invariants()), ''));
 \o

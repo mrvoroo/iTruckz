@@ -16,7 +16,7 @@ export type Profit = Totals & {
   days: { day: string; revenue: Money; net: Money; orders: number }[];
 };
 export type Cash = {
-  opening: Money; closing: Money; sales: Money; refunds: Money; corrections: Money; outside: Money; first_float: Money; opening_gaps: Money; added: Money;
+  opening: Money; closing: Money; sales: Money; refunds: Money; corrections: Money; outside: Money; carried: Money; first_float: Money; opening_gaps: Money; added: Money;
   expenses: Money; handovers: Money; differences: Money; unexplained: Money; card: Money; transfer: Money;
   banks: { id: string | null; label: string; account: string | null; total: Money; count: number }[];
   received: { name: string; total: Money; count: number }[];

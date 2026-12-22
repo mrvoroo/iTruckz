@@ -98,13 +98,17 @@ export const METRIC_TITLE: Record<string, string> = {
   revenue: "المبيعات", refunds: "فلوس رجعت للعملاء", corrections: "طرق دفع تغيّرت", vat: "الضريبة", cost: "تكلفة البضاعة", waste: "الهدر", discounts: "الخصومات",
   orders: "كل الطلبات", cancelled: "طلبات ملغية", unpaid: "طلبات ما اندفعت", product: "مبيعات صنف", slow: "أبطأ الطلبات", no_invoice: "طلبات من غير فاتورة",
 };
-export const FILTER_KEYS = ["metric", "method", "bank", "staff", "hour", "dow", "product", "customer", "seg"] as const;
+/** calendar=1: ضريبة الإقرار بتاريخ التقويم، مش بيوم العربة */
+export const FILTER_KEYS = ["metric", "method", "bank", "staff", "hour", "dow", "product", "customer", "seg", "calendar"] as const;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** الأرقام اللي بتاريخ التقويم (بتتفتح من شاشة الضريبة) */
+export const isCalendar = (f: Record<string, string>) => f.metric === "no_invoice" || (f.metric === "vat" && f.calendar === "1");
 /** فلتر الطلبات من الرابط، بعد ما كل قيمة تتراجع (الداتابيز بتراجع تاني) */
 export function parseFilter(sp: Record<string, unknown>): Record<string, string> {
   const ok: Record<(typeof FILTER_KEYS)[number], (v: string) => boolean> = {
     metric: (v) => v in METRIC_TITLE, method: (v) => ["cash", "card", "transfer"].includes(v), bank: (v) => v === "none" || UUID.test(v), staff: (v) => UUID.test(v),
     hour: (v) => /^(1?\d|2[0-3])$/.test(v), dow: (v) => /^[0-6]$/.test(v), product: (v) => UUID.test(v), customer: (v) => UUID.test(v), seg: (v) => ["new", "returning", "unknown"].includes(v),
+    calendar: (v) => v === "1",
   };
   const out: Record<string, string> = {};
   for (const k of FILTER_KEYS) { const v = sp[k]; if (typeof v === "string" && ok[k](v)) out[k] = v; }
