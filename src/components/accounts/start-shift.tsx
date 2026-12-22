@@ -51,7 +51,7 @@ export function StartShiftSheet({ slug, truckId, onClose, onOpened }: { slug: st
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-label="ابدأ الوردية"
-      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-xl rounded-t-3xl bg-card p-5 pb-8 text-ink shadow-2xl backdrop:bg-black/50">
+      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-xl rounded-t-3xl bg-card p-5 pb-8 text-ink shadow-2xl backdrop:bg-black/50">
       <StartShiftForm slug={slug} truckId={truckId} onOpened={onOpened} title="الوردية ما بدأت" autoFocus />
       <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => ref.current?.close()}>رجوع</Button>
     </dialog>

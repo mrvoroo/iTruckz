@@ -13,7 +13,7 @@ import { money, riyadhTime } from "@/components/orders/labels";
 
 export type AlertItem = { id: string; severity: "bad" | "warn"; text: string; who: string | null; truck: string | null; at: string; seen: boolean; resolved: boolean };
 export type RejectedItem = { id: string; items: string; total: number | null; reason: string; who: string; at: string; car: string; payment: string };
-export type Rules = { blind_count: boolean; shortage_limit: number; expense_limit: number; cancel_pct: number; cancel_min: number; unpaid_minutes: number; open_hours: number };
+export type Rules = { blind_count: boolean; shortage_limit: number; expense_limit: number; cancel_pct: number; cancel_min: number; discount_limit: number; discount_pct: number; unpaid_minutes: number; open_hours: number };
 
 export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: string; owner: boolean; alerts: AlertItem[]; rejected: RejectedItem[]; rules: Rules }) {
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +106,8 @@ const FIELDS: { key: Exclude<keyof Rules, "blind_count">; label: string; unit: s
   { key: "expense_limit", label: "مصاريف المندوب من الدرج في الوردية أكثر من", unit: "ر.س" },
   { key: "cancel_pct", label: "نبّهني لو إلغاءات الموظف أكثر من", unit: "%" },
   { key: "cancel_min", label: "وعلى الأقل", unit: "إلغاءات" },
+  { key: "discount_limit", label: "أقصى خصم للمندوب بدون رمز المدير", unit: "%" },
+  { key: "discount_pct", label: "نبّهني لو خصومات الموظف أكثر من", unit: "% من بيعه" },
   { key: "unpaid_minutes", label: "طلب جاهز وما اندفع بعد", unit: "دقيقة" },
   { key: "open_hours", label: "وردية مفتوحة أكثر من", unit: "ساعة" },
 ];

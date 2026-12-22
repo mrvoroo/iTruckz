@@ -55,9 +55,9 @@ export function Avatar({ name, className }: { name: string; className?: string }
 }
 
 /** اختيار من كذا خيار (عربة، مدينة، نوع): 48px ويتقري لقارئ الشاشة */
-export function Choice({ on, className, role = "radio", ...p }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "role"> & { on: boolean; role?: "radio" | "tab" }) {
+export function Choice({ on, className, role = "radio", ...p }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "role"> & { on: boolean; role?: "radio" | "tab" | "checkbox" }) {
   return (
-    <button type="button" role={role} aria-checked={role === "radio" ? on : undefined} aria-selected={role === "tab" ? on : undefined}
+    <button type="button" role={role} aria-checked={role === "tab" ? undefined : on} aria-selected={role === "tab" ? on : undefined}
       className={cn("inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 disabled:opacity-50",
         on ? "border-sky-700 bg-sky-700 text-white" : "border-line bg-card text-ink-2 hover:border-sky-200", className)}
       {...p} />

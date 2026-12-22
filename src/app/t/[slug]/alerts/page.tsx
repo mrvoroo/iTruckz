@@ -11,7 +11,7 @@ import { SLUG_RE } from "@/lib/slug";
 
 export const metadata: Metadata = { title: "التنبيهات" };
 
-const DEFAULT_RULES: Rules = { blind_count: true, shortage_limit: 10, expense_limit: 100, cancel_pct: 5, cancel_min: 3, unpaid_minutes: 30, open_hours: 16 };
+const DEFAULT_RULES: Rules = { blind_count: true, shortage_limit: 10, expense_limit: 100, cancel_pct: 5, cancel_min: 3, discount_limit: 10, discount_pct: 5, unpaid_minutes: 30, open_hours: 16 };
 type Payload = { items?: { product_id?: string; qty?: number }[]; plate?: string; car_type?: string; car_color?: string; payment_method?: string };
 
 async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
@@ -27,7 +27,7 @@ async function Alerts({ params }: { params: Promise<{ slug: string }> }) {
   const [{ data: rows }, { data: rejected }, { data: rules }, { data: people }, { data: trucks }, { data: products }] = await Promise.all([
     supabase.from("alerts").select("id, kind, severity, actor, truck_id, data, at, seen_at, resolved_at").order("at", { ascending: false }).limit(100),
     supabase.from("rejected_orders").select("id, payload, reason, total, by, at").is("closed_at", null).order("at", { ascending: false }).limit(50),
-    supabase.from("alert_rules").select("blind_count, shortage_limit, expense_limit, cancel_pct, cancel_min, unpaid_minutes, open_hours").maybeSingle(),
+    supabase.from("alert_rules").select("blind_count, shortage_limit, expense_limit, cancel_pct, cancel_min, discount_limit, discount_pct, unpaid_minutes, open_hours").maybeSingle(),
     supabase.from("memberships").select("user_id, display_name"),
     supabase.from("trucks").select("id, name"),
     supabase.from("products").select("id, name"),

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { BadgeCheck, BadgePercent, Ban, CircleDollarSign, Clock, HandCoins, Landmark, Lock, PencilLine, Receipt, Truck, SlidersHorizontal, Unlock, UserCog, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { ManageShell } from "@/components/truck/manage-shell";
 import { supabaseServer } from "@/lib/supabase/server";
 import { currentMember, baseFor, isManager } from "@/lib/session";
@@ -46,6 +46,18 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       if (e.action === "price_mismatch") {
         return { icon: CircleDollarSign, tone: "bad", text: `طلب${no}: الموظف شاف ${money(Number(d.client_total ?? 0))} ر.س والمتسجل ${money(Number(d.total ?? 0))} ر.س` };
       }
+      const list = (x: unknown) => ((x ?? []) as Row[]).map((i) => `${String(i.qty)}× ${String(i.name)}${i.options ? ` (${String(i.options)})` : ""}`).join("، ");
+      if (e.action === "discount") {
+        const who = d.approved_by && d.approved_by !== e.actor ? ` · وافق ${names.get(String(d.approved_by)) ?? "المدير"}` : "";
+        return { icon: BadgePercent, tone: "warn", text: `${d.free ? "عطى مجاني" : "خصم"} على طلب${no} · ${money(Number(d.amount ?? 0))} من ${money(Number(d.subtotal ?? 0))} ر.س · «${String(d.reason ?? "")}»${who}` };
+      }
+      if (e.action === "edit") {
+        const plus = list(d.added); const minus = list(d.removed);
+        return { icon: PencilLine, tone: d.after_prep && minus ? "bad" : minus ? "warn" : undefined,
+          text: `عدّل طلب${no} من ${money(Number(d.from ?? 0))} لـ ${money(Number(d.to ?? 0))} ر.س${plus ? ` · زاد ${plus}` : ""}${minus ? ` · شال ${minus}` : ""}${d.reason ? ` · «${String(d.reason)}»` : ""}` };
+      }
+      if (e.action === "old_menu") return { icon: Clock, tone: "warn", text: `طلب${no} انباع بمنيو قديم · ${((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}»`).join("، ")}` };
+      if (e.action === "sold_out_late") return { icon: Clock, tone: "warn", text: `طلب${no} بدون نت وفيه صنف كان خالص · ${((d.items ?? []) as Row[]).map((x) => `«${String(x.name)}»`).join("، ")}` };
       const to = (d.to ?? {}) as Row;
       if (to.payment === "paid") return { icon: CircleDollarSign, text: `سجّل دفع طلب${no} · ${PAYMENT_LABEL[String(to.method) as keyof typeof PAYMENT_LABEL] ?? ""}` };
       return { icon: CircleDollarSign, tone: "warn", text: `رجّع طلب${no} لـ «ما اتدفعش»` };
@@ -75,7 +87,18 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       const label = `${EXPENSE_LABEL[String(row.category)] ?? "مصروف"} ${money(Number(row.amount ?? 0))} ر.س`;
       return { icon: Receipt, tone: e.action === "delete" ? "warn" : undefined, text: e.action === "insert" ? `ضاف مصروف · ${label}` : e.action === "delete" ? `مسح مصروف · ${label}` : `عدّل مصروف · ${label}` };
     }
+    case "option_groups":
+    case "options": {
+      const what = e.entity === "options" ? "اختيار" : "مجموعة";
+      if (e.action === "link") return { icon: UtensilsCrossed, text: `غيّر المنتجات اللي عليها «${String(d.name ?? "")}»` };
+      if (e.action === "insert") return { icon: UtensilsCrossed, text: `ضاف ${what} «${name}»${Number(row.price ?? 0) ? ` بـ ${money(Number(row.price))} ر.س` : ""}` };
+      if (old.price !== undefined && Number(old.price) !== Number(row.price)) return { icon: UtensilsCrossed, text: `غيّر سعر اختيار «${name}» من ${money(Number(old.price))} لـ ${money(Number(row.price))} ر.س` };
+      if (old.active !== row.active && !row.active) return { icon: UtensilsCrossed, tone: "warn", text: `شال ${what} «${name}»` };
+      return { icon: UtensilsCrossed, text: `عدّل ${what} «${name}»` };
+    }
     case "products": {
+      if (e.action === "options") return { icon: UtensilsCrossed, text: `غيّر اختيارات «${String(d.name ?? "")}»` };
+      if (old.sold_out_on !== row.sold_out_on && e.action === "update") return { icon: UtensilsCrossed, tone: row.sold_out_on ? "warn" : undefined, text: row.sold_out_on ? `علّم «${name}» خلص اليوم` : `رجّع «${name}» للبيع` };
       if (e.action === "insert") return { icon: UtensilsCrossed, text: `ضاف منتج «${name}» بـ ${money(Number(row.price ?? 0))} ر.س` };
       if (e.action === "delete") return { icon: UtensilsCrossed, tone: "warn", text: `مسح منتج «${name}»` };
       if (old.price !== undefined && Number(old.price) !== Number(row.price)) return { icon: UtensilsCrossed, text: `غيّر سعر «${name}» من ${money(Number(old.price))} لـ ${money(Number(row.price))} ر.س` };

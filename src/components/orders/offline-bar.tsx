@@ -59,7 +59,7 @@ export function OfflineBar({ slug }: { slug: string }) {
                 !online ? "bg-amber-100 text-amber-900" : needsLogin ? "bg-bad-bg text-bad" : "bg-sky-50 text-sky-800")}>
                 {!online ? <CloudOff className="size-5 shrink-0" /> : needsLogin ? <TriangleAlert className="size-5 shrink-0" /> : <LoaderCircle className="size-5 shrink-0 animate-spin" />}
                 <p className="flex-1 text-sm leading-relaxed">
-                  {!online ? "مفيش نت · الطلبات بتتحفظ على الجهاز" : needsLogin ? "سجّل دخولك تاني عشان الطلبات المحفوظة تترفع" : "النت رجع · بيرفع الطلبات المحفوظة"}
+                  {!online ? "ما فيه نت · الطلبات تنحفظ على الجهاز" : needsLogin ? "سجّل دخول مرة ثانية عشان تنرفع الطلبات المحفوظة" : "رجع النت · جاري رفع الطلبات المحفوظة"}
                 </p>
                 {pending.length ? (
                   <span className="num flex shrink-0 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-sm">

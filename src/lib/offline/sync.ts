@@ -56,8 +56,8 @@ export async function sendQueued(id: string, interactive = false): Promise<SendR
       await db.outbox.update(id, { tries: o.tries + 1, error: r.error });
       return { kind: "queued", reason: r.error?.includes("دخول") ? "auth" : "server" };
     }
-    await db.outbox.update(id, { state: "failed", error: r.error ?? "اترفض", tries: o.tries + 1 });
-    return { kind: "rejected", error: r.error ?? "اترفض", code: r.code };
+    await db.outbox.update(id, { state: "failed", error: r.error ?? "ما انقبل", tries: o.tries + 1 });
+    return { kind: "rejected", error: r.error ?? "ما انقبل", code: r.code };
   } finally {
     inflight.delete(id);
   }
@@ -84,7 +84,7 @@ export function syncOutbox(slug: string): Promise<number> {
 export async function reportFailed(slug: string) {
   const db = offlineDb();
   for (const o of await db.outbox.where("slug").equals(slug).filter((x) => x.state === "failed").toArray()) {
-    const r = await reportRejected(slug, { ...o.payload, label: o.label, count: o.count, clientTotal: o.total }, o.error ?? "اترفض").catch(() => null);
+    const r = await reportRejected(slug, { ...o.payload, label: o.label, count: o.count, clientTotal: o.total }, o.error ?? "ما انقبل").catch(() => null);
     if (r?.ok) await db.outbox.delete(o.id);
   }
 }

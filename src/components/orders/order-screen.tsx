@@ -1,48 +1,68 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, CloudOff, History, LoaderCircle, Minus, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { BadgePercent, Check, ChevronDown, CircleAlert, CloudOff, History, LoaderCircle, Minus, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Choice, Notice } from "@/components/kit";
 import { lookupCustomer, type CustomerInfo } from "@/app/t/[slug]/order-actions";
 import { StartShiftSheet } from "@/components/accounts/start-shift";
 import { queueOrder, sendQueued, takeBack, localCustomer, rememberCustomer } from "@/lib/offline/sync";
-import type { PaymentMethod, Sugar } from "@/lib/validation";
-import { CAR_TYPES, CAR_COLORS, SUGAR_LABEL, PAYMENT_LABEL, money } from "./labels";
-
-export type MenuProduct = { id: string; name: string; price: number; hasSugar: boolean; categoryId: string | null };
-export type BankAccount = { id: string; label: string; isDefault: boolean };
-type Line = { productId: string; qty: number; sugar: Sugar | null; note: string };
+import { discountOf, exact, sar, withinLimit } from "@/lib/halalas";
+import { addLine, defaultOptions, keepValid, missingGroup, needsChoice, optionNames, unitHalalas, type CartLine, type MenuCategory, type MenuProduct } from "@/lib/menu";
+import type { Discount } from "@/lib/validation";
+import { DiscountSheet, type DiscountRules } from "./discount-form";
+import { GroupChoices, OptionsSheet } from "./options-sheet";
+import { PayFields, payParts, startPay, toParts, type BankAccount } from "./pay-fields";
+import { ProductGrid } from "./product-grid";
+import { CAR_TYPES, CAR_COLORS, money } from "./labels";
 
 // شاشة الطلب: السيارة فوق، المنتجات في النص، والسلة تحت. الهدف: طلب كامل في أقل من 10 ثواني.
-export function OrderScreen({ slug, truckId, menuAt, categories, products, banks }: {
-  slug: string; truckId: string; menuAt: string; categories: { id: string; name: string }[]; products: MenuProduct[]; banks: BankAccount[];
+export function OrderScreen({ slug, truckId, menuAt, categories, products, banks, rules }: {
+  slug: string; truckId: string; menuAt: string; categories: MenuCategory[]; products: MenuProduct[]; banks: BankAccount[]; rules: DiscountRules;
 }) {
+  const router = useRouter();
   const [plate, setPlate] = useState("");
   const [carType, setCarType] = useState("");
   const [carColor, setCarColor] = useState("");
   const [phone, setPhone] = useState("");
   const [showPhone, setShowPhone] = useState(false);
   const [customer, setCustomer] = useState<{ plate: string; info: CustomerInfo | null } | null>(null);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [tab, setTab] = useState<string>(categories[0]?.id ?? "all");
+  const [lines, setLines] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [method, setMethod] = useState<PaymentMethod>("later");
-  const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
-  // رقم الطلب يتعمل أول ما يدوس «أرسل»، ويفضل نفسه لو جرّب تاني بعد خطأ (فما يتكررش)
-  const [orderId, setOrderId] = useState<string | null>(null);
+  const [pay, setPay] = useState(() => startPay(banks));
+  const [discount, setDiscount] = useState<{ d: Discount; approvedMax: number | null } | null>(null);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  // المنتج المفتوح في ورقة الاختيارات. lineId = تعديل سطر موجود
+  const [choosing, setChoosing] = useState<{ product: MenuProduct; lineId?: string } | null>(null);
+  // رقم الطلب ثابت من أوله، فلو جرّب مرة ثانية بعد خطأ ما يتكرر، وموافقة المدير على الخصم مربوطة فيه
+  const [orderId, setOrderId] = useState(() => crypto.randomUUID() as string);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ number?: number; total?: number; queued?: boolean } | null>(null);
+  const [done, setDone] = useState<{ number?: number; total: string; queued?: boolean } | null>(null);
   const [needShift, setNeedShift] = useState(false);
   const [pending, start] = useTransition();
 
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const count = lines.reduce((s, l) => s + l.qty, 0);
-  const total = lines.reduce((s, l) => s + l.qty * (byId.get(l.productId)?.price ?? 0), 0);
-  const shown = tab === "all" ? products : products.filter((p) => (p.categoryId ?? "none") === tab);
-  const tabs = [...categories, ...(products.some((p) => !p.categoryId) ? [{ id: "none", name: "غيره" }] : [])];
+  // السلة دايماً على المنيو الحالي: اللي انشال منه يطيح لحاله
+  const cart = useMemo(() => {
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return lines.flatMap((l) => { const p = byId.get(l.productId); return p ? [{ ...l, p, options: keepValid(p, l.options) }] : []; });
+  }, [lines, products]);
+  const count = cart.reduce((s, l) => s + l.qty, 0);
+  const subtotal = cart.reduce((s, l) => s + l.qty * unitHalalas(l.p, l.options), 0);
+  const off = discount ? discountOf(subtotal, discount.d.kind, discount.d.value) : 0;
+  const total = subtotal - off;
+  const free = count > 0 && off > 0 && total === 0;
+  const paying = !free && (pay.methods.length > 0 || pay.split);
+  const parts = paying ? payParts(pay, total) : null;
+  // السلة تغيّرت بعد الخصم؟
+  const discountBad = !discount ? null
+    : total < 0 ? "الخصم صار أكبر من الطلب. عدّله أو شيله."
+    : !rules.manager && !withinLimit(subtotal, off, rules.limit) && off > (discount.approvedMax ?? 0) ? "الطلب تغيّر والخصم يحتاج موافقة المدير من جديد." : null;
+  const soldOut = cart.find((l) => l.p.soldOut);
+  const blocked = soldOut ? `«${soldOut.p.name}» خلص اليوم. شيله من السلة.` : discountBad;
 
   // اللوحة القديمة: نجيب سجل العميل بعد ما يوقف كتابة
   useEffect(() => {
@@ -65,80 +85,93 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   }, [plate, slug]);
   const known = customer?.plate === plate ? customer.info : null;
 
-  const add = (p: MenuProduct) => {
+  const add = (p: MenuProduct, options: string[], qty = 1) => {
     setDone(null);
-    setLines((ls) => {
-      const i = ls.findIndex((l) => l.productId === p.id);
-      if (i >= 0) return ls.map((l, k) => (k === i ? { ...l, qty: Math.min(99, l.qty + 1) } : l));
-      return [...ls, { productId: p.id, qty: 1, sugar: p.hasSugar ? "normal" : null, note: "" }];
-    });
+    setLines((ls) => addLine(ls, { id: crypto.randomUUID(), productId: p.id, qty, options, note: "" }));
   };
-  const update = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)).filter((l) => l.qty > 0));
+  const pickProduct = (p: MenuProduct) => (needsChoice(p) ? setChoosing({ product: p }) : add(p, defaultOptions(p)));
+  const update = (id: string, patch: Partial<CartLine>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)).filter((l) => l.qty > 0));
   const repeatLast = () => {
     if (!known) return;
-    setLines(known.last_items.filter((i) => byId.has(i.product_id)).map((i) => ({
-      productId: i.product_id, qty: i.qty, sugar: (byId.get(i.product_id)?.hasSugar ? ((i.sugar as Sugar) ?? "normal") : null), note: i.note ?? "",
-    })));
+    setDone(null);
+    setLines(known.last_items.flatMap((i): CartLine[] => {
+      const p = products.find((x) => x.id === i.product_id);
+      return p ? [{ id: crypto.randomUUID(), productId: p.id, qty: i.qty, options: keepValid(p, i.options ?? []), note: i.note ?? "" }] : [];
+    }));
   };
   const reset = () => {
     setPlate(""); setCarType(""); setCarColor(""); setPhone(""); setShowPhone(false); setCustomer(null);
-    setLines([]); setMethod("later"); setCartOpen(false); setOrderId(null);
+    setLines([]); setPay(startPay(banks)); setDiscount(null); setCartOpen(false); setOrderId(crypto.randomUUID());
   };
 
   // الطلب يتحفظ على الجهاز الأول، وبعدين يترفع. لو مفيش نت يفضل محفوظ ويترفع لوحده بعدين (OfflineBar)
-  const submit = () =>
+  const submit = () => {
+    const incomplete = cart.find((l) => missingGroup(l.p, l.options));
+    if (incomplete) return setChoosing({ product: incomplete.p, lineId: incomplete.id });
     start(async () => {
       setError(null);
-      const id = orderId ?? crypto.randomUUID();
-      setOrderId(id);
-      const items = lines.map((l) => ({ productId: l.productId, qty: l.qty, sugar: l.sugar, note: l.note }));
-      const first = byId.get(lines[0]?.productId ?? "")?.name ?? "طلب";
+      const first = cart[0]?.p.name ?? "طلب";
+      const method = paying ? pay.methods[0] : "later";
       try {
         await queueOrder({
-          id, slug, total, count, createdAt: Date.now(),
+          id: orderId, slug, total: Number(exact(total)), count, createdAt: Date.now(),
           label: plate.trim() ? `${plate.trim()} · ${first}` : first,
           payload: {
-            id, truckId, plate, carType, carColor, phone, note: "",
-            paymentMethod: method, bankAccountId: method === "transfer" ? bankId : null,
-            deviceCreatedAt: new Date().toISOString(), menuAt, clientTotal: Math.round(total * 100) / 100, items,
+            id: orderId, truckId, plate, carType, carColor, phone, note: "",
+            paymentMethod: method, bankAccountId: method === "transfer" ? pay.bankId : null,
+            // طريقة وحدة: السيرفر يحط الإجمالي بنفسه، فطلب بدون نت ما يترفض لو السعر تغيّر
+            ...(paying && pay.split ? { parts: toParts(pay, total, () => crypto.randomUUID()) } : {}),
+            ...(discount ? { discount: discount.d } : {}),
+            deviceCreatedAt: new Date().toISOString(), menuAt, clientTotal: Number(exact(total)),
+            items: cart.map((l) => ({ productId: l.productId, qty: l.qty, options: l.options, note: l.note })),
           },
         });
       } catch {
-        setError("الجهاز مش قادر يحفظ الطلب. جرّب تاني");
+        setError("الجهاز ما قدر يحفظ الطلب. جرّب مرة ثانية");
         return;
       }
-      const r = await sendQueued(id, navigator.onLine);
+      const r = await sendQueued(orderId, navigator.onLine);
       if (r.kind === "rejected") {
-        await takeBack(id);
+        await takeBack(orderId);
         if (r.code === "shift_required") setNeedShift(true); // السلة زي ما هي، وبعد فتح الوردية الطلب يتبعت لوحده
-        else setError(r.error);
+        else { setError(r.error); router.refresh(); } // المنيو يمكن تغيّر (خلص، سعر، اختيار)
         return;
       }
       if (r.kind === "queued" && plate.trim()) {
         await rememberCustomer(slug, plate, {
-          carType, carColor, phone, total, paid: method !== "later",
-          items: lines.map((l) => ({ product_id: l.productId, name: byId.get(l.productId)?.name ?? "", qty: l.qty, sugar: l.sugar, note: l.note || null })),
+          carType, carColor, phone, total: Number(exact(total)), paid: paying,
+          items: cart.map((l) => ({ product_id: l.productId, name: l.p.name, qty: l.qty, sugar: null, note: l.note || null, options: l.options })),
         }).catch(() => {});
       }
-      setDone(r.kind === "sent" ? { number: r.number, total: r.total } : { total, queued: true });
+      setDone(r.kind === "sent" ? { number: r.number, total: money(r.total ?? 0) } : { total: sar(total), queued: true });
       reset();
     });
+  };
 
   return (
     <div className="grid gap-4 pb-32">
       {needShift ? <StartShiftSheet slug={slug} truckId={truckId} onClose={() => setNeedShift(false)} onOpened={() => { setNeedShift(false); submit(); }} /> : null}
+      {choosing ? (
+        <OptionsSheet key={choosing.lineId ?? choosing.product.id} product={choosing.product} onClose={() => setChoosing(null)}
+          {...(choosing.lineId ? { initial: cart.find((l) => l.id === choosing.lineId)?.options, qty: cart.find((l) => l.id === choosing.lineId)?.qty, submitLabel: "تم" } : {})}
+          onDone={(options, qty) => { if (choosing.lineId) update(choosing.lineId, { options, qty }); else add(choosing.product, options, qty); setChoosing(null); }} />
+      ) : null}
+      {discountOpen ? (
+        <DiscountSheet slug={slug} orderId={orderId} subtotal={subtotal} rules={rules} submitLabel="طبّق الخصم" onClose={() => setDiscountOpen(false)}
+          onApply={(d, approvedMax) => { setDiscount({ d, approvedMax }); setDiscountOpen(false); }} />
+      ) : null}
       <AnimatePresence>
         {done ? (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className={cn("flex items-center gap-3 rounded-2xl p-4", done.queued ? "bg-amber-100 text-amber-900" : "bg-good-bg text-good")}>
+            className={cn("flex items-center gap-3 rounded-2xl p-4", done.queued ? "bg-warn-bg text-warn" : "bg-good-bg text-good")}>
             {done.queued ? <CloudOff className="size-6 shrink-0" /> : <Check className="size-6 shrink-0" />}
             {done.queued ? (
-              <p className="flex-1 font-semibold">الطلب اتحفظ على الجهاز · <span className="num">{money(done.total ?? 0)}</span> ر.س<br />
-                <span className="text-sm font-normal">هيتبعت للمطبخ أول ما النت يرجع. قول للمطبخ دلوقتي.</span></p>
+              <p className="flex-1 font-semibold">الطلب انحفظ على الجهاز · <span className="num">{done.total}</span> ر.س<br />
+                <span className="text-sm font-normal">يوصل المطبخ أول ما يرجع النت. قول لهم عليه الحين.</span></p>
             ) : (
-              <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> اتبعت للمطبخ · <span className="num">{money(done.total ?? 0)}</span> ر.س</p>
+              <p className="flex-1 font-semibold">طلب <span className="num">#{done.number}</span> وصل المطبخ · <span className="num">{done.total}</span> ر.س</p>
             )}
-            <button type="button" aria-label="إخفاء" onClick={() => setDone(null)}><X className="size-5" /></button>
+            <Button type="button" size="icon" variant="ghost" aria-label="إخفاء" className="-my-2" onClick={() => setDone(null)}><X /></Button>
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -155,20 +188,20 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
               {known.phone_hint ? <> · جواله ينتهي بـ <b className="num">{known.phone_hint}</b></> : null}
             </p>
             {known.last_items.length ? (
-              <Button size="sm" variant="secondary" className="h-9 rounded-lg px-3" onClick={repeatLast}><RotateCcw className="size-4" /> كرّر آخر طلب</Button>
+              <Button size="sm" variant="secondary" onClick={repeatLast}><RotateCcw className="size-4" /> كرّر آخر طلب</Button>
             ) : null}
           </div>
         ) : null}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="نوع السيارة">
           {CAR_TYPES.map((t) => (
-            <Chip key={t} on={carType === t} onClick={() => setCarType(carType === t ? "" : t)}>{t}</Chip>
+            <Choice key={t} on={carType === t} onClick={() => setCarType(carType === t ? "" : t)}>{t}</Choice>
           ))}
         </div>
         <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="لون السيارة">
           {CAR_COLORS.map((c) => (
             <button key={c.name} type="button" role="radio" aria-checked={carColor === c.name} aria-label={c.name} title={c.name}
               onClick={() => setCarColor(carColor === c.name ? "" : c.name)}
-              className={cn("grid size-10 place-items-center rounded-full border-2 transition", carColor === c.name ? "scale-110 border-sky-600 ring-3 ring-sky-200" : "border-line")}
+              className={cn("grid size-11 place-items-center rounded-full border-2 transition", carColor === c.name ? "scale-110 border-sky-600 ring-3 ring-sky-200" : "border-line")}
               style={{ background: c.hex }}>
               {carColor === c.name ? <Check className={cn("size-5", c.dark ? "text-white" : "text-ink")} /> : null}
             </button>
@@ -177,102 +210,50 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
         {showPhone ? (
           <Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ""))} placeholder="05xxxxxxxx" aria-label="الجوال" />
         ) : (
-          <button type="button" onClick={() => setShowPhone(true)} className="justify-self-start text-sm font-semibold text-sky-700">+ جوال العميل</button>
+          <button type="button" onClick={() => setShowPhone(true)} className="min-h-11 justify-self-start text-sm font-semibold text-sky-700">+ جوال العميل</button>
         )}
       </section>
 
-      {/* المنتجات */}
-      {tabs.length > 1 ? (
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist">
-          {tabs.map((c) => (
-            <Chip key={c.id} on={tab === c.id} onClick={() => setTab(c.id)} role="tab">{c.name}</Chip>
-          ))}
-        </div>
-      ) : null}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {shown.map((p) => {
-          const q = lines.find((l) => l.productId === p.id)?.qty ?? 0;
-          return (
-            <motion.button key={p.id} type="button" whileTap={{ scale: 0.95 }} onClick={() => add(p)}
-              className={cn("relative flex min-h-24 flex-col justify-between rounded-2xl border-2 bg-card p-3 text-start shadow-[var(--shadow-card)] transition-colors",
-                q ? "border-sky-500 bg-sky-50" : "border-transparent")}>
-              <span className="pe-6 font-semibold leading-snug">{p.name}</span>
-              <span className="num font-display text-lg font-bold text-sky-800">{money(p.price)} <small className="text-xs font-normal text-ink-3">ر.س</small></span>
-              {q ? (
-                <motion.span key={q} initial={{ scale: 0.6 }} animate={{ scale: 1 }}
-                  className="num absolute -top-2 -left-2 grid size-8 place-items-center rounded-full bg-sky-700 font-bold text-white shadow">{q}</motion.span>
-              ) : null}
-            </motion.button>
-          );
-        })}
-      </div>
-      {products.length === 0 ? <p className="rounded-2xl bg-sky-50 p-4 text-center text-ink-2">المنيو فاضي. المالك يضيف المنتجات من «المنيو».</p> : null}
+      <ProductGrid slug={slug} categories={categories} products={products} onPick={pickProduct}
+        count={(id) => cart.reduce((n, l) => (l.productId === id ? n + l.qty : n), 0)} />
 
       {/* السلة */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-background/95 backdrop-blur">
         <div className="mx-auto max-w-xl px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)]">
-          <AnimatePresence initial={false}>
-            {cartOpen && count ? (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <div className="grid max-h-[55dvh] gap-3 overflow-y-auto pb-3">
-                  {lines.map((l, i) => {
-                    const p = byId.get(l.productId);
-                    if (!p) return null;
-                    return (
-                      <div key={l.productId} className="grid gap-2 rounded-2xl bg-card p-3 shadow-[var(--shadow-card)]">
-                        <div className="flex items-center gap-2">
-                          <span className="flex-1 font-semibold">{p.name}</span>
-                          <span className="num text-sm text-ink-3">{money(p.price * l.qty)}</span>
-                          <div className="flex items-center gap-1" dir="ltr">
-                            <Button size="icon" variant="outline" className="size-10" aria-label="أقل" onClick={() => update(i, { qty: l.qty - 1 })}>
-                              {l.qty === 1 ? <Trash2 className="text-bad" /> : <Minus />}
-                            </Button>
-                            <span className="num w-8 text-center font-display text-lg font-bold">{l.qty}</span>
-                            <Button size="icon" variant="outline" className="size-10" aria-label="أكتر" onClick={() => update(i, { qty: Math.min(99, l.qty + 1) })}><Plus /></Button>
-                          </div>
-                        </div>
-                        {p.hasSugar ? (
-                          <div className="flex gap-1.5" role="radiogroup" aria-label="السكر">
-                            {(Object.keys(SUGAR_LABEL) as Sugar[]).map((s) => (
-                              <Chip key={s} small on={l.sugar === s} onClick={() => update(i, { sugar: s })}>{SUGAR_LABEL[s]}</Chip>
-                            ))}
-                          </div>
-                        ) : null}
-                        <Input value={l.note} onChange={(e) => update(i, { note: e.target.value.slice(0, 80) })} placeholder="ملاحظة للمطبخ (اختياري)" className="h-10 text-sm" aria-label={`ملاحظة ${p.name}`} />
-                      </div>
-                    );
-                  })}
-                  <div className="grid gap-2">
-                    <p className="text-sm font-semibold text-ink-2">الدفع</p>
-                    <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="الدفع">
-                      {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((k) => (
-                        <Chip key={k} on={method === k} onClick={() => setMethod(k)} block>{PAYMENT_LABEL[k]}</Chip>
-                      ))}
+          {cartOpen && count ? (
+            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="grid max-h-[62dvh] gap-3 overflow-y-auto overscroll-contain pb-3">
+              {cart.map((l) => (
+                <CartRow key={l.id} l={l} onUpdate={(patch) => update(l.id, patch)} onEdit={() => setChoosing({ product: l.p, lineId: l.id })} />
+              ))}
+              <section className="grid gap-3 rounded-2xl bg-card p-3 ring-1 ring-line/70">
+                {discount ? (
+                  <div className="grid gap-1">
+                    <p className="flex items-baseline justify-between text-sm text-ink-2"><span>المجموع</span><span className="num">{sar(subtotal)}</span></p>
+                    <div className="flex items-center gap-2 font-semibold text-good">
+                      <span className="min-w-0 flex-1 truncate">خصم · {discount.d.reason}</span><span className="num" dir="ltr">−{sar(off)}</span>
+                      <Button type="button" size="icon" variant="ghost" aria-label="شيل الخصم" onClick={() => setDiscount(null)}><X className="text-ink-3" /></Button>
                     </div>
-                    {method === "transfer" ? (
-                      banks.length ? (
-                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="الحساب">
-                          {banks.map((b) => <Chip key={b.id} small on={bankId === b.id} onClick={() => setBankId(b.id)}>{b.label}</Chip>)}
-                        </div>
-                      ) : <p className="text-sm text-bad">مفيش حسابات بنكية. المالك يضيفها من «الحسابات البنكية».</p>
-                    ) : null}
                   </div>
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          {error ? <p role="alert" className="pb-2 text-sm font-semibold text-bad">{error}</p> : null}
+                ) : (
+                  <Button type="button" variant="ghost" className="justify-self-start px-2 text-sm text-sky-700" onClick={() => setDiscountOpen(true)}><BadgePercent /> أضف خصم</Button>
+                )}
+                {free ? <Notice tone="good" icon={Check}>الطلب مجاني، ما فيه شي تقبضه.</Notice> : <PayFields total={Math.max(0, total)} pay={pay} onChange={setPay} banks={banks} later />}
+              </section>
+            </motion.div>
+          ) : null}
+          {error || (count && blocked) ? <Notice tone="bad" icon={CircleAlert} role="alert" className="mb-2">{error ?? blocked}</Notice> : null}
           <div className="flex gap-2">
             <button type="button" disabled={!count} onClick={() => setCartOpen((v) => !v)} aria-expanded={cartOpen}
-              className="flex h-14 flex-1 items-center gap-2 rounded-xl border border-line bg-card px-4 text-start disabled:opacity-50">
-              <span className="num grid size-8 place-items-center rounded-full bg-sky-100 font-bold text-sky-800">{count}</span>
-              <span className="flex-1 font-semibold">{count ? "السلة" : "دوس على منتج"}</span>
-              <span className="num font-display text-lg font-bold">{money(total)}</span>
-              <ChevronDown className={cn("size-5 text-ink-3 transition", cartOpen && "rotate-180")} />
+              className="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-[14px] border border-line bg-card px-3 text-start disabled:opacity-60">
+              <span className="num grid size-8 shrink-0 place-items-center rounded-full bg-sky-100 font-bold text-sky-800">{count}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{count ? "السلة والدفع" : "اضغط على منتج"}</span>
+              <span className="num font-display text-lg font-bold">{sar(Math.max(0, total))}</span>
+              <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-ink-3 transition-transform", !cartOpen && "rotate-180")} />
             </button>
-            <Button size="xl" className="h-14 px-5" disabled={!count || pending || (method === "transfer" && !bankId)} onClick={submit}>
+            <Button size="xl" variant="sun" className="px-5" disabled={!count || pending || Boolean(blocked) || (paying && !parts)} onClick={submit}>
               {pending ? <LoaderCircle className="animate-spin" /> : null}
-              {method === "later" ? "أرسل" : "أرسل واتدفع"}
+              {paying ? "أرسل واندفع" : free ? "أرسل مجاني" : "أرسل"}
             </Button>
           </div>
         </div>
@@ -281,13 +262,31 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
   );
 }
 
-function Chip({ on, onClick, children, small, block, role = "radio" }: { on: boolean; onClick: () => void; children: React.ReactNode; small?: boolean; block?: boolean; role?: "radio" | "tab" }) {
+function CartRow({ l, onUpdate, onEdit }: { l: CartLine & { p: MenuProduct }; onUpdate: (p: Partial<CartLine>) => void; onEdit: () => void }) {
+  const names = optionNames(l.p, l.options);
+  const missing = missingGroup(l.p, l.options);
   return (
-    <button type="button" role={role} aria-checked={role === "radio" ? on : undefined} aria-selected={role === "tab" ? on : undefined} onClick={onClick}
-      className={cn("shrink-0 rounded-full border-2 font-semibold whitespace-nowrap transition-colors",
-        small ? "h-9 px-3 text-sm" : "h-11 px-4", block && "px-0",
-        on ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2")}>
-      {children}
-    </button>
+    <div className={cn("grid gap-2 rounded-2xl bg-card p-3 ring-1", l.p.soldOut || missing ? "ring-bad" : "ring-line/70")}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 pt-1">
+          <p className="font-semibold">{l.p.name} {l.p.soldOut ? <span className="text-sm font-bold text-bad">خلص اليوم</span> : null}</p>
+          {needsChoice(l.p) ? (
+            <button type="button" onClick={onEdit} className="flex min-h-11 items-center gap-1.5 text-start text-sm font-semibold text-sky-700">
+              <Pencil aria-hidden className="size-4 shrink-0" /> {missing ? <span className="text-bad">اختر {missing.name}</span> : names.length ? names.join("، ") : "عدّل الاختيارات"}
+            </button>
+          ) : null}
+        </div>
+        <div className="grid justify-items-end">
+          <div className="flex items-center" dir="ltr">
+            <Button size="icon" variant="outline" aria-label={l.qty === 1 ? `شيل ${l.p.name}` : "أقل"} onClick={() => onUpdate({ qty: l.qty - 1 })}>{l.qty === 1 ? <Trash2 className="text-bad" /> : <Minus />}</Button>
+            <span className="num w-9 text-center font-display text-lg font-bold">{l.qty}</span>
+            <Button size="icon" variant="outline" aria-label="أكثر" onClick={() => onUpdate({ qty: Math.min(99, l.qty + 1) })}><Plus /></Button>
+          </div>
+          <span className="num pt-1 text-sm text-ink-3">{sar(unitHalalas(l.p, l.options) * l.qty)} ر.س</span>
+        </div>
+      </div>
+      {l.p.groups.filter((g) => !g.ask && g.options.length > 1).map((g) => <GroupChoices key={g.id} group={g} value={l.options} label={false} onChange={(options) => onUpdate({ options })} />)}
+      <Input value={l.note} onChange={(e) => onUpdate({ note: e.target.value.slice(0, 80) })} placeholder="ملاحظة للمطبخ (اختياري)" className="text-sm" aria-label={`ملاحظة ${l.p.name}`} />
+    </div>
   );
 }

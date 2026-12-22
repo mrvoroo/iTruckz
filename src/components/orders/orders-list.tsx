@@ -2,36 +2,42 @@
 
 import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Banknote, LoaderCircle, Phone, ReceiptText, Undo2 } from "lucide-react";
+import { BadgePercent, Ban, Banknote, CircleAlert, ClipboardList, LoaderCircle, PencilLine, Phone, ReceiptText, Repeat2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { advanceOrder, cancelOrder, payOrder, refundOrder, type ActionResult } from "@/app/t/[slug]/order-actions";
+import { Badge, Choice, EmptyState, Notice } from "@/components/kit";
+import { Sheet } from "@/components/ui/sheet";
+import { advanceOrder, cancelOrder, changePaymentMethod, discountOrder, payOrder, refundOrder, type ActionResult } from "@/app/t/[slug]/order-actions";
 import { issueInvoice } from "@/app/t/[slug]/accounts-actions";
 import { InvoicePanel } from "@/components/accounts/invoice-panel";
 import { StartShiftSheet } from "@/components/accounts/start-shift";
 import type { PaymentMethod } from "@/lib/validation";
-import { PAYMENT_LABEL, STATUS_LABEL, SUGAR_LABEL, money } from "./labels";
-import type { BankAccount } from "./order-screen";
+import { toHalalas } from "@/lib/halalas";
+import type { MenuCategory, MenuProduct } from "@/lib/menu";
+import { DiscountSheet, type DiscountRules } from "./discount-form";
+import { EditOrderSheet } from "./edit-order";
+import { PAYMENT_LABEL, STATUS_LABEL, money } from "./labels";
+import { OrderLines, type OrderItem, type RemovedItem } from "./order-lines";
+import { PayFields, payParts, startPay, toParts, type BankAccount } from "./pay-fields";
 
 export type OrderCard = {
   id: string; truckId: string; phone: string | null; refundReason: string | null; number: number; status: string; paymentStatus: string; paymentMethod: string; total: number; createdAt: string;
   carType: string | null; carColor: string | null; plate: string | null; cancelReason: string | null;
-  items: { name: string; qty: number; sugar: string | null; note: string | null }[];
+  subtotal: number; discount: number; discountReason: string | null; prepared: boolean; split: boolean;
+  items: OrderItem[]; removed: RemovedItem[];
 };
 
 const NEXT: Record<string, { to: "preparing" | "ready" | "delivered"; label: string } | undefined> = {
   new: { to: "preparing", label: "يتجهز" },
   preparing: { to: "ready", label: "جاهز" },
-  ready: { to: "delivered", label: "اتسلّم" },
+  ready: { to: "delivered", label: "انسلّم" },
 };
-const TONE: Record<string, string> = {
-  new: "bg-sky-100 text-sky-800", preparing: "bg-amber-100 text-amber-800", ready: "bg-good-bg text-good",
-  delivered: "bg-muted text-ink-3", cancelled: "bg-bad-bg text-bad",
-};
+const TONE = { new: "info", preparing: "warn", ready: "good", delivered: "muted", cancelled: "bad" } as const;
+type Shared = { slug: string; base: string; banks: BankAccount[]; canUnpay: boolean; menu: { categories: MenuCategory[]; products: MenuProduct[] }; rules: DiscountRules };
 
 // قائمة الطلبات: كل طلب عليه الخطوة الجاية بزرار وحد، والدفع قبل التسليم
-export function OrdersList({ slug, base, orders, banks, canUnpay }: { slug: string; base: string; orders: OrderCard[]; banks: BankAccount[]; canUnpay: boolean }) {
+export function OrdersList({ orders, ...shared }: Shared & { orders: OrderCard[] }) {
   const [tab, setTab] = useState<"active" | "done">("active");
 
   const active = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled");
@@ -43,17 +49,17 @@ export function OrdersList({ slug, base, orders, banks, canUnpay }: { slug: stri
       <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1" role="tablist">
         {([["active", `شغّالة (${active.length})`], ["done", `خلصت (${done.length})`]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn("h-11 rounded-xl font-semibold", tab === k ? "bg-card text-ink shadow-sm" : "text-ink-3")}>{label}</button>
+            className={cn("h-12 rounded-xl font-semibold", tab === k ? "bg-card text-ink shadow-sm" : "text-ink-3")}>{label}</button>
         ))}
       </div>
       {list.length === 0 ? (
-        <p className="rounded-2xl bg-sky-50 p-6 text-center text-ink-2">{tab === "active" ? "مفيش طلبات شغّالة دلوقتي." : "مفيش طلبات خلصت النهارده."}</p>
+        <EmptyState icon={ClipboardList} title={tab === "active" ? "ما فيه طلبات شغّالة" : "ما خلص شي اليوم"} text={tab === "active" ? "أي طلب جديد يطلع هنا على طول." : "الطلبات اللي تنسلّم أو تنلغى تلقاها هنا."} />
       ) : null}
       <ul className="grid gap-3">
         <AnimatePresence initial={false}>
           {list.map((o) => (
-            <motion.li key={o.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
-              <Order slug={slug} base={base} o={o} banks={banks} canUnpay={canUnpay} />
+            <motion.li key={o.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <Order o={o} {...shared} />
             </motion.li>
           ))}
         </AnimatePresence>
@@ -62,27 +68,19 @@ export function OrdersList({ slug, base, orders, banks, canUnpay }: { slug: stri
   );
 }
 
-function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string; o: OrderCard; banks: BankAccount[]; canUnpay: boolean }) {
-  const [panel, setPanel] = useState<"pay" | "cancel" | "refund" | "invoice" | null>(null);
+function Order({ slug, base, o, banks, canUnpay, menu, rules }: Shared & { o: OrderCard }) {
+  const [panel, setPanel] = useState<"cancel" | "refund" | "invoice" | null>(null);
+  const [sheet, setSheet] = useState<"pay" | "discount" | "edit" | "method" | null>(null);
   const [invoice, setInvoice] = useState<{ url: string; number: number } | null>(null);
-  const [bankId, setBankId] = useState<string | null>(banks.find((b) => b.isDefault)?.id ?? banks[0]?.id ?? null);
   const [reason, setReason] = useState("");
   const [refunded, setRefunded] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   // خطوة كاش احتاجت وردية: نحفظها ونكمّلها بعد الفتح
   const [retry, setRetry] = useState<(() => Promise<ActionResult>) | null>(null);
-  // رقم الدفعة ثابت لنفس الاختيار، فلو الرد ضاع وداس تاني ما تتسجلش مرتين
-  const payment = useRef<{ key: string; id: string } | null>(null);
-  const pay = (method: PaymentMethod) => {
-    const bank = method === "transfer" ? bankId : null;
-    const key = `${method}:${bank ?? ""}`;
-    if (payment.current?.key !== key) payment.current = { key, id: crypto.randomUUID() };
-    const { id } = payment.current;
-    run(() => payOrder(slug, o.id, id, method, bank));
-  };
   const [pending, start] = useTransition();
   const next = NEXT[o.status];
   const paid = o.paymentStatus === "paid";
+  const free = paid && o.discount > 0 && o.total === 0;
   const closed = o.status === "delivered" || o.status === "cancelled";
   const time = new Date(o.createdAt).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
   const car = [o.carType, o.carColor, o.plate].filter(Boolean).join(" · ");
@@ -92,17 +90,17 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
     const r = await fn();
     if (r.code === "shift_required") setRetry(() => fn);
     else if (r.error) setError(r.error);
-    else setPanel(null);
+    else { setPanel(null); setSheet(null); }
   });
 
   return (
     <article className={cn("grid gap-3 rounded-[var(--radius-card)] border border-line bg-card p-4 shadow-[var(--shadow-card)]", closed && "opacity-75")}>
       <header className="flex items-center gap-2">
         <span className="num font-display text-2xl font-bold">#{o.number}</span>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", TONE[o.status])}>{STATUS_LABEL[o.status]}</span>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", paid ? "bg-good-bg text-good" : o.paymentStatus === "refunded" ? "bg-muted text-ink-2" : "bg-warn-bg text-warn")}>
-          {paid ? `مدفوع · ${PAYMENT_LABEL[o.paymentMethod as PaymentMethod] ?? ""}` : o.paymentStatus === "refunded" ? "الفلوس اترجعت" : "مش مدفوع"}
-        </span>
+        <Badge tone={TONE[o.status as keyof typeof TONE] ?? "muted"}>{STATUS_LABEL[o.status]}</Badge>
+        <Badge tone={paid ? "good" : o.paymentStatus === "refunded" ? "muted" : "warn"}>
+          {free ? "مجاني" : paid ? `مدفوع · ${o.split ? "أكثر من طريقة" : PAYMENT_LABEL[o.paymentMethod as PaymentMethod] ?? ""}` : o.paymentStatus === "refunded" ? "رجعت الفلوس" : "ما اندفع"}
+        </Badge>
         <span className="ms-auto text-xs text-ink-3">{time}</span>
       </header>
       {retry ? <StartShiftSheet slug={slug} truckId={o.truckId} onClose={() => setRetry(null)} onOpened={() => { setRetry(null); run(retry); }} /> : null}
@@ -112,18 +110,15 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
           {o.phone ? <a href={`tel:${o.phone}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-sky-700"><Phone className="size-4" /> اتصل</a> : null}
         </div>
       ) : null}
-      <ul className="grid gap-1 text-sm">
-        {o.items.map((i, k) => (
-          <li key={k} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="num font-bold">{i.qty}×</span>
-            <span className="font-semibold">{i.name}</span>
-            {i.sugar && i.sugar !== "normal" ? <span className="text-amber-700">سكر {SUGAR_LABEL[i.sugar as keyof typeof SUGAR_LABEL]}</span> : null}
-            {i.note ? <span className="text-ink-3">«{i.note}»</span> : null}
-          </li>
-        ))}
-      </ul>
+      <OrderLines items={o.items} removed={o.removed} />
       {o.status === "cancelled" && o.cancelReason ? <p className="text-sm text-bad">سبب الإلغاء: {o.cancelReason}</p> : null}
       {o.refundReason ? <p className="text-sm text-bad">سبب المرتجع: {o.refundReason}</p> : null}
+      {o.discount > 0 ? (
+        <dl className="-mb-2 grid gap-0.5 text-sm">
+          <div className="flex justify-between text-ink-3"><dt>المجموع</dt><dd className="num">{money(o.subtotal)}</dd></div>
+          <div className="flex justify-between gap-3 font-semibold text-good"><dt className="min-w-0 truncate">خصم{o.discountReason ? ` · ${o.discountReason}` : ""}</dt><dd className="num">−{money(o.discount)}</dd></div>
+        </dl>
+      ) : null}
       <div className="flex items-center justify-between">
         <span className="text-sm text-ink-3">الإجمالي</span>
         <span className="num font-display text-xl font-bold">{money(o.total)} <small className="text-sm font-normal text-ink-3">ر.س</small></span>
@@ -132,7 +127,7 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
       {!closed ? (
         <div className="flex gap-2">
           {!paid ? (
-            <Button variant="secondary" size="lg" className="flex-1" onClick={() => setPanel(panel === "pay" ? null : "pay")}><Banknote /> اتدفع</Button>
+            <Button variant="secondary" size="lg" className="flex-1" onClick={() => { setError(null); setSheet("pay"); }}><Banknote /> ادفع</Button>
           ) : null}
           {next ? (
             <Button size="lg" className="flex-1" disabled={pending || (next.to === "delivered" && !paid)} onClick={() => run(() => advanceOrder(slug, o.id, next.to))}>
@@ -144,70 +139,65 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
           ) : null}
         </div>
       ) : null}
-      {next?.to === "delivered" && !paid ? <p className="-mt-1 text-xs text-ink-3">لازم يتدفع الأول قبل التسليم.</p> : null}
-      {paid ? (
-        <Button variant="ghost" size="sm" className="justify-self-start text-sky-700" disabled={pending}
+      {next?.to === "delivered" && !paid ? <p className="-mt-1 text-xs text-ink-3">لازم يندفع قبل التسليم.</p> : null}
+      {!closed && !paid ? (
+        <div className="-mx-1 flex flex-wrap gap-1">
+          <Button variant="ghost" size="sm" className="text-sky-700" onClick={() => setSheet("edit")}><PencilLine /> عدّل الطلب</Button>
+          {o.discount === 0 ? <Button variant="ghost" size="sm" className="text-sky-700" onClick={() => setSheet("discount")}><BadgePercent /> خصم</Button> : null}
+        </div>
+      ) : null}
+      {paid && !free ? (
+        <div className="-mx-1 flex flex-wrap gap-1">
+        <Button variant="ghost" size="sm" className="text-sky-700" disabled={pending}
           onClick={() => {
             if (panel === "invoice") { setPanel(null); return; }
             start(async () => {
               setError(null);
               const r = await issueInvoice(slug, o.id);
-              if (r.error || !r.id) { setError(r.error ?? "ما قدرناش نطلّع الفاتورة"); return; }
+              if (r.error || !r.id) { setError(r.error ?? "ما قدرنا نطلّع الفاتورة"); return; }
               setInvoice({ url: `${window.location.origin}${base}/r/${r.id}`, number: r.number ?? 0 });
               setPanel("invoice");
             });
           }}>
           <ReceiptText /> {panel === "invoice" ? "اقفل الفاتورة" : "الفاتورة"}
         </Button>
+        {canUnpay && o.status !== "cancelled" ? <Button variant="ghost" size="sm" className="text-sky-700" onClick={() => { setError(null); setSheet("method"); }}><Repeat2 /> غيّر طريقة الدفع</Button> : null}
+        </div>
       ) : null}
       {panel === "invoice" && invoice ? <InvoicePanel url={invoice.url} number={invoice.number} /> : null}
 
-      {panel === "pay" ? (
-        <div className="grid gap-2 rounded-xl bg-sky-50 p-3">
-          <div className="grid grid-cols-3 gap-2">
-            {(["cash", "card", "transfer"] as const).map((k) => (
-              <Button key={k} variant="outline" disabled={pending || (k === "transfer" && !bankId)} onClick={() => pay(k)}>
-                {PAYMENT_LABEL[k]}
-              </Button>
-            ))}
-          </div>
-          {banks.length > 1 ? (
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="حساب التحويل">
-              {banks.map((b) => (
-                <button key={b.id} type="button" role="radio" aria-checked={bankId === b.id} onClick={() => setBankId(b.id)}
-                  className={cn("rounded-full border-2 px-3 py-1.5 text-sm font-semibold", bankId === b.id ? "border-sky-600 bg-card text-sky-800" : "border-line bg-card text-ink-2")}>
-                  تحويل: {b.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+      {sheet === "pay" ? <PaySheet o={o} banks={banks} pending={pending} error={error} onClose={() => setSheet(null)} onPay={(parts) => run(() => payOrder(slug, o.id, parts))} /> : null}
+      {sheet === "edit" ? <EditOrderSheet slug={slug} order={o} menu={menu} onClose={() => setSheet(null)} /> : null}
+      {sheet === "discount" ? (
+        <DiscountSheet slug={slug} orderId={o.id} subtotal={toHalalas(o.subtotal)} rules={rules} submitLabel="أكّد الخصم" onClose={() => setSheet(null)}
+          onApply={async (d) => { const r = await discountOrder(slug, o.id, d); if (!r.error) setSheet(null); return r; }} />
       ) : null}
+      {sheet === "method" ? <MethodSheet o={o} banks={banks} pending={pending} error={error} onClose={() => setSheet(null)} onSave={(m, bank, why) => run(() => changePaymentMethod(slug, o.id, m, bank, why))} /> : null}
       {panel === "cancel" ? (
-        <form className="grid gap-3 rounded-xl bg-bad-bg/60 p-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelOrder(slug, o.id, reason, paid ? refunded : null)); }}>
-          {paid ? (
+        <form className="grid gap-3 rounded-xl bg-bad-bg/60 p-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelOrder(slug, o.id, reason, paid && !free ? refunded : null)); }}>
+          {paid && !free ? (
             <fieldset className="grid gap-2">
               <legend className="mb-2 font-semibold text-ink">الطلب مدفوع <span className="num">{money(o.total)}</span> ر.س. رجّعت الفلوس للعميل؟</legend>
               <div className="grid grid-cols-2 gap-2" role="radiogroup">
-                {([[true, "أيوه، رجّعتها"], [false, "لأ، ما رجّعتش"]] as const).map(([v, label]) => (
+                {([[true, "إيه، رجّعتها"], [false, "لا، ما رجّعتها"]] as const).map(([v, label]) => (
                   <button key={label} type="button" role="radio" aria-checked={refunded === v} onClick={() => setRefunded(v)}
                     className={cn("h-12 rounded-xl border-2 bg-card font-semibold", refunded === v ? "border-bad text-bad" : "border-line text-ink-2")}>{label}</button>
                 ))}
               </div>
-              {refunded === false ? <p className="text-xs text-ink-3">الفلوس هتفضل محسوبة في الدرج وفي سجل العميل.</p> : null}
-              {refunded === true ? <p className="text-xs text-ink-3">الفلوس بترجع بنفس الطريقة اللي اتدفعت بيها، وبتتشال من الدرج ومن سجل العميل.</p> : null}
+              {refunded === false ? <p className="text-xs text-ink-3">الفلوس تبقى محسوبة في الدرج وفي سجل العميل.</p> : null}
+              {refunded === true ? <p className="text-xs text-ink-3">الفلوس ترجع بنفس طريقة الدفع، وتنشال من الدرج ومن سجل العميل.</p> : null}
             </fieldset>
           ) : null}
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء (مثلاً: العميل مشي)" autoFocus maxLength={140} aria-label="سبب الإلغاء" className="bg-card" />
           <div className="flex gap-2">
-            <Button type="submit" variant="destructive" className="flex-1" disabled={pending || !reason.trim() || (paid && refunded === null)}>
+            <Button type="submit" variant="destructive" className="flex-1" disabled={pending || !reason.trim() || (paid && !free && refunded === null)}>
               {pending ? <LoaderCircle className="animate-spin" /> : null} إلغاء الطلب
             </Button>
             <Button type="button" variant="outline" onClick={() => setPanel(null)}>رجوع</Button>
           </div>
         </form>
       ) : null}
-      {o.status === "delivered" && paid && canUnpay && panel !== "refund" ? (
+      {o.status === "delivered" && paid && !free && canUnpay && panel !== "refund" ? (
         <Button variant="ghost" size="sm" className="justify-self-start text-bad" onClick={() => { setReason(""); setPanel("refund"); }}><Undo2 /> رجّع الفلوس</Button>
       ) : null}
       {panel === "refund" ? (
@@ -220,7 +210,56 @@ function Order({ slug, base, o, banks, canUnpay }: { slug: string; base: string;
           </div>
         </form>
       ) : null}
-      {error ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
+      {error && !sheet ? <p role="alert" className="text-sm font-semibold text-bad">{error}</p> : null}
     </article>
+  );
+}
+
+function PaySheet({ o, banks, pending, error, onPay, onClose }: { o: OrderCard; banks: BankAccount[]; pending: boolean; error: string | null; onPay: (parts: unknown) => void; onClose: () => void }) {
+  const [pay, setPay] = useState(() => startPay(banks));
+  // رقم كل دفعة ثابت لنفس الاختيار، فلو الرد ضاع وداس مرة ثانية ما تتسجل مرتين
+  const ids = useRef(new Map<string, string>());
+  const idOf = (key: string) => {
+    if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID());
+    return ids.current.get(key)!;
+  };
+  const total = toHalalas(o.total);
+  return (
+    <Sheet title={<>دفع طلب <span className="num">#{o.number}</span></>} onClose={onClose} footer={
+      <Button type="button" size="xl" className="w-full" disabled={pending || !payParts(pay, total)} onClick={() => onPay(toParts(pay, total, idOf))}>
+        {pending ? <LoaderCircle className="animate-spin" /> : null} اندفع <span className="num">{money(o.total)}</span> ر.س
+      </Button>
+    }>
+      <p className="text-center font-display text-4xl font-bold"><span className="num">{money(o.total)}</span> <small className="text-lg font-normal text-ink-3">ر.س</small></p>
+      <PayFields total={total} pay={pay} onChange={setPay} banks={banks} />
+      {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+    </Sheet>
+  );
+}
+
+/** تصحيح طريقة الدفع بعد ما اندفع: للمدير، وبسبب ينكتب في السجل */
+function MethodSheet({ o, banks, pending, error, onSave, onClose }: {
+  o: OrderCard; banks: BankAccount[]; pending: boolean; error: string | null; onSave: (m: PaymentMethod, bank: string | null, why: string) => void; onClose: () => void;
+}) {
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const [bank, setBank] = useState(startPay(banks).bankId);
+  const [why, setWhy] = useState("");
+  return (
+    <Sheet title="غيّر طريقة الدفع" onClose={onClose} footer={
+      <Button type="submit" form={`method-${o.id}`} size="xl" className="w-full" disabled={pending || !method || !why.trim() || (method === "transfer" && !bank)}>{pending ? <LoaderCircle className="animate-spin" /> : null} احفظ</Button>
+    }>
+      <form id={`method-${o.id}`} className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (method) onSave(method, bank, why); }}>
+        <p className="-mt-2 text-sm text-ink-3">المسجّل الحين: {o.split ? "أكثر من طريقة" : PAYMENT_LABEL[o.paymentMethod as PaymentMethod]}. المبلغ كله ({money(o.total)} ر.س) ينتقل للطريقة الجديدة، وصاحب العربة يوصله تنبيه.</p>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="الطريقة الصحيحة">
+          {(["cash", "card", "transfer"] as const).map((k) => <Choice key={k} on={method === k} className="rounded-2xl px-1" disabled={!o.split && o.paymentMethod === k && k !== "transfer"} onClick={() => setMethod(k)}>{PAYMENT_LABEL[k]}</Choice>)}
+        </div>
+        {method === "transfer" ? (
+          banks.length ? <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="الحساب">{banks.map((b) => <Choice key={b.id} on={bank === b.id} onClick={() => setBank(b.id)}>{b.label}</Choice>)}</div>
+            : <Notice tone="warn">ما فيه حسابات بنكية. أضفها من «الحسابات البنكية».</Notice>
+        ) : null}
+        <Input value={why} onChange={(e) => setWhy(e.target.value.slice(0, 200))} placeholder="ليش؟ (مثلاً: انكتب كاش بالغلط)" aria-label="سبب التغيير" />
+        {error ? <Notice tone="bad" icon={CircleAlert} role="alert">{error}</Notice> : null}
+      </form>
+    </Sheet>
   );
 }
