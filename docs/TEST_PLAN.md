@@ -107,3 +107,5 @@
 - `99_thief_simulation.sql`: لو فشل بيطبع البذرة. إعادتها: `PGOPTIONS="-c tests.seeds=N -c tests.ops=N" npm run test:db`.
 - `mutations.sh`: لو سطر الكسر اتغير في دالة، بيقول «الكسر ما اتطبقش» وتتحدّث هناك.
 - الشاشات: `npm run test:e2e` (محتاج Docker). النصوص والخطوات المشتركة في `e2e/world.mjs`. الجهازين Chromium بمقاس Pixel وiPhone، مش Safari حقيقي.
+
+**المرحلة 9-أ:** `supabase/tests/99_ops.sql` (الأخطاء، حد المحاولات، الشهادة، مسح عميل مع بحث في كل الجداول إن بياناته راحت) · `supabase/tests/backup.sh` (نسخة ← رجوع، وفرق ريال أو ملف مقطوع لازم يوقف) · `e2e/csp.spec.mjs` و`e2e/customers.spec.mjs` و`e2e/outage.spec.mjs` · وكل رحلة شاشة بتفشل لو فيه مخالفة CSP (`world.mjs`).
