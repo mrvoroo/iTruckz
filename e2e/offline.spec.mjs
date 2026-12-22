@@ -2,8 +2,10 @@ import { test, expect, sell, sent, saved, dismiss, openShift, rows, offlineBar, 
 
 const orders = (t) => rows(`orders?tenant_id=eq.${t.tenant}&select=id,total,number,payment_status&order=number`);
 
-test("بدون نت: 6 طلبات، تحديث، قفل التبويب وفتحه، والنت يرجع ← العدد والفلوس بالظبط", async ({ t, as }) => {
+test("بدون نت: 6 طلبات، تحديث، قفل التبويب وفتحه، والنت يرجع ← العدد والفلوس بالظبط", async ({ t, as, browserName }) => {
   test.slow();
+  // محاكاة قطع النت في WebKit بتقفل الـ service worker كمان، فالتحديث وفتح تبويب من غير نت بيتجربوا هناك على آيفون حقيقي بس
+  const canReopen = browserName !== "webkit";
   let page = await as("runner");
   const context = page.context();
   await sell(page, "كاش");
@@ -17,14 +19,16 @@ test("بدون نت: 6 طلبات، تحديث، قفل التبويب وفتح�
   await context.setOffline(true);
   await expect(offlineBar(page)).toBeVisible();
   for (let i = 1; i <= 3; i++) { await sell(page, "كاش"); await dismiss(page, saved(page)); }
-  await page.reload();
+  if (canReopen) await page.reload();
   await expect(offlineBar(page)).toBeVisible();
   await sell(page, "شبكة"); await dismiss(page, saved(page));
   await sell(page, "بعدين"); await dismiss(page, saved(page));
-  const url = page.url();
-  await page.close();
-  page = await context.newPage();
-  await page.goto(url);
+  if (canReopen) {
+    const url = page.url();
+    await page.close();
+    page = await context.newPage();
+    await page.goto(url);
+  }
   await sell(page, "كاش"); await dismiss(page, saved(page));
   await expect(offlineBar(page)).toContainText("6");
   expect(await orders(t)).toHaveLength(1);
@@ -47,7 +51,8 @@ test("النت يقطع في نص الإرسال: الرد يضيع، والطل
   // السيرفر ياخد الطلب، والجوال ما يوصلوش الرد
   let dropped = 0;
   await page.route("**/order", async (route) => {
-    if (route.request().method() !== "POST" || !route.request().postData()?.includes("deviceCreatedAt") || dropped) return route.fallback();
+    const body = route.request().postData(); // WebKit ما يورّيش جسم الطلب أحياناً: أول POST بعد الضغط هو الطلب
+    if (route.request().method() !== "POST" || (body && !body.includes("deviceCreatedAt")) || dropped) return route.fallback();
     dropped++; await route.fetch(); await route.abort("connectionreset");
   });
   await sell(page, "بعدين");

@@ -1,7 +1,25 @@
+"use client"
+
 import * as React from "react"
 import { cn } from "cn"
 
+// على نت بطيء المستخدم يكتب قبل ما React يصحى، والمكتوب ما يوصلش للحالة: الزر يفضل مقفول والخانة مليانة.
+// أول ما الشاشة تصحى نبلّغ React باللي مكتوب، كأنه اتكتب دلوقتي.
+function tellReact(el: HTMLInputElement, known: string) {
+  const typed = el.value
+  if (typed === known) return
+  el.value = known
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, typed)
+  el.dispatchEvent(new Event("input", { bubbles: true }))
+}
+
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  const own = React.useRef<HTMLInputElement>(null)
+  const { value } = props
+  const first = React.useRef(value)
+  React.useEffect(() => {
+    if (own.current && first.current !== undefined) tellReact(own.current, String(first.current))
+  }, [])
   return (
     <input
       type={type}
@@ -11,6 +29,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
+      ref={own}
     />
   )
 }

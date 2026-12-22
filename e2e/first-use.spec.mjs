@@ -187,3 +187,13 @@ for (const width of [360, 390, 768]) {
     expect([...new Set(bad)]).toEqual([]);
   });
 }
+
+test("نت بطيء: اللي ينكتب قبل ما الشاشة تصحى يتحسب، والزر يشتغل", async ({ page }) => {
+  let wake; const loaded = new Promise((r) => { wake = r; });
+  await page.route("**/_next/static/**/*.js*", async (route) => { await loaded; await route.fallback(); });
+  await page.goto("/login", { waitUntil: "commit" });
+  await page.getByRole("textbox").first().fill("slow@test.local");
+  wake();
+  await expect(page.locator("form button[type=submit]")).toBeEnabled();
+  await expect(page.getByRole("textbox").first()).toHaveValue("slow@test.local");
+});

@@ -17,7 +17,8 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await sell(page, "بعدين");
   await expect(sent(page)).toContainText("#3");
 
-  await page.goto(`${t.base}/orders`);
+  await page.getByRole("link", { name: "الطلبات", exact: true }).click();
+  await page.waitForURL(`**${t.base}/orders`);
   await page.getByRole("button", { name: "ادفع" }).click();
   await payWith(page, "كاش");
   await page.getByRole("button", { name: /^اندفع/ }).click();

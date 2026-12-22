@@ -18,5 +18,5 @@ export default defineConfig({
   projects: process.env.E2E_SAFARI
     ? [{ name: "safari", use: { ...phone("iPhone 13"), browserName: "webkit" } }]
     : [{ name: "pixel", use: phone("Pixel 7") }, { name: "iphone", use: phone("iPhone 13") }],
-  webServer: { command: "npx next start -p 3100", cwd: "..", url: "http://localhost:3100/login", reuseExistingServer: false, timeout: 60_000 },
+  webServer: { command: process.env.E2E_SAFARI ? "node e2e/safari-http.mjs 3100 3200 & npx next start -p 3200" : "npx next start -p 3100", cwd: "..", url: "http://localhost:3100/login", reuseExistingServer: false, timeout: 60_000 },
 });

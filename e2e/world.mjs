@@ -99,7 +99,8 @@ export const test = base.extend({
     await provide(async (role, { path } = {}) => {
       const context = await browser.newContext(contextOptions); open.push(context);
       const page = await context.newPage();
-      page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
+      // Safari بيسجل أي نداء اتلغى عشان الصفحة اتنقلت كأنه خطأ. ده مش خطأ في الموقع
+      page.on("pageerror", (e) => { if (!/^\/localhost:3100\/.* due to access control checks\.$/.test(e.message)) errors.push(`${role}: ${e.message}`); });
       if (role === "owner") { await signInBrowser(context, t.owner); await page.goto(t.base + (path ?? "")); }
       else if (t.staff[role]) { await linkDevice(context, t); await pinLogin(page, t, role); await expect(page.getByRole("button", { name: "خروج" })).toBeVisible(); if (path) await page.goto(t.base + path); }
       return page;
