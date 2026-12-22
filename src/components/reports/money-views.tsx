@@ -79,7 +79,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
     { label: c.carried < 0 ? "بيع دخل درج وردية بعدها" : "بيع قبلها دخل درجها", value: c.carried, note: "انباع بدون نت والوردية مقفولة" },
     { label: "كاش انضاف للدرج", value: c.added },
     { label: "مصاريف من الدرج", value: c.expenses, keep: true },
-    { label: "انسلّم لكم", value: c.handovers, keep: true },
+    { label: "استلمته الإدارة", value: c.handovers, note: "كاش سلّمه المندوب لك أو للمدير", keep: true },
     { label: "فرق فكّة بداية الوردية", value: c.opening_gaps, note: "الوردية بدت بغير اللي كان في الدرج" },
     { label: c.differences < 0 ? "عجز عند التقفيل" : "زيادة عند التقفيل", value: c.differences, keep: true },
     { label: "حركة ما لها تفسير", value: c.unexplained },
@@ -89,7 +89,7 @@ export async function CashView({ ctx }: { ctx: ReportCtx }) {
     <>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <Tile label={live ? "في الدرج الحين" : "في الدرج آخرها"} value={sar(c.closing)} />
-        <Tile label="انسلّم لكم" value={sar(Math.abs(c.handovers))} />
+        <Tile label="كاش استلمته الإدارة" value={sar(Math.abs(c.handovers))} />
         <Tile label="شبكة" value={sar(c.card)} href={ctx.orders("revenue", { method: "card" })} />
         <Tile label="تحويل" value={sar(c.transfer)} href={ctx.orders("revenue", { method: "transfer" })} />
       </div>

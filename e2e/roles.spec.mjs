@@ -104,7 +104,7 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
 
   // من غير دفع مفيش تسليم
   await runner.goto(`${t.base}/orders`);
-  await expect(runner.getByRole("button", { name: /سلّم/ })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: "تم التسليم" })).toBeDisabled();
 });
 
 test("المطبخ مفتوح ساعات: بعد ما التوكن يتجدد الطلبات لسه بتوصل لحظياً", async ({ as }) => {
