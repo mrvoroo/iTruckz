@@ -23,7 +23,7 @@ export function OrderLines({ items, removed }: { items: OrderItem[]; removed: Re
         <li key={i.id} className="flex items-start gap-2.5">
           <span className="num mt-px grid h-6 min-w-7 shrink-0 place-items-center rounded-lg bg-muted px-1 text-sm font-bold">{i.qty}</span>
           <span className="min-w-0 flex-1">
-            <span className="font-semibold">{i.name}</span>
+            <span className="font-semibold">{i.name}</span>{" "}
             {i.added ? <span className="ms-2 whitespace-nowrap rounded-full bg-good-bg px-2 py-0.5 text-xs font-bold text-good">انضاف بعدين</span> : null}
             {i.options.length ? <span className="block text-sm text-ink-2">{i.options.join("، ")}</span> : null}
             {i.note ? <span className="block text-sm text-ink-3">«{i.note}»</span> : null}

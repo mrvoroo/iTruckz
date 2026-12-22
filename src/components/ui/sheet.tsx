@@ -17,7 +17,7 @@ export function Sheet({ title, onClose, children, footer, className }: { title: 
           <h2 className="min-w-0 flex-1 font-display text-xl font-bold">{title}</h2>
           <Button type="button" size="icon" variant="ghost" aria-label="إغلاق" onClick={() => ref.current?.close()}><X /></Button>
         </header>
-        <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">{children}</div>
+        <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">{children}</div>
         {footer ? <footer className="border-t border-line px-5 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">{footer}</footer> : null}
       </div>
     </dialog>

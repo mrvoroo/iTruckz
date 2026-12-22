@@ -238,7 +238,7 @@ export function OrderScreen({ slug, truckId, menuAt, categories, products, banks
         <div className="mx-auto flex max-w-xl flex-col px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] md:max-h-[calc(100dvh-13.5rem)] md:min-h-80 md:p-4">
           <h2 className="hidden items-center gap-2 pb-3 font-display text-xl font-bold md:flex">السلة {count ? <span className="num grid h-7 min-w-7 place-items-center rounded-full bg-sky-100 px-2 text-base text-sky-800">{count}</span> : null}</h2>
           {count ? (
-            <div className={cn("-mx-4 max-h-[62dvh] min-h-0 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-px pb-3 md:max-h-none md:flex-1", cartOpen ? "grid" : "hidden md:grid")}>
+            <div className={cn("-mx-4 max-h-[62dvh] min-h-0 auto-rows-max grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-px pb-3 md:max-h-none md:flex-1", cartOpen ? "grid" : "hidden md:grid")}>
               <ul className={cn(listCard, "shadow-none")}>
                 {cart.map((l) => (
                   <CartRow key={l.id} l={l} onUpdate={(patch) => update(l.id, patch)} onEdit={() => setChoosing({ product: l.p, lineId: l.id })} />
@@ -313,7 +313,7 @@ function CartRow({ l, onUpdate, onEdit }: { l: CartLine & { p: MenuProduct }; on
           </button>
         ) : null}
         {!noteOpen && !l.note ? (
-          <button type="button" onClick={() => setNoteOpen(true)} aria-label={`أضف ملاحظة على ${l.p.name}`} className="flex min-h-12 items-center gap-1.5 text-sm font-semibold text-ink-3"><MessageSquareText aria-hidden className="size-4" /> ملاحظة</button>
+          <button type="button" onClick={() => setNoteOpen(true)} aria-label={`ملاحظة على ${l.p.name}`} className="flex min-h-12 items-center gap-1.5 text-sm font-semibold text-ink-3"><MessageSquareText aria-hidden className="size-4" /> ملاحظة</button>
         ) : null}
       </div>
       {l.p.groups.filter((g) => !g.ask && g.options.length > 1).map((g) => <GroupChoices key={g.id} group={g} value={l.options} label={false} onChange={(options) => onUpdate({ options })} />)}
