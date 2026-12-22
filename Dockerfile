@@ -22,6 +22,8 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
+# فرع التجربة الأونلاين بس (ما يتدمجش): صفحة البداية قدام الموقع
+COPY --from=build --chown=app:app /app/scripts/demo ./scripts/demo
 USER app
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "scripts/demo/online.mjs"]

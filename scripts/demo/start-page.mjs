@@ -5,7 +5,7 @@ import { api, PIN } from "./data.mjs";
 const SITE = "http://localhost:3100";
 export const START_URL = "http://localhost:3101";
 
-const ROLES = [
+export const ROLES = [
   ["owner", "المالك", "التقارير والأرباح والتنبيهات والمنيو", ["افتح التقارير: كم ربحت؟ وفين الفرق في الكاش؟", "نزّل تقرير الشهر ملف إكسل", "غيّر سعر صنف، وبعدين شوف سجل العمليات", "ضيف بضاعة (خبز برجر مثلاً) واربطها بالبرجر، وشوفها تنقص مع البيع"]],
   ["seller", "البائع (سالم)", `يفتح وردية ويبيع. الرقم السري ${PIN}`, ["ابدأ وردية بـ 200 ريال فكّة", "بيع كرك كبير كاش، وبرجر بإضافات شبكة", "اعمل خصم 10%، وبعدين جرّب 20%: لازم يطلب المدير", "اقفل الوردية بمبلغ ناقص، وادخل كمالك وشوف التنبيه"]],
   ["kitchen", "المطبخ (ماجد)", `يشوف الطلبات أول ما توصل. الرقم السري ${PIN}`, ["افتحه في نافذة خفية جنب شاشة البائع", "ابعت طلب من البائع: لازم يظهر هنا في لحظتها"]],
@@ -14,7 +14,7 @@ const ROLES = [
   ["developer", "لوحة المطوّر", "كل العربات والاشتراكات. محتاجة تطبيق المصادقة على جوالك", ["مدّد الفترة التجريبية لعربة"]],
 ];
 
-const page = () => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>iTruckz · تجربة على جهازك</title>
+export const page = ({ title = "جرّب iTruckz على جهازك", note = "كل اللي هنا وهمي وعلى جهازك بس. كسّر براحتك.", base = "/as", mail = "http://localhost:54324", extra = "" } = {}) => `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>iTruckz · تجربة</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f0f9ff;color:#0b1b29;font:17px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif}
 header{background:#08202f;color:#eaf6fd;padding:36px 20px 30px;border-bottom:14px solid;border-image:repeating-linear-gradient(90deg,#0ea5e9 0 32px,#fff 32px 64px) 14}
@@ -25,13 +25,13 @@ section p{margin:2px 0 10px;color:#526175}ul{margin:0 0 16px;padding-inline-star
 a.go{display:block;text-align:center;background:#0369a1;color:#fff;text-decoration:none;font-weight:700;padding:12px;border-radius:14px}a.go:focus-visible{outline:3px solid #fbb224;outline-offset:2px}
 footer{max-width:1040px;margin:auto;padding:0 20px 40px;color:#334155}footer a{color:#0369a1}
 </style>
-<header><div><h1>جرّب iTruckz على جهازك</h1><p>كل اللي هنا وهمي وعلى جهازك بس. كسّر براحتك.</p></div></header>
-<main>${ROLES.map(([key, name, what, tries]) => `<section><h2>${name}</h2><p>${what}</p><ul>${tries.map((t) => `<li>${t}</li>`).join("")}</ul><a class="go" href="/as/${key}" target="_blank">ادخل</a></section>`).join("")}</main>
+<header><div><h1>${title}</h1><p>${note}</p></div></header>
+<main>${ROLES.map(([key, name, what, tries]) => `<section><h2>${name}</h2><p>${what}</p><ul>${tries.map((t) => `<li>${t}</li>`).join("")}</ul><a class="go" href="${base}/${key}" target="_blank">ادخل</a></section>`).join("")}</main>
 <footer><b>عشان تفتح اتنين مع بعض</b> (بائع ومطبخ مثلاً): افتح الصفحة دي مرة تانية في نافذة خفية. نفس المتصفح بيحتفظ بمستخدم واحد بس.<br>
-رسائل الدخول الوهمية: <a href="http://localhost:54324" target="_blank">صندوق التجربة</a></footer></html>`;
+رسائل الدخول الوهمية: <a href="${mail}" target="_blank">صندوق التجربة</a>${extra}</footer></html>`;
 
 // نفس كوكي @supabase/ssr. الكوكي بتتشارك بين منافذ localhost، فالدخول من هنا بيشتغل على الموقع
-function sessionCookies(keys, session, oldCookies) {
+export function sessionCookies(keys, session, oldCookies) {
   const name = `sb-${new URL(keys.API_URL).hostname.split(".")[0]}-auth-token`;
   const old = oldCookies.split(";").map((c) => c.trim().split("=")[0]).filter((n) => n.startsWith(name)).map((n) => `${n}=; Path=/; Max-Age=0`);
   if (!session) return old;
