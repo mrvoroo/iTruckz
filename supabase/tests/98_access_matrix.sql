@@ -110,7 +110,7 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('bank_accounts',    'RIUD', 'RIUD', 'R',  'R'),
   ('cash_movements',   'R',    'R',    'r',  '-'),
   ('categories',       'RIUD', 'RIUD', 'R',  'R'),
-  ('credit_notes',     'R',    'R',    'R',  'R'),
+  ('credit_notes',     'R',    'R',    'R',  '-'),
   ('customers',        'RD',   'RD',   'R',  '-'),
   ('devices',          'RIU',  'RIU', '-',  '-'),
   ('discount_approvals', 'R',  'R',    '-',  '-'),
@@ -119,7 +119,7 @@ create or replace function tests.expected_tables() returns table (tbl text, owne
   ('einvoice_queue',   '-',    '-',    '-',  '-'),
   ('expenses',         'RIUD', 'RIUD', '-',  '-'),
   ('invoice_counters', '-',    '-',    '-',  '-'),
-  ('invoices',         'R',    'R',    'R',  'R'),
+  ('invoices',         'R',    'R',    'R',  '-'),
   ('locations',        'RIU',  'RIU',  'R',  'R'),
   ('memberships',      'RIUD', 'RIUD', 'R',  'R'),
   ('option_groups',    'R',    'R',    'R',  'R'),
@@ -377,13 +377,15 @@ do $$ declare x record; r text; i int; v_call text; v_got text; v_want text; v_b
   raise notice 'ok  كل دور × كل دالة';
 end $$;
 
--- ---------- 4) خطأ معروف لسه ما اتصلحش ----------
--- TRUNCATE بيعدّي من فوق RLS. مش متاح من الـ API، بس المفروض يتقفل. جدول جديد بره القائمة = فشل، ولما يتصلح شيل اسمه من هنا.
-do $$ declare v text; known text[] := array['audit_log', 'bank_accounts', 'categories', 'devices', 'expenses', 'invoices', 'locations', 'memberships', 'order_items', 'platform_admins',
-    'products', 'reserved_slugs', 'shifts', 'subscriptions', 'tenants', 'trucks']; begin
-  select string_agg(relname, ', ' order by relname) into v from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('authenticated', oid, 'truncate') and relname <> all (known);
-  if v is not null then raise exception 'FAIL: TRUNCATE مفتوح على جدول جديد: %', v; end if;
-  raise notice 'معروف: TRUNCATE لسه مفتوح على % جدول', (select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege('authenticated', oid, 'truncate'));
+-- ---------- 4) TRUNCATE بيعدّي من فوق RLS، فمقفول على كل الجداول ----------
+do $$ declare v text; begin
+  select string_agg(distinct relname, ', ') into v from pg_class, unnest(array['anon', 'authenticated']) r, unnest(array['truncate', 'references', 'trigger']) p
+  where relnamespace = 'public'::regnamespace and relkind = 'r' and has_table_privilege(r, oid, p);
+  if v is not null then raise exception 'FAIL: صلاحية زيادة (truncate أو references أو trigger) على: %', v; end if;
+  create table public.zz_next (id int); -- وجدول جديد بعدين
+  if has_table_privilege('authenticated', 'public.zz_next', 'truncate') then raise exception 'FAIL: الجدول الجديد هياخد TRUNCATE'; end if;
+  drop table public.zz_next;
+  raise notice 'ok  مفيش TRUNCATE ولا REFERENCES ولا TRIGGER لأي مستخدم';
 end $$;
 
 select set_config('request.jwt.claims', '', false);

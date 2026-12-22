@@ -41,7 +41,7 @@ function describe(e: Entry, orderNo: Map<string, number>, names: Map<string, str
       }
       if (e.action === "refund") return { icon: Ban, tone: "bad", text: `رجّع فلوس طلب${no} بعد التسليم · ${money(Number(d.amount ?? 0))} ر.س · «${String(d.reason ?? "")}»` };
       if (e.action === "no_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س من غير وردية مفتوحة` };
-      if (e.action === "late_upload") return { icon: Clock, tone: "warn", text: `طلب${no} ارتفع بعد أكثر من يوم، فانحسب على وقت الرفع` };
+      if (e.action === "late_upload") return { icon: Clock, tone: "warn", text: d.after_expiry ? `طلب${no} انباع بدون نت قبل ما يخلص الاشتراك وارتفع بعده` : `طلب${no} ارتفع بعد أكثر من يوم، فانحسب على وقت الرفع` };
       if (e.action === "late_cash") return { icon: Clock, tone: "warn", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س ارتفع بعد ما تقفّلت ورديته · وقته ${riyadhTime(String(d.at))}` };
       if (e.action === "outside_shift") return { icon: Clock, tone: "bad", text: `طلب${no} كاش ${money(Number(d.cash ?? 0))} ر.س وقته برّا أي وردية (${riyadhTime(String(d.at))})، فانحسب على المفتوحة` };
       if (e.action === "old_price") {

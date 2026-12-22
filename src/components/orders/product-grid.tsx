@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { motion } from "motion/react";
-import { CircleAlert, PackageX, UtensilsCrossed } from "lucide-react";
+import { CircleAlert, PackageX, Plus, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -24,27 +24,30 @@ export function ProductGrid({ slug, categories, products, count, onPick }: {
 
   if (products.length === 0) return <EmptyState icon={UtensilsCrossed} title="المنيو فاضي" text="صاحب العربة يضيف المنتجات من «المنيو»." />;
   return (
-    <div className="grid grid-cols-1 gap-3">
+    <div className="@container grid grid-cols-1 gap-3">
       <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-0.5 [scrollbar-width:none]" role="tablist" aria-label="التصنيفات">
+        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-0.5 pe-4 [scrollbar-width:none] [mask-image:linear-gradient(to_left,#000_calc(100%-1.25rem),transparent)]" role="tablist" aria-label="التصنيفات">
           {tabs.length > 1 ? tabs.map((c) => <Choice key={c.id} role="tab" on={tab === c.id} onClick={() => setTab(c.id)}>{c.name}</Choice>) : null}
         </div>
         <Button type="button" variant="ghost" className="shrink-0 px-3 text-sm" onClick={() => setSoldOpen(true)}><PackageX /> خلص صنف</Button>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-4">
         {shown.map((p) => {
           const q = count(p.id);
           return (
             <motion.button key={p.id} type="button" whileTap={{ scale: 0.96 }} disabled={p.soldOut} onClick={() => onPick(p)}
-              className={cn("relative flex min-h-24 flex-col justify-between gap-2 rounded-2xl border-2 bg-card p-3 text-start shadow-[var(--shadow-card)] transition-colors disabled:bg-muted disabled:shadow-none",
-                q ? "border-sky-600 bg-sky-50" : "border-transparent")}>
-              <span className={cn("pe-6 font-semibold leading-snug", p.soldOut && "text-ink-3 line-through")}>{p.name}</span>
+              className={cn("relative flex min-h-24 flex-col justify-between gap-2 rounded-2xl border-2 bg-card p-3 @lg:min-h-28 @lg:p-4 text-start shadow-[var(--shadow-card)] transition-colors disabled:bg-muted disabled:shadow-none",
+                q ? "border-sky-600 bg-sky-50" : p.soldOut ? "border-transparent" : "border-line/70 hover:border-sky-300")}>
+              <span className={cn("font-semibold leading-snug", p.soldOut && "text-ink-3 line-through")}>{p.name}</span>
               {p.soldOut ? <span className="text-sm font-bold text-bad">خلص اليوم</span> : (
-                <span className="num font-display text-lg font-bold text-sky-800">{sar(toHalalas(p.price))} <small className="text-xs font-normal text-ink-3">ر.س</small></span>
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-display text-xl font-bold text-sky-800"><span className="num">{sar(toHalalas(p.price))}</span> <small className="text-xs font-normal text-ink-3">ر.س</small></span>
+                  <span aria-hidden className="grid size-8 place-items-center rounded-full bg-sky-100 text-sky-800"><Plus className="size-4.5" strokeWidth={2.5} /></span>
+                </span>
               )}
               {q ? (
                 <motion.span key={q} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-label={`${q} في السلة`}
-                  className="num absolute -top-2 -end-2 grid size-8 place-items-center rounded-full bg-sky-700 font-bold text-white shadow">{q}</motion.span>
+                  className="num absolute -top-2 -left-2 grid size-8 place-items-center rounded-full bg-sky-700 font-bold text-white shadow">{q}</motion.span>
               ) : null}
             </motion.button>
           );

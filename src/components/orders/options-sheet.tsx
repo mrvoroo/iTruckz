@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Choice } from "@/components/kit";
 import { Sheet } from "@/components/ui/sheet";
@@ -11,6 +12,8 @@ import { defaultOptions, missingGroup, toggleOption, unitHalalas, type MenuGroup
 /** أزرار مجموعة واحدة. الإجباري لازم يتختار، والاختياري لحد أقصاه */
 export function GroupChoices({ group, value, onChange, label = true }: { group: MenuGroup; value: string[]; onChange: (ids: string[]) => void; label?: boolean }) {
   const n = group.options.filter((o) => value.includes(o.id)).length;
+  // الأحجام: أزرار كبيرة بالعرض، والإضافات: حبوب جنب بعض
+  const tiles = label && group.max === 1 && group.options.length > 1;
   const full = group.max > 1 && n >= group.max;
   const rule = group.min > 0 ? (group.max > 1 ? `اختر ${group.min} أو أكثر` : "لازم تختار") : group.max > 1 && group.max < group.options.length ? `لين ${group.max}` : "اختياري";
   return (
@@ -18,13 +21,13 @@ export function GroupChoices({ group, value, onChange, label = true }: { group: 
       {label ? (
         <p className="flex items-baseline gap-2"><b className="font-display text-lg">{group.name}</b><span className={n < group.min ? "text-sm font-semibold text-warn" : "text-sm text-ink-3"}>{rule}</span></p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("gap-2", tiles ? cn("grid", group.options.length === 2 || group.options.length === 4 ? "grid-cols-2" : "grid-cols-3") : "flex flex-wrap")}>
         {group.options.map((o) => {
           const on = value.includes(o.id);
           const price = toHalalas(o.price);
           return (
-            <Choice key={o.id} role="checkbox" on={on} disabled={!on && full} onClick={() => onChange(toggleOption(group, value, o.id))}>
-              {o.name}{price ? <span className="num opacity-80">+{sar(price)}</span> : null}
+            <Choice key={o.id} role="checkbox" on={on} className={tiles ? "min-h-16 shrink flex-col gap-0 rounded-2xl px-2 text-base leading-tight" : undefined} disabled={!on && full} onClick={() => onChange(toggleOption(group, value, o.id))}>
+              {o.name}{price ? <span className={cn("num", !on && "text-ink-3")}>+{sar(price)}</span> : null}
             </Choice>
           );
         })}
