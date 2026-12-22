@@ -29,7 +29,7 @@ test("المندوب: رمز غلط، وردية إجبارية، بيع بكل 
   await expect(page.getByText("الوردية شغّالة")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/المفروض|120/);
   for (const p of ["reports", "menu", "staff", "alerts", "settings", "activity", "expenses", "bank", "trucks", "stock"]) {
-    await page.goto(`${t.base}/${p}`);
+    await page.goto(`${t.base}/${p}`, { waitUntil: "commit" }); // بيتحوّل قبل ما الصفحة تكمّل، فانتظار load بيتقطع أحياناً
     await expect(page, p).toHaveURL(new RegExp(`${t.base}/order$`));
   }
 
@@ -98,9 +98,9 @@ test("المطبخ: الطلب يوصل لحظياً، ويتجهز، وما ي�
   await expect(kitchen.getByText("ينتظر المندوب يسلّمه")).toBeVisible();
   await expect(kitchen.getByText("ر.س")).toHaveCount(0);
 
-  await kitchen.goto(`${t.base}/order`);
+  await kitchen.goto(`${t.base}/order`, { waitUntil: "commit" });
   await expect(kitchen).toHaveURL(new RegExp("/kitchen$"));
-  await kitchen.goto(`${t.base}/shift`);
+  await kitchen.goto(`${t.base}/shift`, { waitUntil: "commit" });
   await expect(kitchen).toHaveURL(new RegExp("/kitchen$"));
 
   // من غير دفع مفيش تسليم
@@ -144,7 +144,7 @@ test("الأدمن: يلغي طلب مدفوع ويرجّع الفلوس، وم�
   expect(pays).toEqual([{ kind: "sale", amount: 10 }, { kind: "refund", amount: -10 }]);
 
   for (const p of ["settings", "trucks"]) {
-    await admin.goto(`${t.base}/${p}`);
+    await admin.goto(`${t.base}/${p}`, { waitUntil: "commit" });
     await expect(admin, p).toHaveURL(new RegExp(`${t.base}$`));
   }
   await admin.goto(`${t.base}/staff`);
@@ -169,7 +169,7 @@ test("الغريب: من غير دخول، ومالك عربة تانية، وج
   const pages = ["", "/order", "/orders", "/kitchen", "/shift", "/reports", "/menu", "/staff", "/alerts", "/settings", "/activity", "/expenses", "/bank", "/trucks", "/stock"];
   const blocked = async (p) => {
     for (const x of pages) {
-      await p.goto(t.base + x);
+      await p.goto(t.base + x, { waitUntil: "commit" });
       await expect(p.getByRole("heading", { name: "دخول صاحب العربة" }), x || "/").toBeVisible();
       await expect(p.locator("body"), x || "/").not.toContainText(ITEM);
     }
