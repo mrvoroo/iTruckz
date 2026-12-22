@@ -30,7 +30,7 @@ export function BarChart({ bars, title, labelEvery = 1, height = 140 }: { bars: 
             <button key={b.key} type="button" aria-label={`${b.label}: ${b.tip}`}
               onPointerEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
               className="group flex h-full min-w-0 flex-1 items-end outline-none">
-              <span className={cn("block w-full rounded-t-[4px] transition-colors",
+              <span className={cn("mx-auto block w-full max-w-12 rounded-t-md transition-colors",
                 b.value ? (active === i ? "bg-sky-800" : "bg-sky-600 group-focus-visible:bg-sky-800") : "bg-transparent")}
                 style={{ height: b.value ? `${Math.max(3, (b.value / max) * 100)}%` : 0 }} />
             </button>

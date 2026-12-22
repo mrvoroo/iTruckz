@@ -9,13 +9,13 @@ export function parsePeriod(v: unknown): (typeof PERIODS)[number] {
 
 export function PeriodChips({ href, active }: { href: (d: number) => string; active: number }) {
   return (
-    <div className="flex gap-2" role="tablist" aria-label="الفترة">
+    <nav className="flex gap-1 rounded-2xl bg-muted p-1" aria-label="الفترة">
       {PERIODS.map((d) => (
         <Link key={d} href={href(d)} aria-current={active === d ? "page" : undefined}
-          className={cn("h-9 rounded-full border-2 px-3.5 text-sm font-semibold leading-8", active === d ? "border-sky-600 bg-sky-50 text-sky-800" : "border-line bg-card text-ink-2")}>
-          آخر {d} يوم
+          className={cn("flex min-h-12 items-center gap-1 rounded-xl px-4 text-sm font-semibold transition-colors", active === d ? "bg-card text-sky-800 shadow-sm" : "text-ink-2 hover:bg-card/60")}>
+          <span className="num">{d}</span> يوم
         </Link>
       ))}
-    </div>
+    </nav>
   );
 }

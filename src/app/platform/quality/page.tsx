@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { N, Panel, Ranked, Stat, fmtDay, pct, sar, type TenantRow } from "@/components/platform/shared";
@@ -44,8 +45,8 @@ async function Quality() {
   return (
     <PlatformShell base={base} active="quality">
       <div>
-        <h1 className="font-display text-2xl font-bold">الجودة</h1>
-        <p className="text-sm text-ink-3">إشارات بدري عن مشاكل الاستخدام والتشغيل. الأرقام آخر 30 يوم.</p>
+        <h1 className="font-display text-3xl font-bold">الجودة</h1>
+        <p className="text-ink-3">إشارات بدري عن مشاكل الاستخدام والتشغيل. الأرقام آخر 30 يوم.</p>
       </div>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="تركات باعت آخر 7 أيام" value={`${activeWeek} / ${live.length}`} hint="من الحسابات الشغالة" tone={live.length && activeWeek / live.length < 0.6 ? "warn" : "good"} />
@@ -56,25 +57,25 @@ async function Quality() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={`في خطر يمشي (${atRisk.length})`}>
-          <p className="-mt-1 text-xs text-ink-3">حسابه شغال بس ما باعش آخر 7 أيام. كلّمه واعرف السبب.</p>
+          <p className="-mt-2 text-sm text-ink-3">حسابه شغال بس ما باعش آخر 7 أيام. كلّمه واعرف السبب.</p>
           <Ranked rows={atRisk.map((t) => ({ name: t.name, value: Math.floor((now - Date.parse(t.last_order_at ?? t.created_at)) / DAY),
             sub: t.last_order_at ? `آخر طلب ${fmtDay(t.last_order_at)}` : `سجّل ${fmtDay(t.created_at)} وما باعش خالص`, href: link(t) }))}
             format={(v) => `${v} يوم`} empty="كل التركات الشغالة باعت الأسبوع ده" />
         </Panel>
         <Panel title={`المطبخ بطيء (${slow.length})`}>
-          <p className="-mt-1 text-xs text-ink-3">متوسط التجهيز أكتر من 10 دقايق.</p>
+          <p className="-mt-2 text-sm text-ink-3">متوسط التجهيز أكتر من 10 دقايق.</p>
           <Ranked rows={slow.map((t) => ({ name: t.name, value: N(t.prep_min), sub: `${N(t.orders)} طلب`, href: link(t) }))} format={(v) => `${v} د`} empty="مفيش" />
         </Panel>
         <Panel title={`إلغاء عالي (${cancels.length})`}>
-          <p className="-mt-1 text-xs text-ink-3">أكتر من 10% من الطلبات بتتلغي.</p>
+          <p className="-mt-2 text-sm text-ink-3">أكتر من 10% من الطلبات بتتلغي.</p>
           <Ranked rows={cancels.map((x) => ({ name: x.t.name, value: x.rate, sub: `${N(x.t.cancelled)} ملغي من ${N(x.t.orders) + N(x.t.cancelled)}`, href: link(x.t) }))} format={(v) => pct(v)} empty="مفيش" />
         </Panel>
         <Panel title={`فروقات في الكاش (${cash.length})`}>
-          <p className="-mt-1 text-xs text-ink-3">مجموع العجز والزيادة في تقفيل الورديات أكتر من 50 ريال.</p>
+          <p className="-mt-2 text-sm text-ink-3">مجموع العجز والزيادة في تقفيل الورديات أكتر من 50 ريال.</p>
           <Ranked rows={cash.map((t) => ({ name: t.name, value: N(t.shift_gap), href: link(t) }))} format={sar} empty="مفيش" />
         </Panel>
         <Panel title={`النت بيقطع كتير (${net.length})`} className="lg:col-span-2">
-          <p className="-mt-1 text-xs text-ink-3">أكتر من 20% من طلباتهم اتعملت والنت قاطع. ممكن موقعهم ضعيف أو محتاجين راوتر.</p>
+          <p className="-mt-2 text-sm text-ink-3">أكتر من 20% من طلباتهم اتعملت والنت قاطع. ممكن موقعهم ضعيف أو محتاجين راوتر.</p>
           <Ranked rows={net.map((x) => ({ name: x.t.name, value: x.share, sub: `${N(x.t.offline)} من ${N(x.t.orders)} طلب · ${x.t.city ?? "—"}`, href: link(x.t) }))} format={(v) => pct(v)} empty="مفيش" />
         </Panel>
       </div>
@@ -83,5 +84,5 @@ async function Quality() {
 }
 
 export default function QualityPage() {
-  return <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}><Quality /></Suspense>;
+  return <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}><Quality /></Suspense>;
 }
