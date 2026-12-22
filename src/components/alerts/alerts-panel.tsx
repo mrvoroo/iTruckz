@@ -29,21 +29,13 @@ export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: st
 
       {!fresh.length && !rejected.length ? (
         <Card className="overflow-hidden p-0 text-center">
-          <Awning className="h-7" />
+          <Awning className="h-7 [--awning-b:#bae6fd]" />
           <div className="grid justify-items-center gap-2 px-5 pb-8 pt-6">
             <span aria-hidden className="grid size-18 place-items-center rounded-full bg-good-bg text-good"><Check className="size-10" strokeWidth={2.6} /></span>
             <h2 className="mt-1 font-display text-2xl font-bold">كل شي تمام</h2>
             <p className="max-w-xs text-ink-3">ما فيه شي يحتاجك الحين. لو صار شي غريب في الكاش أو الطلبات بيطلع لك هنا.</p>
           </div>
         </Card>
-      ) : null}
-
-      {rejected.length ? (
-        <section className="grid gap-2.5">
-          <h2 className="font-display text-lg font-bold">طلبات ما انقبلت</h2>
-          <p className="text-sm text-ink-3">الموظف باعها والجهاز ما قدر يرفعها. سجّلها طلب جديد لو الفلوس انقبضت، وبعدها اقفلها هنا.</p>
-          <ul className="grid gap-2">{rejected.map((r) => <Rejected key={r.id} slug={slug} r={r} />)}</ul>
-        </section>
       ) : null}
 
       {fresh.length ? (
@@ -58,6 +50,14 @@ export function AlertsPanel({ slug, owner, alerts, rejected, rules }: { slug: st
             ))}
           </ul>
           {!owner ? <p className="text-sm text-ink-3">المالك بس يعلّم إنه شاف التنبيه.</p> : null}
+        </section>
+      ) : null}
+
+      {rejected.length ? (
+        <section className="grid gap-2.5">
+          <h2 className="font-display text-lg font-bold">طلبات ما انقبلت</h2>
+          <p className="text-sm text-ink-3">الموظف باعها والجهاز ما قدر يرفعها. سجّلها طلب جديد لو الفلوس انقبضت، وبعدها اقفلها هنا.</p>
+          <ul className="grid gap-2">{rejected.map((r) => <Rejected key={r.id} slug={slug} r={r} />)}</ul>
         </section>
       ) : null}
 
@@ -95,7 +95,7 @@ function Row({ a, action }: { a: AlertItem; action?: React.ReactNode }) {
         {a.who ? <Avatar name={a.who} className="size-9 text-base" /> : null}
         <p className="min-w-0 flex-1 text-sm leading-snug text-ink-3">
           {a.who ? <b className="block font-semibold text-ink">{a.who}</b> : null}
-          {[a.truck, riyadhTime(a.at), a.resolved ? "انحل لحاله" : null].filter(Boolean).join(" · ")}
+          {a.truck ? <span className="block">{a.truck}</span> : null}<span className="whitespace-nowrap">{riyadhTime(a.at)}</span>{a.resolved ? " · انحل لحاله" : null}
         </p>
         {action}
       </div>

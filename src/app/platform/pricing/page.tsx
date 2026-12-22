@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Lightbulb } from "lucide-react";
+import { NightPanel, PageSkeleton } from "@/components/kit";
 import { PlatformLogin } from "@/components/platform/platform-login";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { BarChart } from "@/components/accounts/bar-chart";
@@ -60,14 +61,16 @@ async function Pricing() {
   return (
     <PlatformShell base={base} active="pricing">
       <div>
-        <h1 className="font-display text-2xl font-bold">التسعير</h1>
-        <p className="text-sm text-ink-3">الاشتراك كام في المية من مبيعات كل ترك، ومين يستاهل يترقى. الأرقام آخر 30 يوم.</p>
+        <h1 className="font-display text-3xl font-bold">التسعير</h1>
+        <p className="text-ink-3">الاشتراك كام في المية من مبيعات كل ترك، ومين يستاهل يترقى. الأرقام آخر 30 يوم.</p>
       </div>
 
-      <section className="flex gap-3 rounded-[var(--radius-card)] border-2 border-sky-200 bg-sky-50/60 p-5">
-        <Lightbulb className="size-6 shrink-0 text-sky-700" />
-        <div><p className="font-display text-lg font-bold">القراءة السريعة</p><p className="mt-1 leading-relaxed text-ink-2">{advice}</p></div>
-      </section>
+      <NightPanel label="القراءة السريعة">
+        <div className="flex gap-3.5">
+          <Lightbulb aria-hidden className="size-7 shrink-0 text-saffron-400" />
+          <div><h2 className="font-display text-xl font-bold">القراءة السريعة</h2><p className="mt-1 max-w-3xl text-lg leading-relaxed">{advice}</p></div>
+        </div>
+      </NightPanel>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="الاشتراك من مبيعات الترك (الوسيط)" value={pct(med)} hint={`على ${selling.length} ترك باع`} />
@@ -84,9 +87,9 @@ async function Pricing() {
         <Panel title="كل باقة: متوسط المبيعات والاستخدام">
           <ul className="grid gap-2 text-sm">
             {byPlan.map((b) => (
-              <li key={b.p} className="grid grid-cols-4 items-center gap-2 rounded-xl bg-muted p-3 text-center">
+              <li key={b.p} className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] items-center gap-2 rounded-2xl bg-muted p-3 text-center">
                 <span className="text-start font-semibold">{PLAN[b.p]} <span className="num text-xs text-ink-3">({b.n})</span></span>
-                <span><b className="num block">{sar(b.sales)}</b><span className="text-xs text-ink-3">مبيعات</span></span>
+                <span><b className="block whitespace-nowrap">{sar(Math.round(b.sales))}</b><span className="text-xs text-ink-3">مبيعات</span></span>
                 <span><b className="num block">{b.staff.toFixed(1)}</b><span className="text-xs text-ink-3">موظفين</span></span>
                 <span><b className="num block">{b.trucks.toFixed(1)}</b><span className="text-xs text-ink-3">عربات</span></span>
               </li>
@@ -107,5 +110,5 @@ async function Pricing() {
 }
 
 export default function PricingPage() {
-  return <Suspense fallback={<main className="p-5 text-ink-3">جاري التحميل…</main>}><Pricing /></Suspense>;
+  return <Suspense fallback={<PageSkeleton width="max-w-6xl" rows={5} />}><Pricing /></Suspense>;
 }

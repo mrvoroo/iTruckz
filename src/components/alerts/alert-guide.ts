@@ -7,7 +7,7 @@ export const ALERT_GUIDE: Record<AlertKind, { title: string; todo: string; amoun
   repeat_shortage: { title: "عجز متكرر", todo: "عدّ الدرج معه الوردية الجاية" },
   opening_gap: { title: "الفكّة ما طابقت", todo: "اسأل اللي قفّل واللي فتح", amount: "gap" },
   device_gap: { title: "طلبات ما وصلت", todo: "افتح جهاز العربة وشغّل النت" },
-  rejected_order: { title: "طلب ما انقبل", todo: "راجعه في أول الصفحة", amount: "total" },
+  rejected_order: { title: "طلب ما انقبل", todo: "سجّله من جديد لو انقبضت فلوسه", amount: "total" },
   no_shift: { title: "كاش من غير وردية", todo: "خلّه يبدأ الوردية قبل البيع", amount: "cash" },
   cancel_after_prep: { title: "إلغاء بعد التجهيز", todo: "اسأله وين راح الطلب", amount: "total" },
   many_cancels: { title: "إلغاء كثير", todo: "شوف أسباب الإلغاء في السجل" },

@@ -32,6 +32,8 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
 }) {
   // النتيجة هنا (مش جوه الوردية) عشان تفضل ظاهرة بعد ما الصفحة تتحدث والوردية تختفي
   const [result, setResult] = useState<number | null>(null);
+  // العدّ شاشة لحاله: وهو يعدّ ما يشوف كاش الوردية ولا الورديات اللي قبلها، لا المندوب ولا المدير
+  const [counting, setCounting] = useState(false);
   const last = closed[0];
   const step = result !== null ? 3 : open ? 1 : 0;
   return (
@@ -47,7 +49,9 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
             <Button variant="secondary" size="xl" className="mt-1 w-full" onClick={() => setResult(null)}>تمام</Button>
           </Card>
         </>
-      ) : open ? <OpenShift slug={slug} shift={open} manager={manager} receivers={receivers} onClosed={setResult} /> : (
+      ) : open && counting ? (
+        <CountStep slug={slug} shift={open} onBack={() => setCounting(false)} onClosed={(d) => { setResult(d); setCounting(false); }} />
+      ) : open ? <OpenShift slug={slug} shift={open} manager={manager} receivers={receivers} onCount={() => setCounting(true)} /> : (
         <>
           <Steps at={step} />
           <Card><StartShiftForm slug={slug} /></Card>
@@ -67,7 +71,7 @@ export function ShiftPanel({ slug, open, closed, manager, receivers }: {
         </Card>
       ) : null}
 
-      {closed.length ? (
+      {closed.length && !(open && counting) ? (
         <section className="grid gap-2">
           <h2 className="px-1 font-display text-lg font-bold">آخر الورديات</h2>
           <ul className={listCard}>
@@ -118,15 +122,10 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-function OpenShift({ slug, shift, manager, receivers, onClosed }: {
-  slug: string; shift: OpenedShift; manager: boolean; receivers: Receiver[]; onClosed: (difference: number) => void;
+function OpenShift({ slug, shift, manager, receivers, onCount }: {
+  slug: string; shift: OpenedShift; manager: boolean; receivers: Receiver[]; onCount: () => void;
 }) {
   const x = shift.numbers;
-  // العدّ شاشة لحاله: وهو يعدّ ما يشوف ولا رقم، لا المندوب ولا المدير
-  const [counting, setCounting] = useState(false);
-
-  if (counting) return <CountStep slug={slug} shift={shift} onBack={() => setCounting(false)} onClosed={onClosed} />;
-
   const rows: [string, number, "+" | "−"][] = ([
     ["فكّة أول الوردية", n(x.opening_cash), "+"],
     ...(x.blind ? [] : [["مبيعات كاش", n(x.cash), "+"], ["مرتجع كاش", n(x.cash_refunds), "−"], ["تصحيح طريقة الدفع", n(x.cash_corrections), "+"]]),
@@ -150,7 +149,7 @@ function OpenShift({ slug, shift, manager, receivers, onClosed }: {
           ) : null}
           <p className="mt-2 text-sm text-night-ink-2">بدأها {shift.openedBy} · {riyadhTime(shift.openedAt)}</p>
         </div>
-        <Button size="xl" className="bg-white text-night-900 hover:bg-white/90" onClick={() => { setCounting(true); window.scrollTo({ top: 0 }); }}><Lock /> عدّ وقفّل الوردية</Button>
+        <Button size="xl" className="bg-white text-night-900 hover:bg-white/90" onClick={() => { onCount(); window.scrollTo({ top: 0 }); }}><Lock /> عدّ وقفّل الوردية</Button>
       </NightPanel>
 
       <CashMoves slug={slug} shiftId={shift.id} manager={manager} receivers={receivers} />
